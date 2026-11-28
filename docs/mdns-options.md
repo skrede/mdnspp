@@ -172,7 +172,7 @@ same threshold tick. Only disable in controlled test environments.
 
 ### TC handling (RFC 6762 sections 6 and 7.2)
 
-These parameters control how the service server accumulates truncated-response
+These parameters control how the service server accumulates truncated-query
 (TC-bit) continuation packets. The known-answer list of an outgoing query is not
 capped: the service monitor's PTR queries, the only queries that carry known
 answers, include every qualifying record, and a list too large for
@@ -186,15 +186,51 @@ answers, include every qualifying record, and a list too large for
 | **Default** | 400 ms and 500 ms |
 | **RFC section** | 6762 §6 |
 
-When a query arrives with the TC (Truncation) bit set, the server waits a
-random duration in `[tc_wait_min, tc_wait_max]` before processing the
-aggregated known-answer set. The wait accumulates continuation packets that
-carry the remaining known-answer records.
+When a query arrives with the TC (Truncation) bit set, the server holds it and
+waits a random duration in `[tc_wait_min, tc_wait_max]`, drawn after the first
+packet. Every further packet with the TC bit set that the sequence keeps starts
+a fresh wait of the same kind after that packet, so the answer comes a pause of
+that length after the last such packet, never earlier than the current
+deadline and never later than `tc_wait_cap` after the first packet. The wait
+collects continuation packets that carry the remaining questions and
+known-answer records. A packet without the TC bit from the same source ends
+the wait: its contents join the sequence and the sequence is answered at once
+(unique records immediately, shared records after the 20-120 ms response
+delay). The sequence is answered for the questions of its packets.
+
+RFC 6762 §6 recommends the 400-500 ms wait with a SHOULD, so it is
+configurable. See [TC handling](rfc/tc-handling.md) for the behavior in full.
 
 Risk of changing: Reducing `tc_wait_min` below 400 ms may cause the server to
 respond before all continuation packets have arrived on slow or congested links,
 resulting in unnecessary re-announcements. Increasing `tc_wait_max` beyond
 500 ms lengthens responses and may affect UX in interactive discovery scenarios.
+`tc_wait_max` must not exceed `tc_wait_cap`.
+
+#### tc_wait_cap
+
+| | |
+|---|---|
+| **Type** | `std::chrono::milliseconds` |
+| **Default** | 2000 ms |
+| **RFC section** | none (a departure from 6762 §7.2) |
+
+The bound on the total delay of a truncated-query sequence, measured from its
+first packet. Extensions by continuation packets stop at `tc_wait_cap`, and a
+sequence that outlasts it is answered with the packets it holds. RFC 6762 §7.2
+sets no upper bound and accepts the risk of an indefinite delay; the cap
+protects the server from a source that sends continuation packets without end
+and is a departure, not an RFC requirement.
+
+The default is a fixed 2000 ms, not derived from `tc_wait_max`. It must be
+greater than or equal to `tc_wait_max`; a smaller value is rejected when the
+object is constructed. Raising `tc_wait_max` above 2000 ms therefore requires
+raising `tc_wait_cap` as well.
+
+Risk of changing: A lower cap shortens the longest time a truncated query can
+hold back an answer, at the cost of answering with an incomplete known-answer
+set when the sequence takes longer. A higher cap lets a source hold a sequence
+open longer.
 
 ---
 

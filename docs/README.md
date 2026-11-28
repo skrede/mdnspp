@@ -92,7 +92,7 @@ Guides and API reference for the mdnspp C++20 mDNS/DNS-SD library.
 
 - [RFC Compliance](rfc/README.md) -- RFC 6762/6763 conformance status and feature documentation
   - [Query Backoff](rfc/query-backoff.md) -- RFC 6762 §5.2 exponential backoff for continuous querying
-  - [TC Handling](rfc/tc-handling.md) -- RFC 6762 §6 truncated-response accumulation
+  - [TC Handling](rfc/tc-handling.md) -- RFC 6762 §6 and §7.2 truncated-query delay and multi-packet known answers
   - [Known-Answer Suppression](rfc/known-answer-suppression.md) -- RFC 6762 §7.1 known-answer lists
   - [Duplicate Suppression](rfc/duplicate-suppression.md) -- RFC 6762 §7.4 duplicate answer suppression
   - [Cache Flush](rfc/cache-flush.md) -- RFC 6762 §10.2 cache-flush semantics

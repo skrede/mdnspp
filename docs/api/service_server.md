@@ -53,7 +53,7 @@ explicit basic_service_server(executor_type ex, service_info info,
                               mdns_options mdns_opts = {});
 ```
 
-Constructs the server from an executor and a [`service_info`](#service_info) describing the service to announce. The optional [`service_options`](service_options.md) controls probing, announcing, goodbye, query notification, and error reporting behavior. The optional `sock_opts` controls network interface selection, multicast TTL, and loopback (see [Socket Options](../socket-options.md)); its type is `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies, the policy's derived options type otherwise (e.g. `encrypt_socket_options`). The optional [`mdns_options`](mdns_options.md) controls TC accumulation windows and known-answer suppression limits.
+Constructs the server from an executor and a [`service_info`](#service_info) describing the service to announce. The optional [`service_options`](service_options.md) controls probing, announcing, goodbye, query notification, and error reporting behavior. The optional `sock_opts` controls network interface selection, multicast TTL, and loopback (see [Socket Options](../socket-options.md)); its type is `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies, the policy's derived options type otherwise (e.g. `encrypt_socket_options`). The optional [`mdns_options`](mdns_options.md) controls the truncated-query delay and known-answer suppression limits.
 
 Options are validated at construction. The constructor fails with `std::errc::invalid_argument`, thrown as `std::system_error`, when
 
@@ -100,7 +100,7 @@ The sibling constructor above, reporting through `ec` like the non-throwing cons
 
 `basic_service_server` is non-copyable and non-movable: completion handlers capture `this`.
 
-**TC handling and duplicate answer suppression** are automatic when the server is constructed with `mdns_options`. When a query arrives with the TC (truncation) bit set, the server accumulates continuation packets for a random interval in `[tc_wait_min, tc_wait_max]` before processing the full known-answer set. See [tc-handling](../rfc/tc-handling.md) and [duplicate-suppression](../rfc/duplicate-suppression.md) for details.
+**TC handling and duplicate answer suppression** are automatic when the server is constructed with `mdns_options`. A query with the TC (truncation) bit set is held and answered for its own questions, with the known answers of all its packets, after a random delay in `[tc_wait_min, tc_wait_max]` that each continuation packet with the TC bit extends, up to `tc_wait_cap` after the first packet; a final packet without the TC bit answers it at once. See [tc-handling](../rfc/tc-handling.md) and [duplicate-suppression](../rfc/duplicate-suppression.md) for details.
 
 ## Methods
 
@@ -199,13 +199,13 @@ const timer_type&  timer()       const noexcept;  // probe and announce schedule
       timer_type&  timer()             noexcept;
 const timer_type&  delay_timer() const noexcept;  // delayed multicast responses
       timer_type&  delay_timer()       noexcept;
-const timer_type&  tc_timer()    const noexcept;  // TC accumulation timer
+const timer_type&  tc_timer()    const noexcept;  // truncated-query delay
       timer_type&  tc_timer()          noexcept;
 const timer_type&  recv_timer()  const noexcept;  // receive loop timer
       timer_type&  recv_timer()        noexcept;
 ```
 
-The server uses four timers: `timer()` for the probe and announce schedule (initial probe delay, probe and announce intervals, update announcements, the deferred re-probe), `delay_timer()` for the RFC 6762 section 6 random delay of multicast responses (20--120 ms), `tc_timer()` for truncated-query known-answer accumulation, and `recv_timer()` for the internal receive loop.
+The server uses four timers: `timer()` for the probe and announce schedule (initial probe delay, probe and announce intervals, update announcements, the deferred re-probe), `delay_timer()` for the RFC 6762 section 6 random delay of multicast responses (20--120 ms), `tc_timer()` for the delay of truncated queries (the earliest deadline of the pending sequences), and `recv_timer()` for the internal receive loop.
 
 ## Lifecycle
 

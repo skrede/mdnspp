@@ -19,7 +19,7 @@ void on_tc_continuation(
 );
 ```
 
-When an mDNS query arrives with the TC (truncation) bit set (RFC 6762 §6), the service waits for follow-up packets carrying further questions and known-answer records. After the wait window defined by `mdns_options::tc_wait_min`/`tc_wait_max` expires, the sequence is answered for the questions it asked and this callback fires once, before `on_query`, with the number of packets that arrived from `sender` after the first: the continuations with the TC bit set plus the final packet without it. A sequence of a single packet reports 0.
+When an mDNS query arrives with the TC (truncation) bit set (RFC 6762 §6), the service waits for follow-up packets carrying further questions and known-answer records. When the final packet without the TC bit arrives, or when the delay (`mdns_options::tc_wait_min`/`tc_wait_max` after the last continuation with the TC bit, at most `tc_wait_cap` after the first packet) has passed, the sequence is answered for the questions it asked and this callback fires once, before `on_query`, with the number of packets that arrived from `sender` after the first: the continuations with the TC bit set plus the final packet without it. A sequence of a single packet reports 0.
 
 The callback fires also when known-answer suppression leaves nothing to send. It does not fire for a sequence that matched nothing this server serves.
 
@@ -37,4 +37,4 @@ Use `on_tc_continuation` for:
 
 - **Blocking inside the callback is unsafe.** The callback runs on the executor thread.
 - **Throwing inside the callback propagates the exception through the executor.** Wrap callback bodies in `try/catch`.
-- `continuation_count` is zero if the initial TC packet arrived but no further packet followed within the wait window; this represents a truncated query that was never completed by the sender. It counts packets, not records.
+- `continuation_count` is zero if the initial TC packet arrived but no further packet followed before the delay passed; this represents a truncated query that was never completed by the sender. It counts packets, not records.

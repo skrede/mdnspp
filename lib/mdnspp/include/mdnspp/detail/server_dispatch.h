@@ -76,6 +76,13 @@ private:
 
     void on_query(const endpoint &sender, std::span<const std::byte> cdata, uint16_t flags)
     {
+        // RFC 6762 section 6.7: a legacy unicast querier never sends continuation packets, so its query is
+        // never held for them.
+        if(sender.port != m_ctx.multicast_port())
+        {
+            m_responder.answer(sender, cdata);
+            return;
+        }
         if((flags & 0x0200) != 0)
         {
             m_tc.accumulate(sender, cdata);

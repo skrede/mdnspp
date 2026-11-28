@@ -1,4 +1,3 @@
-#include "fixture.h"
 #include "tc_helpers.h"
 #include "query_helpers.h"
 

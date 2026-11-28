@@ -5,6 +5,7 @@
 
 #include <vector>
 #include <cstddef>
+#include <utility>
 #include <algorithm>
 
 using mdnspp::test_support::filler_records;

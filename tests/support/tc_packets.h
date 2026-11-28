@@ -25,11 +25,20 @@ struct tc_question
 
 struct tc_packet_spec
 {
+    bool truncated;
+    uint16_t answer_class;
+    bool answers_in_additional;
     std::vector<tc_question> questions;
     std::vector<mdns_record_variant> known_answers;
-    bool truncated{true};
-    bool answers_in_additional{false};
-    uint16_t answer_class{1};
+
+    tc_packet_spec()
+        : truncated(true)
+        , answer_class(1)
+        , answers_in_additional(false)
+        , questions()
+        , known_answers()
+    {
+    }
 };
 
 inline std::vector<mdns_record_variant> filler_records(std::size_t first, std::size_t count)

@@ -59,6 +59,17 @@ TEST_CASE("validate_mdns_options rejects a zero and a negative qu_response_windo
     CHECK(mdns_options{}.qu_response_window == std::chrono::seconds{2});
 }
 
+TEST_CASE("validate_mdns_options accepts a tc_wait_cap equal to tc_wait_max and rejects one below it",
+          "[mdns_options][validate]")
+{
+    mdns_options opts;
+    opts.tc_wait_cap = opts.tc_wait_max;
+    CHECK_FALSE(validate_mdns_options(opts));
+
+    opts.tc_wait_cap = opts.tc_wait_max - std::chrono::milliseconds{1};
+    CHECK(validate_mdns_options(opts) == std::errc::invalid_argument);
+}
+
 TEST_CASE("mdns_options has no max_known_answers and no record_ttl", "[mdns_options]")
 {
     STATIC_CHECK_FALSE(has_max_known_answers<mdns_options>);

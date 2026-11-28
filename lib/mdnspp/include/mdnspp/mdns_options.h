@@ -19,6 +19,7 @@ struct mdns_options
     double refresh_jitter_pct{0.02};
     std::chrono::milliseconds tc_wait_min{400};
     std::chrono::milliseconds tc_wait_max{500};
+    std::chrono::milliseconds tc_wait_cap{2000};
     std::chrono::milliseconds response_delay_min{20};
     std::chrono::milliseconds response_delay_max{120};
     std::chrono::seconds legacy_unicast_ttl{10};

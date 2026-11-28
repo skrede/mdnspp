@@ -12,7 +12,8 @@ namespace mdnspp::detail {
 inline bool invalid_timing_ranges(const mdns_options &opts) noexcept
 {
     return opts.response_delay_min.count() < 0 || opts.response_delay_min > opts.response_delay_max
-        || opts.tc_wait_min.count() < 0 || opts.tc_wait_min > opts.tc_wait_max;
+        || opts.tc_wait_min.count() < 0 || opts.tc_wait_min > opts.tc_wait_max
+        || opts.tc_wait_cap < opts.tc_wait_max;
 }
 
 inline bool invalid_backoff(const mdns_options &opts) noexcept

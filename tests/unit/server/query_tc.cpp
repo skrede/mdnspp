@@ -53,13 +53,7 @@ SCENARIO_METHOD(live_server, "Second TC packet from same source accumulates into
     WHEN("two TC packets arrive from the same source")
     {
         inject(remote, make_tc_ptr_query("_http._tcp.local."));
-        auto dur_after_first = server.tc_timer().last_duration();
         inject(remote, make_tc_ptr_query("_http._tcp.local."));
-
-        THEN("tc_timer duration does not change on second packet (arm-once)")
-        {
-            REQUIRE(dur_after_first == server.tc_timer().last_duration());
-        }
 
         THEN("tc_timer still has a pending handler after second packet")
         {
@@ -78,4 +72,16 @@ TEST_CASE("an expiry after an eviction answers the next sequence", "[service_ser
 
     REQUIRE(s.calls.continuations.size() == 1);
     CHECK(s.calls.continuations[0].sender.address == "192.0.2.2");
+}
+
+TEST_CASE("one timer expiry after a continuation answers the sequence", "[service_server][tc][accumulation]")
+{
+    tc_server s;
+    s.inject(asks({{"_http._tcp.local.", dns_type::ptr, false}}));
+    s.inject(mdnspp::test_support::tc_packet_spec{});
+
+    s.fire_tc();
+
+    REQUIRE(s.calls.continuations.size() == 1);
+    CHECK(s.calls.continuations[0].count == 1);
 }

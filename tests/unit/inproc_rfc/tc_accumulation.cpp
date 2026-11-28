@@ -115,7 +115,9 @@ TEST_CASE("TC bit multi-packet accumulation", "[inproc][rfc]")
         injector.send(mdns_multicast_ep(), std::span<const std::byte>(continuation));
         f.h.executor.drain();
     }
-    f.h.advance(250ms);
+    f.h.advance(399ms);
+    CHECK_FALSE(f.tc_fired);
+    f.h.advance(1ms);
 
     CHECK(f.tc_fired);
     CHECK(f.tc_continuations == 1);

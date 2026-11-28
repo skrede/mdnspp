@@ -25,6 +25,8 @@ Reasons to keep at zero:
 
 ## Danger
 
-Adding delay slows down large known-answer list transmission. If a query spans many continuation packets, each delayed by `tc_continuation_delay`, the total time to transmit the full known-answer set grows linearly. Receivers running the TC accumulator are waiting for all continuation packets within their `[tc_wait_min, tc_wait_max]` window — if `tc_continuation_delay * num_continuation_packets > tc_wait_max`, the last packets arrive after the accumulation window closes and are silently ignored. This means the receiver processes an incomplete known-answer set, potentially re-announcing records the querier already has.
+Adding delay slows down large known-answer list transmission. If a query spans many continuation packets, each delayed by `tc_continuation_delay`, the total time to transmit the full known-answer set grows linearly.
 
-Setting `tc_continuation_delay` must be coordinated with `tc_wait_max` to ensure all continuation packets arrive within the accumulation window.
+A responder following RFC 6762 §7.2 waits 400-500 ms after each continuation packet with the TC bit set; this library's responder does the same, up to `tc_wait_cap` after the first packet. Continuation packets are therefore lost to the receiver when the delay between two of them reaches the receiver's wait, or when the whole sequence outlasts its cap. A continuation packet that arrives after the answer finds no pending sequence and is ignored, so the receiver answers with an incomplete known-answer set, potentially re-announcing records the querier already has.
+
+Set `tc_continuation_delay` well below the `tc_wait_min` of the receivers, and keep `tc_continuation_delay * num_continuation_packets` below their `tc_wait_cap`.

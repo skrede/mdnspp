@@ -43,8 +43,11 @@ public:
 
     void on_truncated(const endpoint &sender, std::span<const std::byte> cdata)
     {
-        if(m_accumulator.merge(sender, cdata) == tc_merge::none)
+        auto merged = m_accumulator.merge(sender, cdata);
+        if(merged == tc_merge::none)
             m_accumulator.open(sender, cdata, sample_wait());
+        else if(merged == tc_merge::retained)
+            m_accumulator.extend(sender, sample_wait(), m_ctx.mdns_opts.tc_wait_cap);
         arm();
     }
 

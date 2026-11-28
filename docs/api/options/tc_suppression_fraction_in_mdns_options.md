@@ -18,7 +18,7 @@ The default of `0.5` matches `ka_suppression_fraction` and implements the RFC §
 
 Reasons to adjust `tc_suppression_fraction` independently:
 
-- **Lower** — if TC queries tend to carry slightly aged known answers due to the assembly delay (`tc_wait_min`/`tc_wait_max`), lowering this fraction slightly (e.g., to `0.45`) avoids incorrectly rejecting valid suppressions caused by the wait window aging the known-answer TTLs.
+- **Lower** — if TC queries tend to carry slightly aged known answers due to the assembly delay (the wait after each continuation, `tc_wait_min`/`tc_wait_max`, bounded by `tc_wait_cap`), lowering this fraction slightly (e.g., to `0.45`) avoids incorrectly rejecting valid suppressions caused by the wait aging the known-answer TTLs.
 - **Higher** — if TC-path suppression correctness is more critical than traffic reduction in a specific deployment, requiring fresher known answers on the TC path ensures re-announcements cover any gaps.
 
 ## Danger

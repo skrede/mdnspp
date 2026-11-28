@@ -70,7 +70,7 @@ struct service_options
 |-------|------|---------|-------------|-------------|
 | `on_conflict` | `conflict_callback` | `{}` (none) | RFC 6762 §8.1, §9 | Called when a name conflict is detected during probing. See [conflict_callback](#conflict_callback) for signature and parameters. |
 | `on_query` | `move_only_function<void(const endpoint&, dns_type, response_mode)>` | `{}` (none) | RFC 6762 §5.4 | Called once per answered query, including a truncated query sequence when it is answered. |
-| `on_tc_continuation` | `move_only_function<void(const endpoint&, std::size_t)>` | `{}` (none) | RFC 6762 §6 | Fired once per truncated query sequence that matched this server, when the sequence is answered. Reports the sender endpoint and the number of packets after the first. |
+| `on_tc_continuation` | `move_only_function<void(const endpoint&, std::size_t)>` | `{}` (none) | RFC 6762 §6 | Fired once, just before `on_query`, for a truncated query sequence in which a question matched a record of this server. Reports the sender endpoint and the number of packets after the first. |
 | `on_error` | `move_only_function<void(std::error_code, std::string_view)>` | `{}` (none) | -- | Called on fire-and-forget send failures and address encoding errors. Receives the `std::error_code` and a context string identifying the failure site. |
 | `announce_count` | `uint8_t` | `2` | RFC 6762 §8.3 | Number of announcement packets sent after probing completes. Also controls the number of announcements sent by `update_service_info()`. |
 | `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Interval between consecutive announcement packets. |
@@ -147,13 +147,16 @@ opts.on_query = [](const mdnspp::endpoint &sender, mdnspp::dns_type qtype, mdnsp
 
 ### on_tc_continuation
 
-Called once per truncated query sequence that matched this server, when the
-sequence is answered and before `on_query`. It is also called when known
-answers leave nothing to send. Reports the sender endpoint and the number of
-packets after the first one: continuations with the TC bit set plus the final
-packet without it, so a single-packet sequence reports 0. A sequence that
-matched nothing calls neither callback. Useful for diagnosing large
-known-answer list processing.
+Called once per truncated query sequence in which a question matched a record
+of the service, when the sequence is answered, immediately before `on_query`:
+it fires exactly when `on_query` fires for the sequence. It is also called when
+known answers leave nothing to send. Reports the sender endpoint and the number
+of packets after the first one: continuations with the TC bit set plus the
+final packet without it, so a single-packet sequence reports 0. A sequence
+whose only matching questions are a service type enumeration or a subtype is
+still answered but, like the same question in a single packet, calls neither
+callback; a sequence that matched nothing calls neither and sends nothing.
+Useful for diagnosing large known-answer list processing.
 
 **Default:** None (TC continuations are handled silently).
 

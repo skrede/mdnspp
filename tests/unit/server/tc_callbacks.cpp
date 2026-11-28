@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <vector>
 #include <cstddef>
 #include <string_view>
 #include <initializer_list>
@@ -124,4 +125,68 @@ TEST_CASE("a sequence for a type this server does not offer fires no callback", 
 
     CHECK(s.calls.queries.empty());
     CHECK(s.calls.continuations.empty());
+}
+
+namespace {
+
+bool sent_ptr_owned_by(const std::vector<sent_packet> &packets, std::string_view owner_part)
+{
+    for(const auto &sp : packets)
+    {
+        auto owned = [owner_part](const record_ptr &ptr) { return ptr.name.find(owner_part) != dns_name::npos; };
+        if(contains_record_where<record_ptr>(sp.data, owned))
+            return true;
+    }
+    return false;
+}
+
+service_info with_printer_subtype()
+{
+    auto info = make_test_info();
+    info.subtypes = {"_printer"};
+    return info;
+}
+
+}
+
+TEST_CASE("on_tc_continuation fires just before on_query on both answer paths", "[service_server][tc][callback]")
+{
+    const std::vector<tc_callback> expected{tc_callback::continuation, tc_callback::query};
+    tc_server s;
+    s.inject(asks({tc_question{"_http._tcp.local.", dns_type::ptr, false}}));
+
+    SECTION("the deadline path")
+    {
+        s.fire_tc();
+        CHECK(s.calls.order == expected);
+    }
+
+    SECTION("the final-packet path")
+    {
+        s.inject(continuation_with(false, {}));
+        CHECK(s.calls.order == expected);
+    }
+}
+
+TEST_CASE("a truncated service type enumeration is answered without either callback",
+          "[service_server][tc][callback]")
+{
+    tc_server s;
+    s.inject(asks({tc_question{"_services._dns-sd._udp.local.", dns_type::ptr, false}}));
+    s.fire_tc();
+    s.fire_delay();
+
+    CHECK(s.calls.order.empty());
+    CHECK(sent_ptr_owned_by(s.sent(), "_services._dns-sd._udp"));
+}
+
+TEST_CASE("a truncated subtype query is answered without either callback", "[service_server][tc][callback]")
+{
+    tc_server s{with_printer_subtype()};
+    s.inject(asks({tc_question{"_printer._sub._http._tcp.local.", dns_type::ptr, false}}));
+    s.fire_tc();
+    s.fire_delay();
+
+    CHECK(s.calls.order.empty());
+    CHECK(sent_ptr_owned_by(s.sent(), "_printer._sub._http._tcp"));
 }

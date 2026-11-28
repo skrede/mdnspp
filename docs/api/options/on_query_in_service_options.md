@@ -8,7 +8,7 @@
 
 ## What
 
-`on_query` is a `move_only_function` callback invoked by the service server once for each mDNS query that targets one of its registered records, when the query is answered. A truncated query sequence (RFC 6762 §6) counts as one query: the callback fires when the sequence is answered, never at its first packet, and not at all for a sequence that matched nothing. It also fires when known-answer suppression leaves nothing to send.
+`on_query` is a `move_only_function` callback invoked by the service server once for each mDNS query that targets one of its registered records, when the query is answered. A truncated query sequence (RFC 6762 §6) counts as one query: the callback fires when the sequence is answered, never at its first packet, and not at all for a sequence that matched nothing or whose only matching questions are a service type enumeration or a subtype (those are answered without `on_query`, as in a single packet). It also fires when known-answer suppression leaves nothing to send.
 
 Signature:
 

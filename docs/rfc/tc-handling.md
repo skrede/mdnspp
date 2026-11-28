@@ -83,7 +83,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Legacy-port queries answered at once | A query from a port other than the configured multicast port is never held (section 6.7) |
 | Implemented | Source address association (section 15.2) | The source endpoint is the key; with the legacy port excluded it equals the source IP |
 | Implemented | State discard on leaving the live state | A rename, a re-probe and a stop discard every pending sequence and cancel its timer |
-| Implemented | `on_tc_continuation` and `on_query` | Both fire once per sequence that matched something, `on_tc_continuation` first |
+| Implemented | `on_tc_continuation` and `on_query` | Both fire once per sequence in which a question matches a record of the service, `on_tc_continuation` first; a sequence of only enumeration or subtype questions is answered without either |
 | Implemented | Querier-side TC splitting (section 7.2) | The service monitor splits a PTR query whose known-answer list exceeds `max_query_payload`: each packet but the last sets TC; continuation packets carry no questions |
 
 ## In-Depth
@@ -165,9 +165,13 @@ known answers.
 `on_tc_continuation` receives the source endpoint and the number of packets
 that arrived after the first: the continuations with the TC bit set plus the
 final packet, also those that were not retained because a bound was reached. A
-single-packet sequence reports 0. For a sequence that matched something, it
-fires once, before `on_query`, also when suppression leaves nothing to send. A
-sequence that matched nothing fires neither callback.
+single-packet sequence reports 0. It fires exactly when `on_query` fires: once,
+just before it, for a sequence in which a question matches a record of the
+service, also when suppression leaves nothing to send. A sequence whose only
+matching questions are a service type enumeration or a subtype is still
+answered with the enumeration or subtype response but, as in a single packet,
+fires neither callback. A sequence that matched nothing fires neither callback
+and sends nothing.
 
 ### Bounds
 

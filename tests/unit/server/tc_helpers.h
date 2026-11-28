@@ -26,10 +26,17 @@ struct continuation_call
     std::size_t count;
 };
 
+enum class tc_callback : uint8_t
+{
+    continuation,
+    query
+};
+
 struct tc_calls
 {
     std::vector<query_call> queries;
     std::vector<continuation_call> continuations;
+    std::vector<tc_callback> order;
 };
 
 inline service_options recording_tc_callbacks(tc_calls &calls)
@@ -38,10 +45,12 @@ inline service_options recording_tc_callbacks(tc_calls &calls)
     opts.on_query = [&calls](const endpoint &sender, dns_type type, response_mode mode)
     {
         calls.queries.push_back(query_call{sender, type, mode});
+        calls.order.push_back(tc_callback::query);
     };
     opts.on_tc_continuation = [&calls](const endpoint &sender, std::size_t count)
     {
         calls.continuations.push_back(continuation_call{sender, count});
+        calls.order.push_back(tc_callback::continuation);
     };
     return opts;
 }
@@ -92,9 +101,9 @@ inline record_ptr other_ptr(std::string_view instance)
 
 struct tc_server
 {
-    tc_server()
+    explicit tc_server(service_info info = make_test_info())
         : calls{}
-        , f{make_test_info(), recording_tc_callbacks(calls), fixed_tc_wait()}
+        , f{std::move(info), recording_tc_callbacks(calls), fixed_tc_wait()}
     {
         f.go_live();
         f.clear_sent();

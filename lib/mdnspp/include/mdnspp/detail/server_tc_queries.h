@@ -137,10 +137,9 @@ private:
     void answer(const endpoint &sender, const tc_session &session)
     {
         auto qmr = match_queries(session.query(), m_ctx.info, m_ctx.opts);
-        if(!has_match(qmr))
-            return;
 
-        if(m_ctx.opts.on_tc_continuation)
+        // Pairs with on_query, which respond() reports only for a matched record question.
+        if(qmr.any_matched && m_ctx.opts.on_tc_continuation)
             m_ctx.opts.on_tc_continuation(sender, session.continuations());
         m_responder.respond(sender, qmr, suppression(qmr, session));
     }

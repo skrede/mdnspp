@@ -3,17 +3,21 @@
 
 #include "mdnspp/mdns_options.h"
 
+#include <chrono>
 #include <algorithm>
 #include <functional>
 #include <system_error>
 
 namespace mdnspp::detail {
 
+// A wait is added to a clock reading; one hour keeps that sum far inside the range of a 64-bit nanosecond clock.
+inline constexpr std::chrono::milliseconds tc_wait_limit{std::chrono::hours(1)};
+
 inline bool invalid_timing_ranges(const mdns_options &opts) noexcept
 {
     return opts.response_delay_min.count() < 0 || opts.response_delay_min > opts.response_delay_max
         || opts.tc_wait_min.count() < 0 || opts.tc_wait_min > opts.tc_wait_max
-        || opts.tc_wait_cap < opts.tc_wait_max;
+        || opts.tc_wait_max > tc_wait_limit || opts.tc_wait_cap < opts.tc_wait_max;
 }
 
 inline bool invalid_backoff(const mdns_options &opts) noexcept

@@ -41,7 +41,7 @@ struct mdns_options {
 | `ttl_refresh_thresholds` | `std::vector<double>` | `{0.80, 0.85, 0.90, 0.95}` | RFC 6762 §5.2 | Fractional TTL thresholds at which refresh queries are issued. Each value represents the fraction of the wire TTL elapsed since record insertion. Values must be in (0, 1) and strictly increasing. |
 | `refresh_jitter_pct` | `double` | `0.02` | RFC 6762 §5.2 | Maximum jitter applied to each refresh query fire point as a fraction of the wire TTL. A uniform random offset in `[0, wire_ttl * refresh_jitter_pct]` is added to desynchronize simultaneous queriers. Set to `0.0` to disable jitter. |
 | `tc_wait_min` | `std::chrono::milliseconds` | `400ms` | RFC 6762 §6 | Minimum of the wait before a truncated query is answered. The wait is drawn from `[tc_wait_min, tc_wait_max]` after the first packet and again after each continuation packet with the TC bit set, up to `tc_wait_cap` from the first packet. |
-| `tc_wait_max` | `std::chrono::milliseconds` | `500ms` | RFC 6762 §6 | Maximum of the wait before a truncated query is answered. See `tc_wait_min`. |
+| `tc_wait_max` | `std::chrono::milliseconds` | `500ms` | RFC 6762 §6 | Maximum of the wait before a truncated query is answered. Must not exceed one hour. See `tc_wait_min`. |
 | `tc_wait_cap` | `std::chrono::milliseconds` | `2000ms` | RFC 6762 §7.2 | Upper bound, measured from the first packet, on the delay that continuation packets with the TC bit set add to a truncated query. A deliberate departure from RFC 6762 §7.2, which sets no bound. Must not be less than `tc_wait_max`; raising `tc_wait_max` above `2000ms` requires raising this too. See `tc_wait_min`. |
 | `response_delay_min` | `std::chrono::milliseconds` | `20ms` | RFC 6762 §5.2, §6 | Minimum random delay before sending a multicast response. A random delay uniformly drawn from `[response_delay_min, response_delay_max]` is applied to avoid simultaneous replies from multiple responders. The same range delays the multicast (QM) query of the querier and service discovery and the service monitor's first PTR query per watched type. |
 | `response_delay_max` | `std::chrono::milliseconds` | `120ms` | RFC 6762 §5.2, §6 | Maximum random delay before sending a multicast response or the first multicast query. See `response_delay_min`. |
@@ -92,6 +92,7 @@ The observer, querier, service discovery, service monitor and service server con
 
 - `response_delay_min` is negative or greater than `response_delay_max`;
 - `tc_wait_min` is negative or greater than `tc_wait_max`;
+- `tc_wait_max` is greater than one hour;
 - `tc_wait_cap` is less than `tc_wait_max`;
 - `initial_interval` is not positive, or `max_interval` is less than `initial_interval`;
 - `backoff_multiplier` is less than `1.0`;

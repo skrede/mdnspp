@@ -205,7 +205,7 @@ Risk of changing: Reducing `tc_wait_min` below 400 ms may cause the server to
 respond before all continuation packets have arrived on slow or congested links,
 resulting in unnecessary re-announcements. Increasing `tc_wait_max` beyond
 500 ms lengthens responses and may affect UX in interactive discovery scenarios.
-`tc_wait_max` must not exceed `tc_wait_cap`.
+`tc_wait_max` must not exceed `tc_wait_cap` or one hour.
 
 #### tc_wait_cap
 
@@ -225,7 +225,8 @@ and is a departure, not an RFC requirement.
 The default is a fixed 2000 ms, not derived from `tc_wait_max`. It must be
 greater than or equal to `tc_wait_max`; a smaller value is rejected when the
 object is constructed. Raising `tc_wait_max` above 2000 ms therefore requires
-raising `tc_wait_cap` as well.
+raising `tc_wait_cap` as well. `tc_wait_cap` has no upper limit of its own,
+because it is never added to a clock reading.
 
 Risk of changing: A lower cap shortens the longest time a truncated query can
 hold back an answer, at the cost of answering with an incomplete known-answer

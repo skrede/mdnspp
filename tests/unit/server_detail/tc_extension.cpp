@@ -1,6 +1,7 @@
 #include "support/tc_packets.h"
 
 #include "mdnspp/detail/tc_accumulator.h"
+#include "mdnspp/detail/mdns_options_validation.h"
 
 #include "mdnspp/testing/test_clock.h"
 
@@ -160,6 +161,18 @@ TEST_CASE("the largest cap extends normally without overflow", "[server_tc_exten
 
     acc.extend(src_n(0), 400ms, std::chrono::milliseconds::max());
     CHECK(acc.next_deadline() == at(500ms));
+}
+
+TEST_CASE("a wait at the option limit opens and extends at a late clock reading", "[server_tc_extension]")
+{
+    clock_guard cg;
+    accumulator_type acc;
+    clock_type::advance(std::chrono::hours{24 * 365 * 200});
+    open_at_now(acc, 0, detail::tc_wait_limit);
+    clock_type::advance(1ms);
+
+    acc.extend(src_n(0), detail::tc_wait_limit, std::chrono::milliseconds::max());
+    CHECK(acc.next_deadline() == clock_type::now() + detail::tc_wait_limit);
 }
 
 TEST_CASE("an extended oldest sequence is still evicted first", "[server_tc_extension]")

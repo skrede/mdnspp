@@ -30,3 +30,5 @@ Reasons to reduce it:
 Increasing `tc_wait_max` lengthens known-answer collection but delays responses visible to queriers on the network. A querier that expects a response within 500 ms may time out before a responder with `tc_wait_max = 2000` ms has even started composing its reply.
 
 `tc_wait_max` must always be greater than or equal to `tc_wait_min`, and `tc_wait_cap` must be greater than or equal to `tc_wait_max`. A reversed range is rejected when the object is constructed. The default of `tc_wait_cap` is 2000 ms: a `tc_wait_max` above 2000 ms needs `tc_wait_cap` raised too.
+
+`tc_wait_max` must not exceed one hour (3 600 000 ms). A larger value is rejected when the object is constructed, because each wait is added to the reading of the policy clock and the limit keeps that sum inside the range of a 64-bit nanosecond clock. A wait anywhere near an hour already leaves a querier without an answer.

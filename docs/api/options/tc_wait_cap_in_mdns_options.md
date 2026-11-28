@@ -40,4 +40,6 @@ Reasons to reduce it:
 
 `tc_wait_cap` must be greater than or equal to `tc_wait_max`. A smaller value is rejected when the object is constructed, because the cap would cut every extension short of the sampled wait. A value equal to `tc_wait_max` is valid; it leaves little room for extension, because every wait is cut to the time left until the cap.
 
+`tc_wait_cap` has no upper limit of its own, because it is never added to a clock reading. `std::chrono::milliseconds::max()` is valid and in effect removes the cap; each wait stays within the one-hour limit of `tc_wait_max`.
+
 A sequence that outlasts the cap is answered with the continuation packets it received up to that point. Packets that arrive after the answer find no pending sequence and are ignored, so the responder may re-announce records the querier already has.

@@ -70,6 +70,28 @@ TEST_CASE("validate_mdns_options accepts a tc_wait_cap equal to tc_wait_max and 
     CHECK(validate_mdns_options(opts) == std::errc::invalid_argument);
 }
 
+TEST_CASE("validate_mdns_options rejects a tc_wait_max above one hour", "[mdns_options][validate]")
+{
+    mdns_options opts;
+    opts.tc_wait_max = opts.tc_wait_cap = std::chrono::hours{1} + std::chrono::milliseconds{1};
+    CHECK(validate_mdns_options(opts) == std::errc::invalid_argument);
+
+    opts.tc_wait_max = opts.tc_wait_cap = std::chrono::milliseconds::max();
+    CHECK(validate_mdns_options(opts) == std::errc::invalid_argument);
+}
+
+TEST_CASE("validate_mdns_options accepts a tc_wait_max of one hour and a tc_wait_cap without limit",
+          "[mdns_options][validate]")
+{
+    mdns_options opts;
+    opts.tc_wait_max = opts.tc_wait_cap = std::chrono::hours{1};
+    CHECK_FALSE(validate_mdns_options(opts));
+
+    opts = mdns_options{};
+    opts.tc_wait_cap = std::chrono::milliseconds::max();
+    CHECK_FALSE(validate_mdns_options(opts));
+}
+
 TEST_CASE("mdns_options has no max_known_answers and no record_ttl", "[mdns_options]")
 {
     STATIC_CHECK_FALSE(has_max_known_answers<mdns_options>);

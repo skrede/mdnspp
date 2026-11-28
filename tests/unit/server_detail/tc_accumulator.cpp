@@ -75,7 +75,7 @@ TEST_CASE("a merged continuation joins the drained session", "[server_tc_accumul
     accumulator_type acc;
 
     acc.open(src_n(1), question_packet("a.local."), tc_wait);
-    REQUIRE(acc.merge(src_n(1), question_packet("b.local.")));
+    REQUIRE(acc.merge(src_n(1), question_packet("b.local.")) == detail::tc_merge::retained);
 
     clock_type::advance(tc_wait);
     auto expired = acc.take_expired(clock_type::now());
@@ -157,7 +157,7 @@ TEST_CASE("a packet without a question opens nothing and nothing pending takes n
     accumulator_type acc;
 
     CHECK_FALSE(acc.open(src_n(1), test_support::build_tc_packet(test_support::tc_packet_spec{}), tc_wait));
-    CHECK_FALSE(acc.merge(src_n(1), question_packet("a.local.")));
+    CHECK(acc.merge(src_n(1), question_packet("a.local.")) == detail::tc_merge::none);
     CHECK(acc.empty());
     CHECK_FALSE(acc.next_deadline().has_value());
 }

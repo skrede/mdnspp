@@ -31,6 +31,13 @@ struct fuzz_clock
 
 using accumulator = mdnspp::detail::tc_accumulator<fuzz_clock>;
 
+std::chrono::milliseconds fuzzed_cap(FuzzedDataProvider &fdp)
+{
+    if(fdp.ConsumeBool())
+        return std::chrono::milliseconds::max();
+    return std::chrono::milliseconds{fdp.ConsumeIntegralInRange<int64_t>(0, 4000)};
+}
+
 // The endpoint index range exceeds the pending-source cap, so the drop-oldest path is exercised.
 void accumulate_packet(FuzzedDataProvider &fdp, accumulator &acc)
 {
@@ -43,8 +50,11 @@ void accumulate_packet(FuzzedDataProvider &fdp, accumulator &acc)
         fdp.ConsumeIntegralInRange<size_t>(0, 160));
     auto buf = std::span<const std::byte>(
         reinterpret_cast<const std::byte *>(packet.data()), packet.size());
-    if(!acc.merge(source, buf))
+    auto merged = acc.merge(source, buf);
+    if(merged == mdnspp::detail::tc_merge::none)
         acc.open(source, buf, wait);
+    else if(merged == mdnspp::detail::tc_merge::retained)
+        acc.extend(source, wait, fuzzed_cap(fdp));
 }
 
 void check_session(const mdnspp::detail::tc_session &session)

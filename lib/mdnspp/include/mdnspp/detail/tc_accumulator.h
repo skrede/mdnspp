@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_TC_ACCUMULATOR_H
 
 #include "mdnspp/detail/tc_session.h"
+#include "mdnspp/detail/tc_deadline.h"
 #include "mdnspp/detail/hash_combine.h"
 
 #include "mdnspp/endpoint.h"
@@ -29,6 +30,13 @@ struct endpoint_hash
         auto h2 = std::hash<uint16_t>{}(ep.port);
         return hash_combine(h1, h2);
     }
+};
+
+enum class tc_merge : uint8_t
+{
+    none,
+    retained,
+    dropped
 };
 
 // Holds one truncated-query session per source (RFC 6762 section 7.2). Each session carries its own drain
@@ -73,13 +81,21 @@ public:
         return true;
     }
 
-    bool merge(const endpoint &source, std::span<const std::byte> packet)
+    tc_merge merge(const endpoint &source, std::span<const std::byte> packet)
     {
         auto it = m_entries.find(source);
         if(it == m_entries.end())
-            return false;
-        it->second.session.add(packet);
-        return true;
+            return tc_merge::none;
+        return it->second.session.add(packet) ? tc_merge::retained : tc_merge::dropped;
+    }
+
+    void extend(const endpoint &source, std::chrono::milliseconds wait, std::chrono::milliseconds cap)
+    {
+        auto it = m_entries.find(source);
+        if(it == m_entries.end())
+            return;
+        auto &e = it->second;
+        e.deadline = extended_deadline(e.first, e.deadline, Clock::now(), wait, cap);
     }
 
     std::optional<time_point> next_deadline() const

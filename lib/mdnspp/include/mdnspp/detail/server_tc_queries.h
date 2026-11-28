@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_TC_QUERIES_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_TC_QUERIES_H
 
+#include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/tc_accumulator.h"
 #include "mdnspp/detail/server_responder.h"
@@ -28,7 +29,7 @@ namespace mdnspp::detail {
 template <policy_like P>
 class server_tc_queries
 {
-    using clock_type = std::chrono::steady_clock;
+    using clock_type = policy_clock_t<P>;
 
 public:
     server_tc_queries(server_context<P> &ctx, server_responder<P> &responder)
@@ -42,7 +43,7 @@ public:
 
     void on_truncated(const endpoint &sender, std::span<const std::byte> cdata)
     {
-        if(!m_accumulator.merge(sender, cdata))
+        if(m_accumulator.merge(sender, cdata) == tc_merge::none)
             m_accumulator.open(sender, cdata, sample_wait());
         arm();
     }
@@ -51,10 +52,7 @@ public:
     // join the pending set before the suppression decision.
     bool merge_final(const endpoint &sender, std::span<const std::byte> cdata, uint16_t qdcount)
     {
-        if(qdcount != 0 || !m_accumulator.has_pending(sender))
-            return false;
-        m_accumulator.merge(sender, cdata);
-        return true;
+        return qdcount == 0 && m_accumulator.merge(sender, cdata) != tc_merge::none;
     }
 
     void clear()
@@ -77,6 +75,12 @@ private:
         return std::chrono::milliseconds(dist(m_ctx.rng));
     }
 
+    std::chrono::milliseconds delay_until(clock_type::time_point due) const
+    {
+        auto now = clock_type::now();
+        return due > now ? std::chrono::ceil<std::chrono::milliseconds>(due - now) : std::chrono::milliseconds::zero();
+    }
+
     void arm()
     {
         auto next = m_accumulator.next_deadline();
@@ -85,35 +89,30 @@ private:
             m_armed = false;
             return;
         }
-        if(m_armed && *next >= m_deadline)
+        if(m_armed && *next == m_deadline)
             return;
 
         m_armed = true;
         m_deadline = *next;
-
-        auto now = clock_type::now();
-        auto delay = *next > now ? std::chrono::ceil<std::chrono::milliseconds>(*next - now)
-                                 : std::chrono::milliseconds::zero();
-        m_ctx.tc_timer.expires_after(delay);
-        m_ctx.tc_timer.async_wait([this](std::error_code ec)
+        m_ctx.tc_timer.expires_after(delay_until(*next));
+        m_ctx.tc_timer.async_wait([this, due = *next](std::error_code ec)
         {
             if(ec || m_ctx.stopped())
                 return;
-            on_expired();
+            on_expired(due);
         });
     }
 
-    void on_expired()
+    // Coarse timers may fire marginally before the stored deadline, so everything due at the armed deadline is
+    // drained. The handler carries that deadline itself: a completion queued before the timer was re-armed for a
+    // later deadline must not drain the later sequences early.
+    void on_expired(clock_type::time_point due)
     {
         m_armed = false;
         if(m_ctx.pa_state.state != server_state::live)
             return;
 
-        // Coarse timers may fire marginally before the stored deadline, so everything due at the armed
-        // deadline is drained.
-        auto now = (std::max)(clock_type::now(), m_deadline);
-        auto due = m_accumulator.take_expired(now);
-        for(const auto &[sender, session] : due)
+        for(const auto &[sender, session] : m_accumulator.take_expired((std::max)(clock_type::now(), due)))
             answer(sender, session);
 
         arm();

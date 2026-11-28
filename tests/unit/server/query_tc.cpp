@@ -1,6 +1,10 @@
+#include "tc_helpers.h"
 #include "query_helpers.h"
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <string>
+#include <cstdint>
 
 SCENARIO_METHOD(live_server, "TC bit on incoming query arms the tc_timer with 400-500ms window",
                 "[service_server][tc][rfc6762]")
@@ -62,4 +66,16 @@ SCENARIO_METHOD(live_server, "Second TC packet from same source accumulates into
             REQUIRE(server.tc_timer().has_pending());
         }
     }
+}
+
+TEST_CASE("an expiry after an eviction answers the next sequence", "[service_server][tc][accumulation]")
+{
+    tc_server s;
+    for(int32_t n = 1; n <= 65; ++n)
+        s.inject(asks({{"_http._tcp.local.", dns_type::ptr, false}}), endpoint{"192.0.2." + std::to_string(n), 5353});
+
+    s.fire_tc();
+
+    REQUIRE(s.calls.continuations.size() == 1);
+    CHECK(s.calls.continuations[0].sender.address == "192.0.2.2");
 }

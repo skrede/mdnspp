@@ -12,6 +12,7 @@
 #include <chrono>
 #include <string>
 #include <vector>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -39,8 +40,7 @@ enum class tc_merge : uint8_t
     dropped
 };
 
-// Holds one truncated-query session per source (RFC 6762 section 7.2). Each session carries its own drain
-// deadline; the owner arms one timer for the earliest deadline and drains every expired session on fire.
+// RFC 6762 section 7.2, Multipacket Known-Answer Suppression.
 template <typename Clock = std::chrono::steady_clock>
 class tc_accumulator
 {
@@ -72,7 +72,7 @@ public:
         if(session.question_count() == 0)
             return false;
 
-        m_entries.erase(source);
+        assert(!m_entries.contains(source));
         if(m_entries.size() >= max_pending_sources)
             drop_oldest();
 
@@ -136,15 +136,6 @@ public:
     }
 
     void clear() noexcept { m_entries.clear(); }
-
-    bool empty() const noexcept { return m_entries.empty(); }
-
-    std::size_t size() const noexcept { return m_entries.size(); }
-
-    bool has_pending(const endpoint &source) const
-    {
-        return m_entries.contains(source);
-    }
 
 private:
     uint64_t m_opened;

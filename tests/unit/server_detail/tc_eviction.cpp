@@ -1,41 +1,16 @@
-#include "support/tc_packets.h"
-
-#include "mdnspp/detail/tc_accumulator.h"
-
-#include "mdnspp/testing/test_clock.h"
+#include "tc_test_helpers.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
 #include <string>
 #include <vector>
-#include <cstddef>
 #include <cstdint>
 
 using namespace mdnspp;
 using namespace std::chrono_literals;
-using clock_type = mdnspp::testing::test_clock;
-using accumulator_type = detail::tc_accumulator<clock_type>;
 
 namespace {
-
-struct clock_guard
-{
-    clock_guard() { clock_type::reset(); }
-    ~clock_guard() { clock_type::reset(); }
-};
-
-endpoint src_n(uint16_t n)
-{
-    return endpoint{.address = "10.0.0." + std::to_string(n), .port = 5353};
-}
-
-std::vector<std::byte> question_packet()
-{
-    test_support::tc_packet_spec spec{};
-    spec.questions = {{"a.local.", dns_type::ptr, false}};
-    return test_support::build_tc_packet(spec);
-}
 
 void open_sources(accumulator_type &acc, uint16_t first, uint16_t count, std::chrono::milliseconds wait)
 {
@@ -63,12 +38,12 @@ TEST_CASE("a full table evicts the oldest first packet, not the earliest deadlin
     open_sources(acc, 1, 1, 100ms);
     clock_type::advance(10ms);
     open_sources(acc, 2, 62, 300ms);
-    REQUIRE(acc.size() == accumulator_type::max_pending_sources);
+    REQUIRE(pending_sources(acc).size() == accumulator_type::max_pending_sources);
 
     open_sources(acc, 100, 1, 300ms);
-    CHECK(acc.size() == accumulator_type::max_pending_sources);
-    CHECK_FALSE(acc.has_pending(src_n(0)));
-    CHECK(acc.has_pending(src_n(1)));
+    CHECK(pending_sources(acc).size() == accumulator_type::max_pending_sources);
+    CHECK_FALSE(is_pending(acc, src_n(0)));
+    CHECK(is_pending(acc, src_n(1)));
 }
 
 TEST_CASE("sources opened at the same instant are evicted in opening order", "[server_tc_eviction]")
@@ -81,12 +56,12 @@ TEST_CASE("sources opened at the same instant are evicted in opening order", "[s
     open_sources(acc, 2, 62, 300ms);
 
     open_sources(acc, 100, 1, 300ms);
-    CHECK_FALSE(acc.has_pending(src_n(0)));
-    CHECK(acc.has_pending(src_n(1)));
+    CHECK_FALSE(is_pending(acc, src_n(0)));
+    CHECK(is_pending(acc, src_n(1)));
 
     open_sources(acc, 101, 1, 300ms);
-    CHECK_FALSE(acc.has_pending(src_n(1)));
-    CHECK(acc.has_pending(src_n(2)));
+    CHECK_FALSE(is_pending(acc, src_n(1)));
+    CHECK(is_pending(acc, src_n(2)));
 }
 
 TEST_CASE("due sequences drain in deadline order", "[server_tc_eviction]")

@@ -1,47 +1,23 @@
-#include "support/tc_packets.h"
+#include "tc_test_helpers.h"
 
-#include "mdnspp/detail/tc_accumulator.h"
 #include "mdnspp/detail/mdns_options_validation.h"
-
-#include "mdnspp/testing/test_clock.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <string>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
 
 using namespace mdnspp;
 using namespace std::chrono_literals;
-using clock_type = mdnspp::testing::test_clock;
-using accumulator_type = detail::tc_accumulator<clock_type>;
 using detail::tc_merge;
 
 namespace {
 
-struct clock_guard
-{
-    clock_guard() { clock_type::reset(); }
-    ~clock_guard() { clock_type::reset(); }
-};
-
-endpoint src_n(uint16_t n)
-{
-    return endpoint{"10.0.0." + std::to_string(n), 5353};
-}
-
 clock_type::time_point at(std::chrono::milliseconds offset)
 {
     return clock_type::time_point{} + offset;
-}
-
-std::vector<std::byte> question_packet()
-{
-    test_support::tc_packet_spec spec;
-    spec.questions = {test_support::tc_question{"a.local.", dns_type::ptr, false}};
-    return test_support::build_tc_packet(spec);
 }
 
 void open_at_now(accumulator_type &acc, uint16_t n, std::chrono::milliseconds wait)
@@ -95,7 +71,7 @@ TEST_CASE("a pending sequence extended past its old deadline stays pending until
 
     clock_type::advance(300ms);
     CHECK(acc.take_expired(clock_type::now()).empty());
-    CHECK(acc.has_pending(src_n(0)));
+    CHECK(is_pending(acc, src_n(0)));
 
     clock_type::advance(100ms);
     CHECK(acc.take_expired(clock_type::now()).size() == 1);
@@ -106,11 +82,11 @@ TEST_CASE("an extension for a source with nothing pending does nothing", "[serve
     clock_guard cg;
     accumulator_type acc;
     acc.extend(src_n(9), 400ms, 2000ms);
-    CHECK(acc.empty());
+    CHECK_FALSE(acc.next_deadline().has_value());
 
     open_at_now(acc, 0, 400ms);
     acc.extend(src_n(9), 400ms, 2000ms);
-    CHECK(acc.size() == 1);
+    CHECK(pending_sources(acc) == std::vector<endpoint>{src_n(0)});
     CHECK(acc.next_deadline() == at(400ms));
 }
 
@@ -187,6 +163,6 @@ TEST_CASE("an extended oldest sequence is still evicted first", "[server_tc_exte
     REQUIRE(acc.next_deadline() == at(310ms));
 
     open_at_now(acc, 100, 300ms);
-    CHECK_FALSE(acc.has_pending(src_n(0)));
-    CHECK(acc.size() == accumulator_type::max_pending_sources);
+    CHECK_FALSE(is_pending(acc, src_n(0)));
+    CHECK(pending_sources(acc).size() == accumulator_type::max_pending_sources);
 }

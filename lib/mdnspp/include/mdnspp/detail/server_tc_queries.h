@@ -23,9 +23,7 @@
 
 namespace mdnspp::detail {
 
-// RFC 6762 section 7.2: the questions and known answers of truncated queries accumulate per source until that
-// source's deadline. One timer is armed for the earliest deadline; every source due when it fires is drained
-// and answered like an immediate query, then the timer is re-armed for the next one.
+// RFC 6762 section 7.2, Multipacket Known-Answer Suppression.
 template <policy_like P>
 class server_tc_queries
 {

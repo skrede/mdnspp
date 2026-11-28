@@ -11,7 +11,6 @@
 #include "mdnspp/endpoint.h"
 
 #include <span>
-#include <limits>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -26,19 +25,31 @@ namespace mdnspp::detail {
 class tc_session
 {
 public:
+    static constexpr std::size_t max_packets = 16;
+    static constexpr std::size_t max_known_answers = 256;
+    static constexpr std::size_t max_questions = 64;
+
     tc_session()
-        : m_packets(0)
+        : m_received(0)
+        , m_retained(0)
         , m_query(query_header())
         , m_known_answers()
     {
     }
 
-    void add(std::span<const std::byte> packet)
+    bool add(std::span<const std::byte> packet)
     {
-        ++m_packets;
+        ++m_received;
+        if(full())
+            return false;
+
+        ++m_retained;
         append_questions(packet);
         collect_known_answers(packet);
+        return true;
     }
+
+    bool full() const noexcept { return m_retained >= max_packets || m_known_answers.size() >= max_known_answers; }
 
     std::span<const std::byte> query() const noexcept { return m_query; }
 
@@ -46,10 +57,11 @@ public:
 
     uint16_t question_count() const noexcept { return read_u16_be(m_query.data() + 4); }
 
-    std::size_t continuations() const noexcept { return m_packets == 0 ? 0 : m_packets - 1; }
+    std::size_t continuations() const noexcept { return m_received == 0 ? 0 : m_received - 1; }
 
 private:
-    std::size_t m_packets;
+    std::size_t m_received;
+    std::size_t m_retained;
     std::vector<std::byte> m_query;
     std::vector<mdns_record_variant> m_known_answers;
 
@@ -67,7 +79,7 @@ private:
         uint16_t declared = read_u16_be(packet.data() + 4);
         uint16_t stored = question_count();
         std::size_t offset = 12;
-        for(uint16_t i = 0; i < declared && stored < (std::numeric_limits<uint16_t>::max)(); ++i)
+        for(uint16_t i = 0; i < declared && stored < max_questions; ++i)
         {
             if(!append_uncompressed_question(m_query, packet, offset, 0xFFFFu))
                 break;
@@ -83,7 +95,8 @@ private:
                        [this](mdns_record_variant record, const dns_frame_header &, dns_section section)
                        {
                            auto rclass = std::visit([](const auto &r) { return r.rclass; }, record);
-                           if(section == dns_section::answer && rclass == dns_class::in)
+                           if(section == dns_section::answer && rclass == dns_class::in
+                              && m_known_answers.size() < max_known_answers)
                                m_known_answers.push_back(std::move(record));
                        });
     }

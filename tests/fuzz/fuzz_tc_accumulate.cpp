@@ -52,6 +52,9 @@ void check_session(const mdnspp::detail::tc_session &session)
     auto query = session.query();
     if(query.size() < 12 || mdnspp::detail::read_u16_be(query.data() + 4) != session.question_count())
         std::abort();
+    if(session.question_count() > mdnspp::detail::tc_session::max_questions
+       || session.known_answers().size() > mdnspp::detail::tc_session::max_known_answers)
+        std::abort();
 }
 
 void advance_and_expire(FuzzedDataProvider &fdp, accumulator &acc)
@@ -98,7 +101,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
     // Bound the operation count so large inputs stay fast.
     for(uint32_t op = 0; op < 128 && fdp.remaining_bytes() > 0; ++op)
+    {
         apply_operation(fdp, acc);
+        if(acc.size() > accumulator::max_pending_sources)
+            std::abort();
+    }
 
     return 0;
 }

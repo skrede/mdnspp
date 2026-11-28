@@ -5,3 +5,6 @@ make_inproc_subdir_test(inproc_rfc_tc_accumulation_test inproc_rfc/tc_accumulati
 make_subdir_test(server_tc_sources_test server/tc_sources.cpp)
 make_subdir_test(server_tc_session_test server_detail/tc_session.cpp)
 make_subdir_test(server_tc_accumulator_test server_detail/tc_accumulator.cpp)
+make_subdir_test(server_tc_bounds_test server/tc_bounds.cpp)
+make_subdir_test(server_tc_session_limits_test server_detail/tc_session_limits.cpp)
+make_subdir_test(server_tc_eviction_test server_detail/tc_eviction.cpp)

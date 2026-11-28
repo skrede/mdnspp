@@ -7,9 +7,11 @@
 
 #include "mdnspp/records.h"
 
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <string_view>
 
 namespace mdnspp::test_support {
@@ -29,6 +31,21 @@ struct tc_packet_spec
     bool answers_in_additional{false};
     uint16_t answer_class{1};
 };
+
+inline std::vector<mdns_record_variant> filler_records(std::size_t first, std::size_t count)
+{
+    std::vector<mdns_record_variant> records;
+    for(std::size_t i = first; i < first + count; ++i)
+    {
+        record_a a;
+        a.name = "filler" + std::to_string(i) + ".local.";
+        a.ttl = 120;
+        a.rclass = dns_class::in;
+        a.address_string = "10.0." + std::to_string(i / 256) + "." + std::to_string(i % 256);
+        records.push_back(std::move(a));
+    }
+    return records;
+}
 
 inline std::vector<std::byte> encode_known_answer(const mdns_record_variant &record, uint16_t rclass)
 {

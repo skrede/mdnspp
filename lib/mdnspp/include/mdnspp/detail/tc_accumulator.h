@@ -7,6 +7,7 @@
 #include "mdnspp/endpoint.h"
 
 #include <span>
+#include <tuple>
 #include <chrono>
 #include <string>
 #include <vector>
@@ -46,8 +47,8 @@ class tc_accumulator
     };
 
 public:
-    // Bounds memory growth from spoofed source endpoints; when full, the entry
-    // with the earliest deadline (oldest) is dropped to admit the new source.
+    // Bounds memory growth from spoofed source endpoints; when full, the entry with the oldest first
+    // packet is dropped, not the earliest deadline, which a busy source can keep pushing out.
     static constexpr std::size_t max_pending_sources = 64;
 
     tc_accumulator()
@@ -94,19 +95,16 @@ public:
 
     std::vector<std::pair<endpoint, tc_session>> take_expired(time_point now)
     {
-        std::vector<std::pair<endpoint, tc_session>> expired;
-        for(auto it = m_entries.begin(); it != m_entries.end();)
+        auto due = extract_due(now);
+        std::ranges::sort(due, [](const auto &a, const auto &b)
         {
-            if(now >= it->second.deadline)
-            {
-                expired.emplace_back(it->first, std::move(it->second.session));
-                it = m_entries.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
+            return std::tie(a.second.deadline, a.second.opened) < std::tie(b.second.deadline, b.second.opened);
+        });
+
+        std::vector<std::pair<endpoint, tc_session>> expired;
+        expired.reserve(due.size());
+        for(auto &[source, e] : due)
+            expired.emplace_back(source, std::move(e.session));
         return expired;
     }
 
@@ -125,10 +123,28 @@ private:
     uint64_t m_opened;
     std::unordered_map<endpoint, entry, endpoint_hash> m_entries;
 
+    std::vector<std::pair<endpoint, entry>> extract_due(time_point now)
+    {
+        std::vector<std::pair<endpoint, entry>> due;
+        for(auto it = m_entries.begin(); it != m_entries.end();)
+        {
+            if(now < it->second.deadline)
+            {
+                ++it;
+                continue;
+            }
+            due.emplace_back(it->first, std::move(it->second));
+            it = m_entries.erase(it);
+        }
+        return due;
+    }
+
     void drop_oldest()
     {
-        auto oldest = std::min_element(m_entries.begin(), m_entries.end(),
-            [](const auto &a, const auto &b) { return a.second.deadline < b.second.deadline; });
+        auto oldest = std::ranges::min_element(m_entries, [](const auto &a, const auto &b)
+        {
+            return std::tie(a.second.first, a.second.opened) < std::tie(b.second.first, b.second.opened);
+        });
         if(oldest != m_entries.end())
             m_entries.erase(oldest);
     }

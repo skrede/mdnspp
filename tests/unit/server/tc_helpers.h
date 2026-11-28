@@ -5,6 +5,8 @@
 
 #include "support/tc_packets.h"
 
+#include "mdnspp/testing/test_clock.h"
+
 #include <chrono>
 #include <vector>
 #include <cstddef>
@@ -105,6 +107,7 @@ struct tc_server
         : calls{}
         , f{std::move(info), recording_tc_callbacks(calls), fixed_tc_wait()}
     {
+        mdnspp::testing::test_clock::reset();
         f.go_live();
         f.clear_sent();
     }

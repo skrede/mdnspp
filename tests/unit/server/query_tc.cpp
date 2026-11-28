@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <string>
 #include <cstdint>
 
@@ -66,7 +67,10 @@ TEST_CASE("an expiry after an eviction answers the next sequence", "[service_ser
 {
     tc_server s;
     for(int32_t n = 1; n <= 65; ++n)
+    {
         s.inject(asks({{"_http._tcp.local.", dns_type::ptr, false}}), endpoint{"192.0.2." + std::to_string(n), 5353});
+        mdnspp::testing::test_clock::advance(std::chrono::milliseconds{1});
+    }
 
     s.fire_tc();
 

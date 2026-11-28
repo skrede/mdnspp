@@ -64,6 +64,16 @@ public:
         }
     }
 
+    // Models a backend that posts completions: one queued before a re-arm still reports success, and a later
+    // expires_after or cancel no longer reaches it.
+    detail::move_only_function<void()> expire()
+    {
+        auto h = std::exchange(m_pending_handler, nullptr);
+        if(!h)
+            return {};
+        return [h = std::move(h)]() mutable { h(std::error_code{}); };
+    }
+
     int32_t cancel_count() const { return m_cancel_count; }
     bool has_pending() const { return m_pending_handler != nullptr; }
     std::chrono::milliseconds last_duration() const { return m_last_duration; }

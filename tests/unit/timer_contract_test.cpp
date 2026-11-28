@@ -155,3 +155,23 @@ TEMPLATE_TEST_CASE("a handler may destroy its timer from the completion of cance
     TestType rig;
     check_destroy_from_completion(rig, [](auto &timer) { timer.cancel(); });
 }
+
+TEST_CASE("an expired mock completion runs with success after a re-arm and is not canceled by it",
+          "[timer][contract]")
+{
+    mock_rig rig;
+    completions first;
+    completions second;
+    CHECK_FALSE(rig.timer->expire());
+    rig.timer->async_wait([&first](std::error_code ec) { first.push_back(ec); });
+    auto completion = rig.timer->expire();
+    REQUIRE(completion);
+    CHECK_FALSE(rig.timer->has_pending());
+    rig.timer->expires_after(1ms);
+    rig.timer->async_wait([&second](std::error_code ec) { second.push_back(ec); });
+    CHECK(first.empty());
+    completion();
+    CHECK(first == completions{std::error_code{}});
+    CHECK(second.empty());
+    CHECK(rig.timer->has_pending());
+}

@@ -24,9 +24,18 @@ real network I/O with controllable in-process fakes:
   peer over a mock configured with an index applies the interface rule to
   multicast whose `recv_ifindex` differs.
 - `mock_timer` — supports manual `fire()` and `cancel()` for deterministic
-  timer control.
+  timer control. `expire()` hands out the pending wait as a success completion
+  that the test runs later; a following `expires_after` or `cancel` cannot
+  reach it, as a backend that posts completions delivers one queued before a
+  re-arm.
 - `mock_executor` — holds a posted-work deque that drains with
   `drain_posted()`.
+
+`mock_policy` declares `mdnspp::testing::test_clock` as its `clock_type`, so the
+deadlines and windows a peer takes from its policy clock (truncated-query
+deadlines, the recent-QU window, the on-link refresh, a monitor's default
+clock) follow `test_clock::advance`. A fixture resets the clock with
+`test_clock::reset()`.
 
 Unit tests cover:
 

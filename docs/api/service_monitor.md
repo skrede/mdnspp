@@ -23,7 +23,7 @@ using service_monitor = basic_service_monitor<default_policy>;
 | Parameter | Constraint | Description |
 |-----------|------------|-------------|
 | `P` | satisfies `policy_like` | Provides `executor_type`, `socket_type`, and `timer_type`. See [policies](../policies.md). |
-| `Clock` | `std::chrono::is_clock_v<Clock>` | Clock used for TTL expiry and query and refresh scheduling. Default: the policy's `clock_type` when it declares one, else `std::chrono::steady_clock`. The default and asio policies declare none; `inproc_test_policy` declares `mdnspp::testing::test_clock`, so its monitors, including those of a `nic_group`, follow the test clock. |
+| `Clock` | `std::chrono::is_clock_v<Clock>` | Clock used for TTL expiry and query and refresh scheduling. Default: the policy's `clock_type` when it declares one, else `std::chrono::steady_clock`. The default and asio policies declare none; `inproc_test_policy` and `mock_policy` declare `mdnspp::testing::test_clock`, so their monitors, including those of a `nic_group`, follow the test clock. |
 
 ## Type Aliases
 

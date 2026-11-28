@@ -284,6 +284,9 @@ See [Async Patterns](async-patterns.md) for all completion token forms.
 
 mock_policy provides `mock_socket` (with packet enqueue/send inspection) and
 `mock_timer` (with manual fire/cancel control).
+Its `clock_type` is `mdnspp::testing::test_clock`, which only the test advances
+(`test_clock::advance`), so the deadlines a peer takes from its policy clock are
+deterministic.
 
 ```cpp
 #include <mdnspp/testing/mock_policy.h>

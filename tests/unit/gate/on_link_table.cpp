@@ -36,7 +36,13 @@ interface_snapshot two_subnets()
 }
 
 static_assert(std::is_same_v<mdnspp::detail::policy_clock_t<mdnspp::inproc_test_policy>, test_clock>);
-static_assert(std::is_same_v<mdnspp::detail::policy_clock_t<mdnspp::testing::mock_policy>, std::chrono::steady_clock>);
+static_assert(std::is_same_v<mdnspp::detail::policy_clock_t<mdnspp::testing::mock_policy>, test_clock>);
+
+struct clockless_policy
+{
+};
+
+static_assert(std::is_same_v<mdnspp::detail::policy_clock_t<clockless_policy>, std::chrono::steady_clock>);
 
 TEST_CASE("on_link_table tests a source against the prefixes of the receiving interface", "[gate][on-link]")
 {

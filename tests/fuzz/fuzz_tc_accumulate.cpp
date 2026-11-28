@@ -81,9 +81,25 @@ void inspect(const accumulator &acc)
     (void)acc.empty();
 }
 
+void finish_packet(FuzzedDataProvider &fdp, accumulator &acc)
+{
+    auto idx = fdp.ConsumeIntegralInRange<uint16_t>(0, 127);
+    mdnspp::endpoint source{"10.0.0." + std::to_string(idx),
+                            static_cast<uint16_t>(5353 + idx)};
+    auto packet = fdp.ConsumeBytes<uint8_t>(
+        fdp.ConsumeIntegralInRange<size_t>(0, 160));
+    auto buf = std::span<const std::byte>(
+        reinterpret_cast<const std::byte *>(packet.data()), packet.size());
+    auto session = acc.finish(source, buf);
+    if(session.has_value())
+        check_session(*session);
+    if(acc.has_pending(source))
+        std::abort();
+}
+
 void apply_operation(FuzzedDataProvider &fdp, accumulator &acc)
 {
-    switch(fdp.ConsumeIntegralInRange<uint8_t>(0, 3))
+    switch(fdp.ConsumeIntegralInRange<uint8_t>(0, 4))
     {
     case 0:
         accumulate_packet(fdp, acc);
@@ -96,6 +112,9 @@ void apply_operation(FuzzedDataProvider &fdp, accumulator &acc)
         break;
     case 3:
         acc.clear();
+        break;
+    case 4:
+        finish_packet(fdp, acc);
         break;
     }
 }

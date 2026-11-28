@@ -161,3 +161,40 @@ TEST_CASE("a packet without a question opens nothing and nothing pending takes n
     CHECK(acc.empty());
     CHECK_FALSE(acc.next_deadline().has_value());
 }
+
+TEST_CASE("finish returns the session with the final packet counted and removes it", "[server_tc_accumulator]")
+{
+    clock_guard cg;
+    accumulator_type acc;
+    acc.open(src_n(1), question_packet("a.local."), tc_wait);
+    acc.open(src_n(2), question_packet("b.local."), tc_wait);
+    auto session = acc.finish(src_n(1), question_packet("c.local."));
+    REQUIRE(session.has_value());
+    CHECK(session->question_count() == 2);
+    CHECK(session->continuations() == 1);
+    CHECK_FALSE(acc.has_pending(src_n(1)));
+    CHECK(acc.has_pending(src_n(2)));
+}
+
+TEST_CASE("finish for a source with nothing pending returns nothing and opens nothing", "[server_tc_accumulator]")
+{
+    clock_guard cg;
+    accumulator_type acc;
+    CHECK_FALSE(acc.finish(src_n(1), question_packet("a.local.")).has_value());
+    CHECK(acc.empty());
+}
+
+TEST_CASE("finish on a full session returns it with the packet counted and not retained", "[server_tc_accumulator]")
+{
+    clock_guard cg;
+    accumulator_type acc;
+    acc.open(src_n(1), question_packet("a.local."), tc_wait);
+    for(std::size_t i = 1; i < detail::tc_session::max_packets; ++i)
+        acc.merge(src_n(1), question_packet("a.local."));
+    test_support::tc_packet_spec last;
+    last.known_answers = test_support::filler_records(0, 1);
+    auto session = acc.finish(src_n(1), test_support::build_tc_packet(last));
+    REQUIRE(session.has_value());
+    CHECK(session->continuations() == detail::tc_session::max_packets);
+    CHECK(session->known_answers().empty());
+}

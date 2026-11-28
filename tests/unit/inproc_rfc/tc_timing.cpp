@@ -151,3 +151,46 @@ TEST_CASE("a continuous stream of continuations is answered once, at the cap", "
     REQUIRE(rig.log.arrivals.size() == 1);
     CHECK(rig.log.arrivals[0].at == 1000ms);
 }
+
+namespace {
+
+std::vector<std::byte> final_continuation()
+{
+    mdnspp::test_support::tc_packet_spec spec;
+    spec.truncated = false;
+    return mdnspp::test_support::build_tc_packet(spec);
+}
+
+}
+
+TEST_CASE("a final packet answers the sequence at its own arrival, not at the deadline", "[inproc][rfc][tc]")
+{
+    tc_timing_rig rig{tc_timing_opts()};
+
+    rig.send(0, truncated_ptr_query());
+    rig.h.advance(100ms);
+    rig.send(0, final_continuation());
+
+    REQUIRE(rig.log.arrivals.size() == 1);
+    CHECK(rig.log.arrivals[0].at == 100ms);
+    CHECK(rig.log.arrivals[0].continuations == 1);
+
+    rig.h.advance(400ms);
+    CHECK(rig.log.arrivals.size() == 1);
+}
+
+TEST_CASE("a final packet after an extending continuation ends the sequence at its own arrival",
+          "[inproc][rfc][tc]")
+{
+    tc_timing_rig rig{tc_timing_opts()};
+
+    rig.send(0, truncated_ptr_query());
+    rig.h.advance(300ms);
+    rig.send(0, empty_continuation());
+    rig.h.advance(50ms);
+    rig.send(0, final_continuation());
+
+    REQUIRE(rig.log.arrivals.size() == 1);
+    CHECK(rig.log.arrivals[0].at == 350ms);
+    CHECK(rig.log.arrivals[0].continuations == 2);
+}

@@ -105,10 +105,8 @@ TEST_CASE("on_tc_continuation counts the packets after the first once per sequen
     s.inject(asks({tc_question{"_http._tcp.local.", dns_type::ptr, false}}));
     s.inject(continuation_with(true, {"a._http._tcp.local.", "b._http._tcp.local."}));
     s.inject(continuation_with(true, {"c._http._tcp.local.", "d._http._tcp.local."}));
-    s.inject(continuation_with(false, {"e._http._tcp.local."}));
-
     CHECK(s.calls.queries.empty());
-    s.fire_tc();
+    s.inject(continuation_with(false, {"e._http._tcp.local."}));
 
     REQUIRE(s.calls.continuations.size() == 1);
     CHECK(s.calls.continuations[0].count == 3);

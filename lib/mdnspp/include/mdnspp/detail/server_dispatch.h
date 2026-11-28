@@ -88,9 +88,8 @@ private:
             m_tc.on_truncated(sender, cdata);
             return;
         }
-        if(m_tc.merge_final(sender, cdata, read_u16_be(cdata.data() + 4)))
-            return;
-        m_responder.answer(sender, cdata);
+        if(!m_tc.finish(sender, cdata))
+            m_responder.answer(sender, cdata);
     }
 };
 

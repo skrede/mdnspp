@@ -16,6 +16,8 @@ RFC 6762 §7.2 asks a responder to extend its delay for every further Known-Answ
 
 The responder follows this. The first packet starts a wait drawn from `[tc_wait_min, tc_wait_max]`. Each later packet with the TC bit set that the sequence keeps moves the answer to a fresh wait from the same range after that packet, never earlier than the current deadline and never past `tc_wait_cap` from the first packet. A packet the sequence no longer keeps (its packet or known-answer limit is reached) does not extend the delay, and the final packet of a sequence, which has the TC bit clear, never extends it.
 
+That final packet ends the wait at once instead: the sequence is answered with the usual response timing (unique records at once, shared records after the 20-120 ms response delay), so a sequence that is completed in time is never held until its cap.
+
 ## Why
 
 RFC 6762 §7.2 sets no upper bound and accepts the risk named above:

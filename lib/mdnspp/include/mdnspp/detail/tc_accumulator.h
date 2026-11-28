@@ -89,6 +89,17 @@ public:
         return it->second.session.add(packet) ? tc_merge::retained : tc_merge::dropped;
     }
 
+    std::optional<tc_session> finish(const endpoint &source, std::span<const std::byte> packet)
+    {
+        auto it = m_entries.find(source);
+        if(it == m_entries.end())
+            return std::nullopt;
+        it->second.session.add(packet);
+        auto session = std::move(it->second.session);
+        m_entries.erase(it);
+        return session;
+    }
+
     void extend(const endpoint &source, std::chrono::milliseconds wait, std::chrono::milliseconds cap)
     {
         auto it = m_entries.find(source);

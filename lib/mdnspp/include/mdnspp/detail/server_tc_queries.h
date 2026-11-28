@@ -51,11 +51,14 @@ public:
         arm();
     }
 
-    // A compliant querier's final continuation packet has TC clear and no questions; its known answers
-    // join the pending set before the suppression decision.
-    bool merge_final(const endpoint &sender, std::span<const std::byte> cdata, uint16_t qdcount)
+    bool finish(const endpoint &sender, std::span<const std::byte> cdata)
     {
-        return qdcount == 0 && m_accumulator.merge(sender, cdata) != tc_merge::none;
+        auto session = m_accumulator.finish(sender, cdata);
+        if(!session.has_value())
+            return false;
+        arm();
+        answer(sender, *session);
+        return true;
     }
 
     void clear()
@@ -89,6 +92,8 @@ private:
         auto next = m_accumulator.next_deadline();
         if(!next.has_value())
         {
+            if(m_armed)
+                m_ctx.tc_timer.cancel();
             m_armed = false;
             return;
         }

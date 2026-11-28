@@ -10,6 +10,8 @@
 
 `tc_wait_min` defines the lower bound of the random wait applied after a query with the TC (truncation) bit set (RFC 6762 §6). The first packet starts a wait drawn uniformly from `[tc_wait_min, tc_wait_max]`. Every further packet with the TC bit set that the sequence keeps restarts a wait of the same kind after that packet, up to `tc_wait_cap` after the first packet, so the answer comes a pause of `[tc_wait_min, tc_wait_max]` after the last such packet. During this time, continuation packets carrying additional questions and known answers are collected.
 
+A packet without the TC bit from the same source ends the wait at once: its questions and known answers join the sequence and the sequence is answered with the usual response timing (unique records at once, shared records after the 20-120 ms response delay).
+
 The TC bit signals that the sender's known-answer list was too large to fit in a single UDP packet and that more packets will follow. The wait allows the continuation packets to arrive before the responder decides whether to suppress its answer.
 
 ## Why

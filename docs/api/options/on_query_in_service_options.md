@@ -4,26 +4,26 @@
 |---|---|
 | **Type** | `void(const endpoint& sender, dns_type type, response_mode mode)` |
 | **Default** | `{}` (empty — no notification) |
-| **One-liner** | Fired each time the service receives an incoming query that matches its records. |
+| **One-liner** | Fired once for each incoming query that matches its records, with the type folded over the matched questions. |
 
 ## What
 
-`on_query` is a `move_only_function` callback invoked by the service server each time it receives and is about to process an mDNS query targeting one of its registered records.
+`on_query` is a `move_only_function` callback invoked by the service server once for each mDNS query that targets one of its registered records, when the query is answered. A truncated query sequence (RFC 6762 §6) counts as one query: the callback fires when the sequence is answered, never at its first packet, and not at all for a sequence that matched nothing. It also fires when known-answer suppression leaves nothing to send.
 
 Signature:
 
 ```cpp
 void on_query(
     const endpoint& sender,  // source address and port of the querying host
-    dns_type        type,    // record type queried (PTR, SRV, TXT, A, AAAA, ANY, …)
+    dns_type        type,    // record type queried (PTR, SRV, TXT, A, AAAA, ANY, …); ANY when the matched questions ask for different types
     response_mode   mode     // multicast, unicast, or unicast_legacy
 );
 ```
 
 `response_mode` reflects how the service will respond:
 
-- `response_mode::multicast` — standard multicast response
-- `response_mode::unicast` — unicast response requested via QU bit
+- `response_mode::multicast` — standard multicast response; also used when any matched question of the query is QM
+- `response_mode::unicast` — unicast response requested via QU bit (every matched question of a query or truncated sequence is QU)
 - `response_mode::unicast_legacy` — legacy unicast query (source port ≠ 5353); TTLs capped per `mdns_options::legacy_unicast_ttl`
 
 The callback is informational. It cannot suppress the response or modify it.
@@ -40,4 +40,4 @@ Use `on_query` for:
 
 - **Blocking inside the callback is unsafe.** The callback runs on the executor thread; long-running work blocks mDNS processing.
 - **Throwing inside the callback propagates the exception through the executor.** Wrap callback bodies in `try/catch`.
-- The callback fires for each matching record type in a multi-question query; a single incoming packet may trigger multiple invocations.
+- The callback fires once per query, with the type folded over the matched questions (`ANY` when they differ), not once per question.

@@ -65,7 +65,8 @@ inline std::vector<std::byte> build_tc_packet(const tc_packet_spec &spec)
     {
         auto rr = encode_known_answer(ka, spec.answer_class);
         body.insert(body.end(), rr.begin(), rr.end());
-        records += rr.empty() ? 0 : 1;
+        if(!rr.empty())
+            ++records;
     }
 
     std::vector<std::byte> packet;

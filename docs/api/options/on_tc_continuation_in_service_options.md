@@ -4,24 +4,26 @@
 |---|---|
 | **Type** | `void(const endpoint& sender, std::size_t continuation_count)` |
 | **Default** | `{}` (empty — no notification) |
-| **One-liner** | Fired when a TC (truncated) continuation batch is processed; reports the sender and the number of accumulated continuation packets. |
+| **One-liner** | Fired once per truncated query sequence that matched this server, when the sequence is answered; reports the sender and the number of packets after the first. |
 
 ## What
 
-`on_tc_continuation` is a `move_only_function` callback invoked after the service server finishes accumulating and processing a truncated-continuation (TC) query sequence.
+`on_tc_continuation` is a `move_only_function` callback invoked when the service server answers a truncated query (TC) sequence that matched something it serves.
 
 Signature:
 
 ```cpp
 void on_tc_continuation(
     const endpoint& sender,              // source of the TC query chain
-    std::size_t     continuation_count   // number of continuation packets received
+    std::size_t     continuation_count   // packets of the sequence after the first one
 );
 ```
 
-When an mDNS query arrives with the TC (truncation) bit set (RFC 6762 §6), the service waits for follow-up packets carrying additional known-answer records. After the wait window defined by `mdns_options::tc_wait_min`/`tc_wait_max` expires, this callback fires with the total count of continuation packets that arrived from `sender`.
+When an mDNS query arrives with the TC (truncation) bit set (RFC 6762 §6), the service waits for follow-up packets carrying further questions and known-answer records. After the wait window defined by `mdns_options::tc_wait_min`/`tc_wait_max` expires, the sequence is answered for the questions it asked and this callback fires once, before `on_query`, with the number of packets that arrived from `sender` after the first: the continuations with the TC bit set plus the final packet without it. A sequence of a single packet reports 0.
 
-The callback is informational. It fires after the TC batch has been processed; it cannot modify or delay the response.
+The callback fires also when known-answer suppression leaves nothing to send. It does not fire for a sequence that matched nothing this server serves.
+
+The callback is informational. It fires when the sequence is answered; it cannot modify or delay the response.
 
 ## Why
 
@@ -35,4 +37,4 @@ Use `on_tc_continuation` for:
 
 - **Blocking inside the callback is unsafe.** The callback runs on the executor thread.
 - **Throwing inside the callback propagates the exception through the executor.** Wrap callback bodies in `try/catch`.
-- `continuation_count` may be zero if the initial TC packet arrived but no continuation packets followed within the wait window; this represents a truncated query that was never completed by the sender.
+- `continuation_count` is zero if the initial TC packet arrived but no further packet followed within the wait window; this represents a truncated query that was never completed by the sender. It counts packets, not records.

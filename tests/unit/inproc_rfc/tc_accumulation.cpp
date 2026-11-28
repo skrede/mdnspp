@@ -9,15 +9,15 @@
 
 namespace {
 
-service_options track_tc_continuation(bool &fired, std::size_t &merged)
+service_options track_tc_continuation(bool &fired, std::size_t &continuations)
 {
     service_options opts;
     opts.respond_to_meta_queries = false;
     opts.suppress_known_answers = true;
-    opts.on_tc_continuation = [&fired, &merged](const endpoint &, std::size_t count)
+    opts.on_tc_continuation = [&fired, &continuations](const endpoint &, std::size_t count)
     {
         fired = true;
-        merged = count;
+        continuations = count;
     };
     return opts;
 }
@@ -75,7 +75,7 @@ std::vector<std::byte> address_record_query()
 struct tc_fixture
 {
     inproc_harness h;
-    std::size_t tc_merged;
+    std::size_t tc_continuations;
     bool tc_fired;
     int32_t ptrs;
     live_server live;
@@ -83,11 +83,11 @@ struct tc_fixture
 
     tc_fixture()
         : h{}
-        , tc_merged{0}
+        , tc_continuations{0}
         , tc_fired{false}
         , ptrs{0}
         , live{h, make_service("TcServer._http._tcp.local.", "_http._tcp.local.", "tcserver.local.", 9200),
-               track_tc_continuation(tc_fired, tc_merged), fixed_tc_wait()}
+               track_tc_continuation(tc_fired, tc_continuations), fixed_tc_wait()}
         , observer{h.make_observer(count_service_ptrs(ptrs))}
     {
         observer.async_observe();
@@ -118,7 +118,7 @@ TEST_CASE("TC bit multi-packet accumulation", "[inproc][rfc]")
     f.h.advance(250ms);
 
     CHECK(f.tc_fired);
-    CHECK(f.tc_merged == 4);
+    CHECK(f.tc_continuations == 1);
     // Only the first packet's answer section carries a PTR; a server response would add a second.
     CHECK(f.ptrs == 1);
 }

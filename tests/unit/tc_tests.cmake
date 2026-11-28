@@ -1,5 +1,6 @@
 make_subdir_test(server_query_tc_test server/query_tc.cpp)
 make_subdir_test(server_tc_callbacks_test server/tc_callbacks.cpp)
+make_subdir_test(server_tc_answers_test server/tc_answers.cpp)
 make_inproc_subdir_test(inproc_rfc_tc_accumulation_test inproc_rfc/tc_accumulation.cpp)
 make_subdir_test(server_tc_sources_test server/tc_sources.cpp)
 make_subdir_test(server_tc_session_test server_detail/tc_session.cpp)

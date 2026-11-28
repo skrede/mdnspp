@@ -20,7 +20,10 @@ std::vector<std::byte> orphan_continuation(bool truncated)
     known.ptr_name = "other._http._tcp.local.";
     known.ttl = 4500;
     known.rclass = dns_class::in;
-    return build_tc_packet(tc_packet_spec{.known_answers = {known}, .truncated = truncated});
+    tc_packet_spec spec;
+    spec.known_answers = {known};
+    spec.truncated = truncated;
+    return build_tc_packet(spec);
 }
 
 struct custom_port_server

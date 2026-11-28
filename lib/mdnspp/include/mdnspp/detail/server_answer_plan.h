@@ -124,18 +124,6 @@ inline answer_plan plan_answers(std::span<const question_match> questions, const
     return plan;
 }
 
-// The TC path has no original questions, so it plans every record this server owns (RFC 6762 section 7.2).
-inline answer_plan plan_all_answers(const service_info &info)
-{
-    answer_plan plan;
-    plan.ptr = true;
-    plan.srv = true;
-    plan.txt = true;
-    plan.a = info.address_ipv4.has_value();
-    plan.aaaa = info.address_ipv6.has_value();
-    return plan;
-}
-
 // Known answers suppress records (RFC 6762 section 7.1) but never NSEC assertions.
 inline void apply_suppression(answer_plan &plan, const suppression_mask &mask) noexcept
 {

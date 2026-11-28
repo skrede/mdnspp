@@ -3,8 +3,8 @@
 
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/tc_accumulator.h"
-#include "mdnspp/detail/server_multicast.h"
-#include "mdnspp/detail/server_answer_plan.h"
+#include "mdnspp/detail/server_responder.h"
+#include "mdnspp/detail/server_query_match.h"
 #include "mdnspp/detail/server_known_answer.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
@@ -22,19 +22,19 @@
 
 namespace mdnspp::detail {
 
-// RFC 6762 section 7.2: known answers of truncated queries accumulate per source until that source's
-// deadline. One timer is armed for the earliest deadline; every source due when it fires is drained,
-// then the timer is re-armed for the next one.
+// RFC 6762 section 7.2: the questions and known answers of truncated queries accumulate per source until that
+// source's deadline. One timer is armed for the earliest deadline; every source due when it fires is drained
+// and answered like an immediate query, then the timer is re-armed for the next one.
 template <policy_like P>
 class server_tc_queries
 {
     using clock_type = std::chrono::steady_clock;
 
 public:
-    server_tc_queries(server_context<P> &ctx, server_multicast<P> &multicast)
+    server_tc_queries(server_context<P> &ctx, server_responder<P> &responder)
         : m_armed(false)
         , m_ctx(ctx)
-        , m_multicast(multicast)
+        , m_responder(responder)
         , m_deadline()
         , m_accumulator()
     {
@@ -66,7 +66,7 @@ public:
 private:
     bool m_armed;
     server_context<P> &m_ctx;
-    server_multicast<P> &m_multicast;
+    server_responder<P> &m_responder;
     clock_type::time_point m_deadline;
     tc_accumulator<clock_type> m_accumulator;
 
@@ -112,28 +112,31 @@ private:
         // Coarse timers may fire marginally before the stored deadline, so everything due at the armed
         // deadline is drained.
         auto now = (std::max)(clock_type::now(), m_deadline);
-        for(auto &[sender, session] : m_accumulator.take_expired(now))
-            process_known_answers(sender, session.known_answers());
+        auto due = m_accumulator.take_expired(now);
+        for(const auto &[sender, session] : due)
+            answer(sender, session);
 
         arm();
     }
 
-    void process_known_answers(const endpoint &sender, std::span<const mdns_record_variant> merged)
+    void answer(const endpoint &sender, const tc_session &session)
     {
-        if(m_ctx.opts.on_tc_continuation)
-            m_ctx.opts.on_tc_continuation(sender, merged.size());
-
-        auto plan = plan_all_answers(m_ctx.info);
-        if(m_ctx.opts.suppress_known_answers)
-        {
-            auto th = make_ka_thresholds(m_ctx.opts, m_ctx.mdns_opts.tc_suppression_fraction);
-            auto mask = suppress_from_records(merged, m_ctx.info, th);
-            apply_suppression(plan, mask);
-        }
-        if(plan.empty())
+        auto qmr = match_queries(session.query(), m_ctx.info, m_ctx.opts);
+        if(!has_match(qmr))
             return;
 
-        m_multicast.schedule(plan);
+        if(m_ctx.opts.on_tc_continuation)
+            m_ctx.opts.on_tc_continuation(sender, session.continuations());
+        m_responder.respond(sender, qmr, suppression(qmr, session));
+    }
+
+    suppression_mask suppression(const query_match_result &qmr, const tc_session &session) const
+    {
+        if(!m_ctx.opts.suppress_known_answers || !qmr.any_matched)
+            return suppression_mask{};
+
+        auto th = make_ka_thresholds(m_ctx.opts, m_ctx.mdns_opts.tc_suppression_fraction);
+        return suppress_from_records(session.known_answers(), m_ctx.info, th);
     }
 };
 

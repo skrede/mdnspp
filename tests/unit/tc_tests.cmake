@@ -1,0 +1,4 @@
+make_test(tc_accumulator_test)
+make_subdir_test(server_query_tc_test server/query_tc.cpp)
+make_subdir_test(server_tc_callbacks_test server/tc_callbacks.cpp)
+make_inproc_subdir_test(inproc_rfc_tc_accumulation_test inproc_rfc/tc_accumulation.cpp)

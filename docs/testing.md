@@ -47,7 +47,8 @@ Unit tests cover:
   cache_*_test; ttl_refresh_test)
 - Known-answer suppression and record ownership (tests/unit/server_detail/:
   server_known_answer_test, server_record_match_test)
-- TC accumulation across multi-packet responses (tc_accumulator_test)
+- Truncated-query handling of the service server (tc_accumulator_test,
+  server_query_tc_test, and the server_tc_*_test family in tests/unit/server/)
 - Query deduplication and response aggregation (tests/unit/server_detail/:
   server_response_aggregation_test, server_answer_plan_test,
   server_answer_response_test; duplicate_answer_suppression_test)

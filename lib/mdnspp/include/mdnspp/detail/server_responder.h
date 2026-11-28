@@ -44,10 +44,15 @@ public:
         }
 
         auto qmr = match_queries(cdata, m_ctx.info, m_ctx.opts);
-        if(!qmr.any_matched && !qmr.meta_matched && qmr.matched_subtype.empty())
+        auto suppression = known_answer_suppression(qmr, cdata);
+        respond(sender, qmr, suppression);
+    }
+
+    void respond(const endpoint &sender, const query_match_result &qmr, const suppression_mask &suppression)
+    {
+        if(!has_match(qmr))
             return;
 
-        auto suppression = known_answer_suppression(qmr, cdata);
         if(m_ctx.opts.on_query && qmr.any_matched)
             m_ctx.opts.on_query(sender, qmr.accumulated_qtype, qmr.mode);
 

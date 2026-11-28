@@ -51,7 +51,7 @@ protected:
         , m_responder(m_ctx, m_multicast)
         , m_tc(m_ctx, m_responder)
         , m_announcer(m_ctx, m_multicast, [this] { m_lifecycle.complete_ready(std::error_code{}); })
-        , m_prober(m_ctx, m_multicast, m_announcer, [this](std::error_code reason) { abort_startup(reason); })
+        , m_prober(m_ctx, m_multicast, m_tc, m_announcer, [this](std::error_code reason) { abort_startup(reason); })
         , m_dispatch(m_ctx, m_prober, m_multicast, m_tc, m_responder)
         , m_lifecycle()
     {
@@ -70,7 +70,7 @@ protected:
         , m_responder(m_ctx, m_multicast)
         , m_tc(m_ctx, m_responder)
         , m_announcer(m_ctx, m_multicast, [this] { m_lifecycle.complete_ready(std::error_code{}); })
-        , m_prober(m_ctx, m_multicast, m_announcer, [this](std::error_code reason) { abort_startup(reason); })
+        , m_prober(m_ctx, m_multicast, m_tc, m_announcer, [this](std::error_code reason) { abort_startup(reason); })
         , m_dispatch(m_ctx, m_prober, m_multicast, m_tc, m_responder)
         , m_lifecycle()
     {
@@ -146,7 +146,6 @@ private:
         m_multicast.drop_pending();
         m_ctx.response_timer.cancel();
         m_ctx.delay_timer.cancel();
-        m_ctx.tc_timer.cancel();
         m_tc.clear();
         if(this->m_loop)
             this->m_loop->stop();

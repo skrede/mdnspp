@@ -63,6 +63,7 @@ public:
 
     void clear()
     {
+        m_ctx.tc_timer.cancel();
         m_accumulator.clear();
         m_armed = false;
     }
@@ -118,10 +119,17 @@ private:
     {
         m_armed = false;
         if(m_ctx.pa_state.state != server_state::live)
+        {
+            clear();
             return;
+        }
 
         for(const auto &[sender, session] : m_accumulator.take_expired((std::max)(clock_type::now(), due)))
+        {
+            if(m_ctx.stopped() || m_ctx.pa_state.state != server_state::live)
+                break;
             answer(sender, session);
+        }
 
         arm();
     }

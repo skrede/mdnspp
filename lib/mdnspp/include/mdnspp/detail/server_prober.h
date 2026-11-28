@@ -9,6 +9,7 @@
 #include "mdnspp/detail/server_announcer.h"
 #include "mdnspp/detail/server_conflicts.h"
 #include "mdnspp/detail/server_multicast.h"
+#include "mdnspp/detail/server_tc_queries.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
 #include "mdnspp/policy.h"
@@ -37,10 +38,11 @@ class server_prober
 public:
     using abort_callback = move_only_function<void(std::error_code)>;
 
-    server_prober(server_context<P> &ctx, server_multicast<P> &multicast, server_announcer<P> &announcer,
-                  abort_callback abort_cb)
+    server_prober(server_context<P> &ctx, server_multicast<P> &multicast, server_tc_queries<P> &tc,
+                  server_announcer<P> &announcer, abort_callback abort_cb)
         : m_ctx(ctx)
         , m_abort_cb(std::move(abort_cb))
+        , m_tc(tc)
         , m_announcer(announcer)
         , m_multicast(multicast)
         , m_rate_limiter()
@@ -52,6 +54,7 @@ public:
         begin_probing(m_ctx.pa_state);
         m_ctx.siblings.publish(m_ctx.info);
         m_multicast.reset();
+        m_tc.clear();
         m_ctx.response_timer.expires_after(first_probe_delay());
         m_ctx.response_timer.async_wait([this](std::error_code ec)
         {
@@ -89,6 +92,7 @@ public:
 private:
     server_context<P> &m_ctx;
     abort_callback m_abort_cb;
+    server_tc_queries<P> &m_tc;
     server_announcer<P> &m_announcer;
     server_multicast<P> &m_multicast;
     probe_rate_limiter<clock_type> m_rate_limiter;

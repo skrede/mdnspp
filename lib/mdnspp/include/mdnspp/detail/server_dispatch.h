@@ -85,7 +85,7 @@ private:
         }
         if((flags & 0x0200) != 0)
         {
-            m_tc.accumulate(sender, cdata);
+            m_tc.on_truncated(sender, cdata);
             return;
         }
         if(m_tc.merge_final(sender, cdata, read_u16_be(cdata.data() + 4)))

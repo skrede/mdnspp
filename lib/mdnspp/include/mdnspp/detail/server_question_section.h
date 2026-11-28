@@ -34,9 +34,8 @@ inline std::optional<parsed_question> read_question(std::span<const std::byte> d
     return parsed_question{name_start, qtype, qclass};
 }
 
-// The QU bit (top bit of QCLASS) is meaningless in a response, so it is cleared.
 inline bool append_uncompressed_question(std::vector<std::byte> &section, std::span<const std::byte> data,
-                                         std::size_t &offset)
+                                         std::size_t &offset, uint16_t qclass_mask)
 {
     auto decoded = read_dns_name(data, offset);
     if(!decoded.has_value() || !skip_dns_name(data, offset))
@@ -47,7 +46,7 @@ inline bool append_uncompressed_question(std::vector<std::byte> &section, std::s
     if(!encoded.has_value())
         return false;
     uint16_t qtype = read_u16_be(data.data() + offset);
-    uint16_t qclass = static_cast<uint16_t>(read_u16_be(data.data() + offset + 2) & 0x7FFFu);
+    uint16_t qclass = static_cast<uint16_t>(read_u16_be(data.data() + offset + 2) & qclass_mask);
     offset += 4;
     section.insert(section.end(), encoded->begin(), encoded->end());
     push_u16_be(section, qtype);
@@ -67,7 +66,8 @@ inline std::pair<std::vector<std::byte>, uint16_t> rebuild_question_section(std:
     std::size_t offset = 12;
     for(uint16_t i = 0; i < qdcount; ++i)
     {
-        if(!append_uncompressed_question(section, data, offset))
+        // The QU bit (top bit of QCLASS) is meaningless in a response, so it is cleared.
+        if(!append_uncompressed_question(section, data, offset, 0x7FFFu))
             return {};
         ++rebuilt;
     }

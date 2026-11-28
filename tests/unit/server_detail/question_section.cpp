@@ -46,3 +46,17 @@ TEST_CASE("rebuild_question_section gives no section when a later question is ma
     CHECK(count == 0);
     CHECK(section.empty());
 }
+
+TEST_CASE("append_uncompressed_question keeps the QU bit under a full mask", "[server_query_match]")
+{
+    auto pkt = build_query_packet("myhost.local.", dns_type::a, true);
+
+    std::vector<std::byte> kept;
+    std::size_t offset = 12;
+    REQUIRE(append_uncompressed_question(kept, std::span(pkt), offset, 0xFFFFu));
+    CHECK(read_u16_be(kept.data() + kept.size() - 2) == 0x8001);
+
+    auto [section, count] = rebuild_question_section(std::span(pkt));
+    REQUIRE(count == 1);
+    CHECK(read_u16_be(section.data() + section.size() - 2) == 0x0001);
+}

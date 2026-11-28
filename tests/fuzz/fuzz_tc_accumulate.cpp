@@ -1,7 +1,6 @@
-#include "mdnspp/records.h"
 #include "mdnspp/endpoint.h"
 
-#include "mdnspp/detail/dns_frame.h"
+#include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/tc_accumulator.h"
 
 #include <fuzzer/FuzzedDataProvider.h>
@@ -9,10 +8,9 @@
 #include <span>
 #include <chrono>
 #include <string>
-#include <vector>
 #include <cstddef>
 #include <cstdint>
-#include <utility>
+#include <cstdlib>
 
 namespace {
 
@@ -33,7 +31,7 @@ struct fuzz_clock
 
 using accumulator = mdnspp::detail::tc_accumulator<fuzz_clock>;
 
-// The endpoint index range exceeds max_pending_sources (64), so the drop-oldest cap path is exercised.
+// The endpoint index range exceeds the pending-source cap, so the drop-oldest path is exercised.
 void accumulate_packet(FuzzedDataProvider &fdp, accumulator &acc)
 {
     auto idx = fdp.ConsumeIntegralInRange<uint16_t>(0, 127);
@@ -45,17 +43,22 @@ void accumulate_packet(FuzzedDataProvider &fdp, accumulator &acc)
         fdp.ConsumeIntegralInRange<size_t>(0, 160));
     auto buf = std::span<const std::byte>(
         reinterpret_cast<const std::byte *>(packet.data()), packet.size());
-    std::vector<mdnspp::mdns_record_variant> records;
-    mdnspp::detail::walk_dns_frame(buf, source,
-        [&](mdnspp::mdns_record_variant rv) { records.push_back(std::move(rv)); });
-    acc.accumulate(source, std::move(records), wait);
+    if(!acc.merge(source, buf))
+        acc.open(source, buf, wait);
+}
+
+void check_session(const mdnspp::detail::tc_session &session)
+{
+    auto query = session.query();
+    if(query.size() < 12 || mdnspp::detail::read_u16_be(query.data() + 4) != session.question_count())
+        std::abort();
 }
 
 void advance_and_expire(FuzzedDataProvider &fdp, accumulator &acc)
 {
     fuzz_clock::current_ms += fdp.ConsumeIntegralInRange<int64_t>(0, 2000);
-    auto expired = acc.take_expired(fuzz_clock::now());
-    (void)expired;
+    for(const auto &[source, session] : acc.take_expired(fuzz_clock::now()))
+        check_session(session);
 }
 
 void inspect(const accumulator &acc)

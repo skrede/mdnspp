@@ -1,13 +1,17 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_TC_ACCUMULATOR_H
 #define HPP_GUARD_MDNSPP_DETAIL_TC_ACCUMULATOR_H
 
+#include "mdnspp/detail/tc_session.h"
 #include "mdnspp/detail/hash_combine.h"
 
-#include "mdnspp/records.h"
 #include "mdnspp/endpoint.h"
 
+#include <span>
 #include <chrono>
+#include <string>
 #include <vector>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <optional>
 #include <algorithm>
@@ -26,36 +30,55 @@ struct endpoint_hash
     }
 };
 
-// Accumulates known-answer records from truncated (TC) queries per source
-// (RFC 6762 §7.2). Each source carries its own drain deadline; the owner arms
-// one timer for the earliest deadline and drains all expired sources on fire.
+// Holds one truncated-query session per source (RFC 6762 section 7.2). Each session carries its own drain
+// deadline; the owner arms one timer for the earliest deadline and drains every expired session on fire.
 template <typename Clock = std::chrono::steady_clock>
-struct tc_accumulator
+class tc_accumulator
 {
     using time_point = typename Clock::time_point;
 
+    struct entry
+    {
+        tc_session session;
+        time_point first;
+        time_point deadline;
+        uint64_t opened;
+    };
+
+public:
     // Bounds memory growth from spoofed source endpoints; when full, the entry
     // with the earliest deadline (oldest) is dropped to admit the new source.
     static constexpr std::size_t max_pending_sources = 64;
 
-    void accumulate(const endpoint &source, std::vector<mdns_record_variant> new_records,
-                    std::chrono::milliseconds tc_wait)
+    tc_accumulator()
+        : m_opened(0)
+        , m_entries()
     {
-        auto it = m_entries.find(source);
-        if(it != m_entries.end())
-        {
-            // Continuation packet: append records, do NOT reset the deadline
-            auto &records = it->second.records;
-            records.insert(records.end(),
-                           std::make_move_iterator(new_records.begin()),
-                           std::make_move_iterator(new_records.end()));
-            return;
-        }
+    }
 
+    bool open(const endpoint &source, std::span<const std::byte> packet, std::chrono::milliseconds wait)
+    {
+        tc_session session;
+        session.add(packet);
+        if(session.question_count() == 0)
+            return false;
+
+        m_entries.erase(source);
         if(m_entries.size() >= max_pending_sources)
             drop_oldest();
 
-        m_entries.emplace(source, entry{std::move(new_records), Clock::now() + tc_wait});
+        auto now = Clock::now();
+        m_entries.emplace(source, entry{std::move(session), now, now + wait, m_opened++});
+        return true;
+    }
+
+    bool merge(const endpoint &source, std::span<const std::byte> packet)
+    {
+        auto it = m_entries.find(source);
+        if(it == m_entries.end())
+            return false;
+        it->second.session.add(packet);
+        return true;
     }
 
     std::optional<time_point> next_deadline() const
@@ -69,15 +92,14 @@ struct tc_accumulator
         return earliest;
     }
 
-    std::vector<std::pair<endpoint, std::vector<mdns_record_variant>>>
-    take_expired(time_point now)
+    std::vector<std::pair<endpoint, tc_session>> take_expired(time_point now)
     {
-        std::vector<std::pair<endpoint, std::vector<mdns_record_variant>>> expired;
+        std::vector<std::pair<endpoint, tc_session>> expired;
         for(auto it = m_entries.begin(); it != m_entries.end();)
         {
             if(now >= it->second.deadline)
             {
-                expired.emplace_back(it->first, std::move(it->second.records));
+                expired.emplace_back(it->first, std::move(it->second.session));
                 it = m_entries.erase(it);
             }
             else
@@ -100,11 +122,8 @@ struct tc_accumulator
     }
 
 private:
-    struct entry
-    {
-        std::vector<mdns_record_variant> records;
-        time_point deadline{};
-    };
+    uint64_t m_opened;
+    std::unordered_map<endpoint, entry, endpoint_hash> m_entries;
 
     void drop_oldest()
     {
@@ -113,8 +132,6 @@ private:
         if(oldest != m_entries.end())
             m_entries.erase(oldest);
     }
-
-    std::unordered_map<endpoint, entry, endpoint_hash> m_entries;
 };
 
 }

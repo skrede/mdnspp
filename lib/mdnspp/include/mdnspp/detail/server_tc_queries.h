@@ -1,7 +1,6 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_TC_QUERIES_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_TC_QUERIES_H
 
-#include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/tc_accumulator.h"
 #include "mdnspp/detail/server_multicast.h"
@@ -16,7 +15,6 @@
 #include <span>
 #include <chrono>
 #include <random>
-#include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <algorithm>
@@ -42,17 +40,10 @@ public:
     {
     }
 
-    void accumulate(const endpoint &sender, std::span<const std::byte> cdata)
+    void on_truncated(const endpoint &sender, std::span<const std::byte> cdata)
     {
-        // RFC 6762 section 7.2: a packet without questions only continues a pending sequence, it never opens one.
-        if(read_u16_be(cdata.data() + 4) == 0 && !m_accumulator.has_pending(sender))
-            return;
-
-        std::uniform_int_distribution<std::chrono::milliseconds::rep> dist(m_ctx.mdns_opts.tc_wait_min.count(),
-                                                                           m_ctx.mdns_opts.tc_wait_max.count());
-        auto tc_wait = std::chrono::milliseconds(dist(m_ctx.rng));
-
-        m_accumulator.accumulate(sender, parse_answer_records(cdata), tc_wait);
+        if(!m_accumulator.merge(sender, cdata))
+            m_accumulator.open(sender, cdata, sample_wait());
         arm();
     }
 
@@ -62,7 +53,7 @@ public:
     {
         if(qdcount != 0 || !m_accumulator.has_pending(sender))
             return false;
-        m_accumulator.accumulate(sender, parse_answer_records(cdata), m_ctx.mdns_opts.tc_wait_min);
+        m_accumulator.merge(sender, cdata);
         return true;
     }
 
@@ -78,6 +69,13 @@ private:
     server_multicast<P> &m_multicast;
     clock_type::time_point m_deadline;
     tc_accumulator<clock_type> m_accumulator;
+
+    std::chrono::milliseconds sample_wait()
+    {
+        std::uniform_int_distribution<std::chrono::milliseconds::rep> dist(m_ctx.mdns_opts.tc_wait_min.count(),
+                                                                           m_ctx.mdns_opts.tc_wait_max.count());
+        return std::chrono::milliseconds(dist(m_ctx.rng));
+    }
 
     void arm()
     {
@@ -114,13 +112,13 @@ private:
         // Coarse timers may fire marginally before the stored deadline, so everything due at the armed
         // deadline is drained.
         auto now = (std::max)(clock_type::now(), m_deadline);
-        for(auto &[sender, merged] : m_accumulator.take_expired(now))
-            process_known_answers(sender, merged);
+        for(auto &[sender, session] : m_accumulator.take_expired(now))
+            process_known_answers(sender, session.known_answers());
 
         arm();
     }
 
-    void process_known_answers(const endpoint &sender, const std::vector<mdns_record_variant> &merged)
+    void process_known_answers(const endpoint &sender, std::span<const mdns_record_variant> merged)
     {
         if(m_ctx.opts.on_tc_continuation)
             m_ctx.opts.on_tc_continuation(sender, merged.size());

@@ -25,6 +25,7 @@ struct raw_service
     std::optional<std::string> ipv4{};
     std::optional<std::string> ipv6{};
     std::chrono::seconds srv_ttl{120};
+    std::chrono::seconds ptr_ttl{4500};
 };
 
 inline std::vector<std::byte> response_for(const raw_service &svc, dns_type qtype)
@@ -34,6 +35,7 @@ inline std::vector<std::byte> response_for(const raw_service &svc, dns_type qtyp
     info.address_ipv6 = svc.ipv6;
     service_options opts;
     opts.srv_ttl = svc.srv_ttl;
+    opts.ptr_ttl = svc.ptr_ttl;
     return detail::build_dns_response(info, qtype, opts);
 }
 

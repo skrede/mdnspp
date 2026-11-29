@@ -114,4 +114,12 @@ inline mdnspp::endpoint default_sender()
     return ep;
 }
 
+inline mdnspp::endpoint second_sender()
+{
+    mdnspp::endpoint ep;
+    ep.address = "192.0.2.20";
+    ep.port    = 5353;
+    return ep;
+}
+
 #endif

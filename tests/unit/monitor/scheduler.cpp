@@ -43,7 +43,7 @@ TEST_CASE("scheduler: discover mode first query after randomized 20-120ms delay"
     REQUIRE_FALSE(f.socket().sent_packets().empty());
 }
 
-TEST_CASE("scheduler: discover mode backoff doubles after each tick",
+TEST_CASE("scheduler: discover mode queries back off by doubling while the sweep ticks every second",
           "[monitor][scheduler]")
 {
     mdnspp::mdns_options mdns_opts = one_second_interval();
@@ -53,16 +53,19 @@ TEST_CASE("scheduler: discover mode backoff doubles after each tick",
     f.watch_and_start({"_http._tcp.local"});
 
     f.fire_after(f.timer().last_duration());
-    CHECK(f.socket().sent_packets().size() == 1);
-    CHECK(f.timer().last_duration() == std::chrono::milliseconds{1000});
+    auto first_query = test_clock::now();
+    std::vector<std::chrono::milliseconds> offsets;
+    while(test_clock::now() < first_query + std::chrono::seconds{7})
+    {
+        auto sent = f.socket().sent_packets().size();
+        f.fire_after(f.timer().last_duration());
+        CHECK(f.timer().last_duration() <= std::chrono::milliseconds{1000});
+        if(f.socket().sent_packets().size() > sent)
+            offsets.push_back(std::chrono::duration_cast<std::chrono::milliseconds>(test_clock::now() - first_query));
+    }
 
-    f.fire_after(f.timer().last_duration());
-    CHECK(f.socket().sent_packets().size() == 2);
-    CHECK(f.timer().last_duration() == std::chrono::milliseconds{2000});
-
-    f.fire_after(f.timer().last_duration());
-    CHECK(f.socket().sent_packets().size() == 3);
-    CHECK(f.timer().last_duration() == std::chrono::milliseconds{4000});
+    CHECK(offsets == std::vector<std::chrono::milliseconds>{
+        std::chrono::milliseconds{1000}, std::chrono::milliseconds{3000}, std::chrono::milliseconds{7000}});
 }
 
 TEST_CASE("scheduler: a tick before the watch deadline does not query",

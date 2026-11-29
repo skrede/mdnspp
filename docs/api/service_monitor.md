@@ -47,7 +47,7 @@ explicit basic_service_monitor(executor_type ex,
 
 Constructs the monitor from an executor. The optional [`monitor_options`](monitor_options.md) supplies discovery callbacks, the error handler, and the monitoring mode. The optional `sock_opts` controls network interface selection and multicast group (see [Socket Options](../socket-options.md)); its type is `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies. The optional [`mdns_options`](mdns_options.md) controls query backoff timing, TTL refresh thresholds, and TC accumulation windows. The optional [`cache_options`](cache_options.md) controls the goodbye grace period and cache expiry callbacks. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`).
 
-Options are invalid when `copts.goodbye_grace` is not positive or `mdns_opts` fails [validation](mdns_options.md#validation). Expiry drives loss detection, so the monitor handles each expired batch first (`on_lost`, and `on_updated` with `update_event::removed`); an `on_expired` supplied in `copts` is called after that with the same entries. `on_cache_flush` and `goodbye_grace` are kept.
+Options are invalid when `copts.goodbye_grace` is not positive or `mdns_opts` fails [validation](mdns_options.md#validation). Expiry drives loss detection and the scheduler wakes at least once a second to sweep expired records, so `on_lost` follows an expiry by at most a second. The monitor handles each expired batch first (`on_lost`, and `on_updated` with `update_event::removed`); an `on_expired` supplied in `copts` is called after that with the same entries. `on_cache_flush` and `goodbye_grace` are kept.
 
 **Note:** `monitor_options` is move-only. Use `std::move` when passing a named variable.
 
@@ -172,7 +172,7 @@ std::size_t tc_chain_count_for_test() const noexcept;
 void        fire_tc_chains_for_test();
 ```
 
-Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock_policy`); call them from the executor thread. `tick_expired_for_test()` evicts expired cache entries now, which fires the same loss and update callbacks as the periodic sweep. `scheduler_timer_for_test()` is the timer that drives the query schedule and the expiry sweep. `refresh_schedule_count_for_test()` is the number of instances with a pending TTL-refresh schedule; `tc_chain_count_for_test()` the number of in-flight known-answer continuation chains (RFC 6762 §7.2). `fire_tc_chains_for_test()` fires every in-flight continuation timer once and is only instantiable with a timer that exposes `fire()`.
+Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock_policy`); call them from the executor thread. `tick_expired_for_test()` evicts expired cache entries now, which fires the same loss and update callbacks as the periodic sweep. `scheduler_timer_for_test()` is the timer that drives the query schedule and the expiry sweep; it is armed for at most a second at a time, so the scheduler wakes at least once a second to sweep expired records. `refresh_schedule_count_for_test()` is the number of instances with a pending TTL-refresh schedule; `tc_chain_count_for_test()` the number of in-flight known-answer continuation chains (RFC 6762 §7.2). `fire_tc_chains_for_test()` fires every in-flight continuation timer once and is only instantiable with a timer that exposes `fire()`.
 
 ### Error reporting
 

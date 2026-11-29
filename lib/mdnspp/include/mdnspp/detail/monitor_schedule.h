@@ -64,7 +64,7 @@ public:
         }
     }
 
-    // Without a due query or refresh the monitor still wakes once a second to sweep expired records.
+    // The monitor wakes at least once a second to sweep expired records, even when a query or refresh is due later.
     time_point next_wakeup(monitor_mode mode, time_point now) const
     {
         std::optional<time_point> next;
@@ -81,7 +81,8 @@ public:
                     keep_earliest(next, sched.fire_at[sched.next_idx]);
             }
         }
-        return next.value_or(now + std::chrono::seconds{1});
+        keep_earliest(next, now + std::chrono::seconds{1});
+        return *next;
     }
 
     std::vector<dns_name> take_due_watches(monitor_mode mode, time_point now, const mdns_options &opts)

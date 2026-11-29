@@ -71,11 +71,12 @@ struct dual_stack_watch
         return log.updated.empty() ? log.found.back() : log.updated.back().first;
     }
 
-    void say_goodbye(group_sender &sender)
+    void say_goodbye(group_sender &sender, dns_type type = dns_type::ptr)
     {
         raw_service goodbye = both_addresses;
+        goodbye.ptr_ttl = 0s;
         goodbye.srv_ttl = 0s;
-        sender.send(goodbye, dns_type::srv);
+        sender.send(goodbye, type);
         f.executor.drain();
         for(int32_t i = 0; i < 10; ++i)
             f.advance(1s);
@@ -111,6 +112,17 @@ TEST_CASE("nic_group fires on_lost once the last family lost the service", "[nic
     REQUIRE(w.log.lost.size() == 1);
     CHECK(w.log.lost[0].second == loss_reason::goodbye);
     CHECK(w.log.updated.empty());
+}
+
+TEST_CASE("nic_group does not forward an SRV removal of one family", "[nic_group][family]")
+{
+    dual_stack_watch w{both_addresses};
+    w.log = event_log{};
+
+    w.say_goodbye(w.senders.ipv4, dns_type::srv);
+
+    CHECK(w.log.updated.empty());
+    CHECK(w.log.lost.empty());
 }
 
 TEST_CASE("nic_group fires on_updated with the united service when one family changes it", "[nic_group][family]")

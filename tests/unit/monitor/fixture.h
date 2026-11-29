@@ -15,6 +15,7 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <algorithm>
 #include <string_view>
 #include <initializer_list>
 
@@ -101,7 +102,12 @@ struct monitor_fixture
 
     void inject(std::vector<std::byte> packet)
     {
-        socket().inject_receive(default_sender(), std::move(packet));
+        inject_from(default_sender(), std::move(packet));
+    }
+
+    void inject_from(const mdnspp::endpoint &sender, std::vector<std::byte> packet)
+    {
+        socket().inject_receive(sender, std::move(packet));
         ex.drain_posted();
     }
 
@@ -115,6 +121,13 @@ struct monitor_fixture
     {
         test_clock::advance(delay);
         fire();
+    }
+
+    void run_scheduler_for(std::chrono::milliseconds total)
+    {
+        auto end = test_clock::now() + total;
+        for(std::size_t step = 0; step < 100000 && test_clock::now() < end; ++step)
+            fire_after(std::max(timer().last_duration(), std::chrono::milliseconds{1}));
     }
 
     void tick_expired_after(std::chrono::milliseconds delay)

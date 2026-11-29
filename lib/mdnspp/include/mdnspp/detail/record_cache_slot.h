@@ -25,6 +25,7 @@ struct record_cache_slot
     uint32_t wire_ttl{0};
     TimePoint inserted_at{};
     std::optional<TimePoint> flush_deadline{};
+    std::optional<TimePoint> goodbye_deadline{};
 };
 
 struct cache_flush_marks
@@ -34,20 +35,26 @@ struct cache_flush_marks
 };
 
 template <typename TimePoint>
+TimePoint effective_deadline(const record_cache_slot<TimePoint> &e)
+{
+    auto deadline = e.inserted_at + std::chrono::seconds(e.wire_ttl);
+    if (e.flush_deadline)
+        deadline = (std::min)(deadline, *e.flush_deadline);
+    if (e.goodbye_deadline)
+        deadline = (std::min)(deadline, *e.goodbye_deadline);
+    return deadline;
+}
+
+template <typename TimePoint>
 bool is_expired(const record_cache_slot<TimePoint> &e, TimePoint now)
 {
-    if (now >= e.inserted_at + std::chrono::seconds(e.wire_ttl))
-        return true;
-    if (e.flush_deadline && now >= *e.flush_deadline)
-        return true;
-    return false;
+    return now >= effective_deadline(e);
 }
 
 template <typename TimePoint>
 cache_entry to_cache_entry(const record_cache_slot<TimePoint> &e, TimePoint now)
 {
-    auto deadline = e.inserted_at + std::chrono::seconds(e.wire_ttl);
-    auto remaining = std::chrono::duration_cast<std::chrono::nanoseconds>(deadline - now);
+    auto remaining = std::chrono::duration_cast<std::chrono::nanoseconds>(effective_deadline(e) - now);
 
     return cache_entry{
         .record = e.record,
@@ -55,53 +62,32 @@ cache_entry to_cache_entry(const record_cache_slot<TimePoint> &e, TimePoint now)
         .cache_flush = e.cache_flush,
         .wire_ttl = e.wire_ttl,
         .ttl_remaining = remaining,
+        .goodbye = e.goodbye_deadline.has_value(),
     };
 }
 
-// RFC 6762 section 10.1: a goodbye record (TTL 0) is retained for goodbye_grace.
-inline uint32_t retained_ttl(uint32_t ttl, std::chrono::seconds grace)
+// RFC 6762 section 10.1: a goodbye keeps the record for the grace period at most, never longer than it had left.
+// grace is compared in whole seconds before any time-point addition, so no value of it overflows the clock.
+template <typename TimePoint>
+void shorten_to_goodbye(record_cache_slot<TimePoint> &e, TimePoint now, std::chrono::seconds grace)
 {
-    auto capped = (std::min)(grace.count(), std::chrono::seconds::rep{UINT32_MAX});
-    return (ttl == 0) ? static_cast<uint32_t>(capped) : ttl;
+    auto deadline = effective_deadline(e);
+    auto remaining = deadline - now;
+    if (remaining > remaining.zero() && grace < std::chrono::ceil<std::chrono::seconds>(remaining))
+        deadline = now + grace;
+    e.goodbye_deadline = e.goodbye_deadline ? (std::min)(*e.goodbye_deadline, deadline) : deadline;
 }
 
-template <typename Iterator, typename TimePoint>
-bool refresh_match(std::pair<Iterator, Iterator> range, const mdns_record_variant &rec, endpoint &origin, bool flush,
-                   uint32_t effective_ttl, TimePoint now)
+template <typename TimePoint>
+void replace_slot(record_cache_slot<TimePoint> &e, mdns_record_variant rec, endpoint origin, TimePoint now)
 {
-    auto [it, end] = range;
-    for (; it != end; ++it)
-    {
-        if (record_identity_equal(it->second.record, rec))
-        {
-            it->second.inserted_at = now;
-            it->second.wire_ttl = effective_ttl;
-            it->second.cache_flush = flush;
-            it->second.origin = std::move(origin);
-            it->second.flush_deadline.reset();
-            return true;
-        }
-    }
-    return false;
-}
-
-template <typename Map, typename TimePoint>
-std::vector<cache_entry> take_expired(Map &entries, TimePoint now)
-{
-    std::vector<cache_entry> expired;
-    for (auto it = entries.begin(); it != entries.end(); )
-    {
-        if (is_expired(it->second, now))
-        {
-            expired.push_back(to_cache_entry(it->second, now));
-            it = entries.erase(it);
-        }
-        else
-        {
-            ++it;
-        }
-    }
-    return expired;
+    e.cache_flush = extract_cache_flush(rec);
+    e.wire_ttl = extract_ttl(rec);
+    e.record = std::move(rec);
+    e.origin = std::move(origin);
+    e.inserted_at = now;
+    e.flush_deadline.reset();
+    e.goodbye_deadline.reset();
 }
 
 template <typename Iterator, typename TimePoint>

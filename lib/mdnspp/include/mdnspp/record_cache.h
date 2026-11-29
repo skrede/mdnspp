@@ -8,6 +8,7 @@
 
 #include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/record_cache_slot.h"
+#include "mdnspp/detail/record_cache_store.h"
 
 #include <mutex>
 #include <chrono>
@@ -15,7 +16,6 @@
 #include <utility>
 #include <shared_mutex>
 #include <system_error>
-#include <unordered_map>
 
 namespace mdnspp {
 
@@ -23,13 +23,12 @@ template <typename Clock = std::chrono::steady_clock>
 class record_cache
 {
     using time_point = typename Clock::time_point;
-    using internal_entry = detail::record_cache_slot<time_point>;
     using key_type = detail::record_name_type;
-    using map_type = std::unordered_multimap<key_type, internal_entry, detail::record_name_type_hash>;
 
 public:
     explicit record_cache(cache_options opts = {})
         : m_options(std::move(opts))
+        , m_store()
     {
         if(auto ec = validate(); ec)
             throw std::system_error(ec);
@@ -37,6 +36,7 @@ public:
 
     record_cache(cache_options opts, std::error_code &ec)
         : m_options(std::move(opts))
+        , m_store()
     {
         ec = validate();
         if(ec)
@@ -54,26 +54,23 @@ public:
     {
         auto key = detail::extract_name_type(rec);
         auto flush = detail::extract_cache_flush(rec);
-        auto effective_ttl = detail::retained_ttl(detail::extract_ttl(rec), m_options.goodbye_grace);
+        auto is_goodbye = detail::extract_ttl(rec) == 0;
 
         std::unique_lock lock(m_mutex);
 
-        auto flush_origin = origin;
-
-        if (!detail::refresh_match(m_entries.equal_range(key), rec, origin, flush, effective_ttl, Clock::now()))
+        auto now = Clock::now();
+        if (is_goodbye)
         {
-            m_entries.emplace(key, internal_entry{
-                .record = std::move(rec),
-                .origin = std::move(origin),
-                .cache_flush = flush,
-                .wire_ttl = effective_ttl,
-                .inserted_at = Clock::now(),
-            });
+            m_store.goodbye(key, rec, now, m_options.goodbye_grace);
+            return;
         }
+
+        auto flush_origin = origin;
+        m_store.upsert(key, std::move(rec), std::move(origin), now);
 
         // RFC 6762 section 10.2: cache-flush handling
         if (flush)
-            apply_cache_flush(key, flush_origin, lock);
+            apply_cache_flush(key, flush_origin, now, lock);
     }
 
     std::vector<cache_entry> find(dns_name name, dns_type type, dns_class rclass = dns_class::in) const
@@ -83,8 +80,7 @@ public:
         auto now = Clock::now();
         std::vector<cache_entry> result;
 
-        auto key = key_type{std::move(name), type, rclass};
-        auto [it, end] = m_entries.equal_range(key);
+        auto [it, end] = m_store.range(key_type{std::move(name), type, rclass});
         for (; it != end; ++it)
             result.push_back(detail::to_cache_entry(it->second, now));
 
@@ -97,9 +93,9 @@ public:
 
         auto now = Clock::now();
         std::vector<cache_entry> result;
-        result.reserve(m_entries.size());
+        result.reserve(m_store.size());
 
-        for (const auto &[key, entry] : m_entries)
+        for (const auto &[key, entry] : m_store.entries())
             result.push_back(detail::to_cache_entry(entry, now));
 
         return result;
@@ -109,7 +105,7 @@ public:
     {
         std::unique_lock lock(m_mutex);
 
-        auto expired = detail::take_expired(m_entries, Clock::now());
+        auto expired = m_store.take_expired(Clock::now());
 
         lock.unlock();
 
@@ -124,7 +120,7 @@ public:
 
 private:
     cache_options m_options;
-    map_type m_entries;
+    detail::record_cache_store<time_point> m_store;
     mutable std::shared_mutex m_mutex;
 
     std::error_code validate() const noexcept
@@ -134,10 +130,10 @@ private:
         return {};
     }
 
-    void apply_cache_flush(const key_type &key, const endpoint &origin, std::unique_lock<std::shared_mutex> &lock)
+    void apply_cache_flush(const key_type &key, const endpoint &origin, time_point now,
+                           std::unique_lock<std::shared_mutex> &lock)
     {
-        auto range = m_entries.equal_range(key);
-        auto marks = detail::mark_cache_flush(range, origin, Clock::now(), m_options.goodbye_grace);
+        auto marks = detail::mark_cache_flush(m_store.range(key), origin, now, m_options.goodbye_grace);
         if (!marks.affected.empty() && m_options.on_cache_flush)
         {
             lock.unlock();

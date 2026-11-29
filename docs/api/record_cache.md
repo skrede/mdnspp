@@ -44,9 +44,9 @@ void insert(mdns_record_variant rec, endpoint origin);
 
 Inserts or updates a record in the cache.
 
-- If a record with the same name, type, DNS class, and rdata already exists, its insertion time and TTL are refreshed (deduplication by identity).
+- If a record with the same name, type, DNS class, and rdata already exists, the stored record is replaced by the new one: its data (including `sender_address`), origin, cache-flush flag and `wire_ttl` are taken from the new record, its insertion time is restarted, and any goodbye on it is cleared (deduplication by identity).
 - If `rec.cache_flush == true`, records of the same name, type and class from different origins that were received more than one second ago are scheduled to expire after `cache_options::goodbye_grace` (default one second, RFC 6762 §10.2), and `cache_options::on_cache_flush` is fired if any were affected. Records received within the last second are exempt (the §10.2 young-record exemption).
-- Goodbye records (`rec.ttl == 0`) are retained for `goodbye_grace` then expired (RFC 6762 §10.1).
+- A goodbye record (`rec.ttl == 0`) only shortens a cached record with the same name, type, DNS class and rdata, from any origin: its remaining lifetime becomes the smaller of what is left and `goodbye_grace` (RFC 6762 §10.1), and the entry reports `cache_entry::goodbye == true`. A goodbye never lengthens a lifetime, never creates an entry for a record that is not cached, and never triggers cache-flush handling, whatever its cache-flush bit. A later positive record of the same identity clears the goodbye.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -92,7 +92,8 @@ std::vector<cache_entry> erase_expired();
 ```
 
 Removes all expired records from the cache and returns them. An entry is expired when:
-- The current time exceeds `inserted_at + wire_ttl` (normal TTL expiry), or
+- The current time exceeds `inserted_at + wire_ttl` (normal TTL expiry),
+- A goodbye deadline was set and has elapsed (RFC 6762 §10.1 goodbye expiry; the returned entry has `goodbye == true`), or
 - A cache-flush deadline was set and has elapsed (RFC 6762 §10.2 flush expiry).
 
 If `cache_options::on_expired` is set it fires with the expired entries after the lock is released.

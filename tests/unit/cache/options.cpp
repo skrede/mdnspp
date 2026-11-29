@@ -65,6 +65,7 @@ TEST_CASE("goodbye_grace configurable", "[record_cache]")
 {
     clock_guard cg;
     record_cache<clock_type> cache(cache_options{.goodbye_grace = std::chrono::seconds(5)});
+    cache.insert(make_a_record("myhost.local.", "192.168.1.50", 120), test_origin());
     cache.insert(make_a_record("myhost.local.", "192.168.1.50", 0), test_origin());
 
     auto results = cache.find("myhost.local.", dns_type::a);
@@ -72,22 +73,27 @@ TEST_CASE("goodbye_grace configurable", "[record_cache]")
 
     SECTION("goodbye record stored with configured grace period as effective TTL")
     {
-        CHECK(results[0].wire_ttl == 5);
-        CHECK(results[0].ttl_remaining > 0ns);
+        CHECK(results[0].wire_ttl == 120);
+        CHECK(results[0].ttl_remaining == 5s);
     }
 
     check_configured_grace_expiry(cache);
 }
 
-TEST_CASE("goodbye_grace above 32 bits retains a goodbye record instead of wrapping", "[record_cache]")
+TEST_CASE("a goodbye_grace above 32 bits never extends a goodbye record", "[record_cache]")
 {
     clock_guard cg;
     record_cache<clock_type> cache(cache_options{.goodbye_grace = std::chrono::seconds((int64_t{1} << 32) + 1)});
+    cache.insert(make_a_record("myhost.local.", "192.168.1.50", 120), test_origin());
     cache.insert(make_a_record("myhost.local.", "192.168.1.50", 0), test_origin());
 
-    clock_type::advance(2s);
-    CHECK(cache.erase_expired().empty());
-    CHECK(cache.find("myhost.local.", dns_type::a).size() == 1);
+    auto results = cache.find("myhost.local.", dns_type::a);
+    REQUIRE(results.size() == 1);
+    CHECK(results[0].ttl_remaining <= 120s);
+    CHECK(results[0].goodbye);
+
+    clock_type::advance(121s);
+    CHECK(cache.erase_expired().size() == 1);
 }
 
 TEST_CASE("record_cache rejects a non-positive goodbye_grace", "[record_cache][validate]")
@@ -105,6 +111,7 @@ TEST_CASE("record_cache rejects a non-positive goodbye_grace", "[record_cache][v
         CHECK(ec == std::errc::invalid_argument);
 
         // Clamped to one second: a goodbye record is retained, then expires
+        cache.insert(make_a_record("myhost.local.", "192.168.1.50", 120), test_origin());
         cache.insert(make_a_record("myhost.local.", "192.168.1.50", 0), test_origin());
         CHECK(cache.find("myhost.local.", dns_type::a).size() == 1);
         clock_type::advance(1s);

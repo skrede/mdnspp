@@ -20,6 +20,19 @@ struct test_clock
     static inline time_point s_now{};
 };
 
+// test_clock is one process-wide timeline. Declare the scope before the peers it times: they are then built after
+// the opening reset and destroyed before the closing one, so no live peer sees the clock move backward.
+struct scoped_test_clock
+{
+    scoped_test_clock() noexcept { test_clock::reset(); }
+
+    ~scoped_test_clock() { test_clock::reset(); }
+
+    scoped_test_clock(const scoped_test_clock &) = delete;
+
+    scoped_test_clock &operator=(const scoped_test_clock &) = delete;
+};
+
 }
 
 #endif

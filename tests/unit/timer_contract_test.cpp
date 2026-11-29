@@ -61,15 +61,16 @@ struct inproc_rig
     using timer_type = mdnspp::inproc::inproc_timer<test_clock>;
 
     inproc_rig()
-        : bus()
+        : clock_scope()
+        , bus()
         , ex(bus)
         , timer(std::make_unique<timer_type>(ex))
     {
-        test_clock::reset();
     }
 
     void fire() { ex.drain(); }
 
+    mdnspp::testing::scoped_test_clock clock_scope;
     mdnspp::inproc::inproc_bus<test_clock> bus;
     mdnspp::inproc::inproc_executor<test_clock> ex;
     std::unique_ptr<timer_type> timer;

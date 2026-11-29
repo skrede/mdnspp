@@ -34,8 +34,10 @@ real network I/O with controllable in-process fakes:
 `mock_policy` declares `mdnspp::testing::test_clock` as its `clock_type`, so the
 deadlines and windows a peer takes from its policy clock (truncated-query
 deadlines, the recent-QU window, the on-link refresh, a monitor's default
-clock) follow `test_clock::advance`. A fixture resets the clock with
-`test_clock::reset()`.
+clock) follow `test_clock::advance`. The clock is one process-wide timeline, so
+each test case holds a `mdnspp::testing::scoped_test_clock`: it resets the clock
+on entry and on exit. Declare it before the peers it times, so they are built
+after the opening reset and destroyed before the closing one.
 
 Unit tests cover:
 
@@ -234,7 +236,8 @@ deterministic in-process bus. All network I/O stays in-process. `inproc_harness`
 and `inproc_executor<test_clock>` so tests can advance simulated time with
 `h.advance(ms)` instead of sleeping:
 
-- The constructor resets `test_clock`.
+- It holds a `scoped_test_clock`, so `test_clock` resets when the harness is
+  built and again when it is destroyed.
 - `advance(d)` advances `test_clock` by `d`, then drains the executor to
   quiescence (no posted work, no expired timer, no pending packet).
 - `make_server`, `make_monitor`, `make_querier` and `make_observer` construct the

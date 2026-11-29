@@ -46,8 +46,8 @@ std::string first_address_of(const network_interface &nic)
 struct monitor_fixture
 {
     monitor_fixture()
+        : clock_scope{}
     {
-        test_clock::reset();
     }
 
     nic_monitor_options make_opts()
@@ -68,6 +68,7 @@ struct monitor_fixture
         executor.drain();
     }
 
+    mdnspp::testing::scoped_test_clock clock_scope;
     inproc_bus<test_clock> bus;
     inproc_executor<test_clock> executor{bus};
     std::shared_ptr<std::vector<network_interface>> nics{

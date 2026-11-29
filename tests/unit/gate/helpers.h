@@ -131,14 +131,14 @@ struct observer_rig
 struct monitor_rig
 {
     explicit monitor_rig(socket_options sock = {})
-        : found{}
+        : clock_scope{}
+        , found{}
         , ex{}
         , peer{ex, monitor_options{.on_found = [this](const resolved_service &svc)
           {
               found.push_back(svc.instance_name.str());
           }}, std::move(sock)}
     {
-        test_clock::reset();
         peer.watch("_http._tcp.local.");
         peer.async_start();
         ex.drain_posted();
@@ -152,6 +152,7 @@ struct monitor_rig
         }));
     }
 
+    mdnspp::testing::scoped_test_clock clock_scope;
     std::vector<std::string> found;
     mock_executor ex;
     basic_service_monitor<mock_policy, test_clock> peer;

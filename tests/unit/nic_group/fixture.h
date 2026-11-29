@@ -98,11 +98,11 @@ inline std::vector<std::string> sorted_interfaces(const found_list &found)
 struct group_fixture
 {
     group_fixture()
-        : bus{}
+        : clock_scope{}
+        , bus{}
         , executor{bus}
         , nics{std::make_shared<std::vector<network_interface>>()}
     {
-        test_clock::reset();
         nics->push_back(make_nic(1, "nic1", "10.0.0.1"));
         nics->push_back(make_nic(2, "nic2", "10.0.1.1"));
     }
@@ -158,6 +158,7 @@ struct group_fixture
         executor.drain();
     }
 
+    mdnspp::testing::scoped_test_clock clock_scope;
     inproc_bus<test_clock> bus;
     inproc_executor<test_clock> executor;
     std::shared_ptr<std::vector<network_interface>> nics;

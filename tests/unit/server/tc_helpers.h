@@ -107,7 +107,6 @@ struct tc_server
         : calls{}
         , f{std::move(info), recording_tc_callbacks(calls), fixed_tc_wait()}
     {
-        mdnspp::testing::test_clock::reset();
         f.go_live();
         f.clear_sent();
     }

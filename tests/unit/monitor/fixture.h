@@ -67,13 +67,12 @@ inline void check_single_loss(const loss_log &log, std::string_view name, mdnspp
 
 struct monitor_fixture
 {
-    // The clock is reset after construction because the monitor first reads it on watch or start.
     explicit monitor_fixture(mdnspp::monitor_options opts = {}, mdnspp::mdns_options mdns_opts = {},
                              mdnspp::cache_options cache_opts = {})
-        : ex{}
+        : clock_scope{}
+        , ex{}
         , mon{ex, std::move(opts), mdnspp::socket_options{}, std::move(mdns_opts), std::move(cache_opts)}
     {
-        test_clock::reset();
     }
 
     test_monitor::socket_type &socket()
@@ -125,6 +124,7 @@ struct monitor_fixture
         ex.drain_posted();
     }
 
+    mdnspp::testing::scoped_test_clock clock_scope;
     mock_executor ex;
     test_monitor mon;
 };

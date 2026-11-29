@@ -17,12 +17,6 @@ using test_clock = mdnspp::testing::test_clock;
 
 namespace {
 
-struct clock_guard
-{
-    clock_guard()  { test_clock::reset(); }
-    ~clock_guard() { test_clock::reset(); }
-};
-
 mdns_options zero_jitter_opts()
 {
     return mdns_options{.refresh_jitter_pct = 0.0};
@@ -32,7 +26,7 @@ mdns_options zero_jitter_opts()
 
 TEST_CASE("make_refresh_schedule produces fire points at threshold fractions of TTL", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     // default thresholds {0.80, 0.85, 0.90, 0.95}
     auto opts = zero_jitter_opts();
     auto inserted_at = test_clock::now();
@@ -49,7 +43,7 @@ TEST_CASE("make_refresh_schedule produces fire points at threshold fractions of 
 
 TEST_CASE("make_refresh_schedule for standard mDNS TTL 4500s", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     auto opts = zero_jitter_opts();
     auto inserted_at = test_clock::now();
     std::mt19937 rng{42};
@@ -65,7 +59,7 @@ TEST_CASE("make_refresh_schedule for standard mDNS TTL 4500s", "[ttl_refresh]")
 
 TEST_CASE("make_refresh_schedule with custom thresholds produces correct point count", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     mdns_options opts{
         .ttl_refresh_thresholds = {0.50, 0.75},
         .refresh_jitter_pct     = 0.0,
@@ -82,7 +76,7 @@ TEST_CASE("make_refresh_schedule with custom thresholds produces correct point c
 
 TEST_CASE("next_refresh_point advances through schedule", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     auto opts = zero_jitter_opts();
     auto inserted_at = test_clock::now();
     std::mt19937 rng{42};
@@ -100,7 +94,7 @@ TEST_CASE("next_refresh_point advances through schedule", "[ttl_refresh]")
 
 TEST_CASE("has_pending returns false after all points consumed", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     mdns_options opts{
         .ttl_refresh_thresholds = {0.50},
         .refresh_jitter_pct     = 0.0,
@@ -117,7 +111,7 @@ TEST_CASE("has_pending returns false after all points consumed", "[ttl_refresh]"
 
 TEST_CASE("next_refresh_point returns nullopt when schedule exhausted", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     mdns_options opts{
         .ttl_refresh_thresholds = {0.50},
         .refresh_jitter_pct     = 0.0,
@@ -134,7 +128,7 @@ TEST_CASE("next_refresh_point returns nullopt when schedule exhausted", "[ttl_re
 
 TEST_CASE("jitter is deterministic with fixed RNG seed", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     mdns_options opts{.refresh_jitter_pct = 0.02};
     auto inserted_at = test_clock::now();
 
@@ -151,7 +145,7 @@ TEST_CASE("jitter is deterministic with fixed RNG seed", "[ttl_refresh]")
 
 TEST_CASE("jitter is bounded within [0, wire_ttl * jitter_pct]", "[ttl_refresh]")
 {
-    clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     mdns_options opts{
         .ttl_refresh_thresholds = {0.80},
         .refresh_jitter_pct     = 0.02,

@@ -12,19 +12,13 @@ using namespace std::chrono_literals;
 
 namespace {
 
-struct rate_clock_guard
-{
-    rate_clock_guard() { mdnspp::testing::test_clock::reset(); }
-    ~rate_clock_guard() { mdnspp::testing::test_clock::reset(); }
-};
-
 using rate_limiter = probe_rate_limiter<mdnspp::testing::test_clock>;
 
 }
 
 TEST_CASE("probe_rate_limiter stays unthrottled below 15 conflicts", "[rate-limit]")
 {
-    rate_clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     rate_limiter rl;
 
     for(std::size_t i = 0; i < rate_limiter::conflict_threshold - 1; ++i)
@@ -35,7 +29,7 @@ TEST_CASE("probe_rate_limiter stays unthrottled below 15 conflicts", "[rate-limi
 
 TEST_CASE("probe_rate_limiter throttles at 15 conflicts within 10 s", "[rate-limit]")
 {
-    rate_clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     rate_limiter rl;
 
     for(std::size_t i = 0; i < rate_limiter::conflict_threshold; ++i)
@@ -49,7 +43,7 @@ TEST_CASE("probe_rate_limiter throttles at 15 conflicts within 10 s", "[rate-lim
 
 TEST_CASE("probe_rate_limiter does not throttle when conflicts are spread beyond the window", "[rate-limit]")
 {
-    rate_clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     rate_limiter rl;
 
     for(std::size_t i = 0; i < rate_limiter::conflict_threshold; ++i)
@@ -63,7 +57,7 @@ TEST_CASE("probe_rate_limiter does not throttle when conflicts are spread beyond
 
 TEST_CASE("probe_rate_limiter disengages after the window drains", "[rate-limit]")
 {
-    rate_clock_guard cg;
+    mdnspp::testing::scoped_test_clock clock_scope;
     rate_limiter rl;
 
     for(std::size_t i = 0; i < rate_limiter::conflict_threshold; ++i)

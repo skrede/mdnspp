@@ -94,7 +94,8 @@ bool contains_record_where(const std::vector<std::byte> &packet, Pred &&pred)
 struct server_fixture
 {
     explicit server_fixture(service_info info = make_test_info(), service_options opts = {}, mdns_options mopts = {})
-        : done{}
+        : clock_scope{}
+        , done{}
         , ready{}
         , ex{}
         , server{ex, std::move(info), std::move(opts), {}, std::move(mopts)}
@@ -166,6 +167,7 @@ struct server_fixture
         return read_u16_be(sent()[index].data, offset);
     }
 
+    mdnspp::testing::scoped_test_clock clock_scope;
     completion done;
     completion ready;
     mock_executor ex;

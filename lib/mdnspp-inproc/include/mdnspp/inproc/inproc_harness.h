@@ -28,12 +28,13 @@ namespace mdnspp::inproc {
 struct inproc_harness
 {
     inproc_harness()
-        : bus()
+        : clock_scope()
+        , bus()
         , executor(bus)
     {
-        testing::test_clock::reset();
     }
 
+    testing::scoped_test_clock           clock_scope;
     inproc_bus<testing::test_clock>      bus;
     inproc_executor<testing::test_clock> executor;
 

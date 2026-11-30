@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_CACHE_HOOKS_H
 
 #include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/monitor_endings.h"
 
 #include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
@@ -35,6 +36,12 @@ template <typename Reconciler>
 move_only_function<void(const dns_name &)> make_failed_hook(Reconciler &reconciler)
 {
     return [&reconciler](const dns_name &instance) { reconciler.lose_unconfirmed(instance); };
+}
+
+template <typename Interest, typename FollowUps>
+move_only_function<void(const dns_name &)> make_give_up_hook(Interest &interest, FollowUps &follow_ups)
+{
+    return [&interest, &follow_ups](const dns_name &instance) { give_up(interest, follow_ups, instance); };
 }
 
 template <typename Querier>

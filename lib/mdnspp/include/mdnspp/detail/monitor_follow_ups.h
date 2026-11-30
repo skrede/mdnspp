@@ -32,15 +32,17 @@ public:
     using time_point = typename Clock::time_point;
     using send_callback = move_only_function<void(std::vector<std::vector<std::byte>>)>;
     using wake_callback = move_only_function<void()>;
+    using give_up_callback = move_only_function<void(const dns_name &)>;
 
     monitor_follow_ups(record_cache<Clock> &cache, const monitor_options &opts, const mdns_options &mdns_opts,
-                       send_callback send_cb, wake_callback wake_cb)
+                       send_callback send_cb, wake_callback wake_cb, give_up_callback give_up_cb)
         : m_rng(std::random_device{}())
         , m_cache(cache)
         , m_opts(opts)
         , m_mdns_opts(mdns_opts)
         , m_send_cb(std::move(send_cb))
         , m_wake_cb(std::move(wake_cb))
+        , m_give_up_cb(std::move(give_up_cb))
         , m_table()
         , m_batch()
     {
@@ -80,6 +82,11 @@ public:
         auto packets = build_multi_query(questions, m_mdns_opts.max_query_payload);
         if(!packets.empty())
             m_send_cb(std::move(packets));
+        for(const auto &instance : m_table.take_given_up())
+        {
+            if(find(instance, dns_type::srv).empty())
+                m_give_up_cb(instance);
+        }
     }
 
     void forget(const dns_name &instance) { m_table.forget(instance); }
@@ -103,6 +110,7 @@ private:
     const mdns_options &m_mdns_opts;
     send_callback m_send_cb;
     wake_callback m_wake_cb;
+    give_up_callback m_give_up_cb;
     follow_up_table<Clock> m_table;
     std::optional<batch> m_batch;
 

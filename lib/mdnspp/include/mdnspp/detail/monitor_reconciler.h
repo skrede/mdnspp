@@ -32,6 +32,8 @@ namespace mdnspp::detail {
 template <typename Clock>
 class monitor_reconciler
 {
+    template <typename> friend struct monitor_state_access;
+
 public:
     using refresh_callback = move_only_function<void(const dns_name &, uint32_t)>;
     using forget_callback = move_only_function<void(const dns_name &)>;

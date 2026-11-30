@@ -16,6 +16,7 @@
 #include "mdnspp/detail/dns_wire.h"
 #include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/monitor_requests.h"
+#include "mdnspp/detail/monitor_state_access.h"
 
 #include <vector>
 #include <cstddef>
@@ -116,6 +117,18 @@ public:
     std::size_t follow_up_count_for_test() const noexcept { return this->m_follow_ups.size(); }
 
     std::size_t interest_count_for_test() const noexcept { return this->m_interest.size(); }
+
+    std::size_t reconfirm_count_for_test() const noexcept { return this->m_reconfirm.size(); }
+
+    std::size_t published_count_for_test() const noexcept
+    {
+        return detail::monitor_state_access<Clock>::published(this->m_reconciler);
+    }
+
+    std::size_t hold_count_for_test() const noexcept
+    {
+        return detail::monitor_state_access<Clock>::holds(this->m_reconciler);
+    }
 
     std::size_t tc_chain_count_for_test() const noexcept { return this->m_querier.chains().size(); }
 

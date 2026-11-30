@@ -11,6 +11,7 @@
 #include <vector>
 #include <compare>
 #include <cstddef>
+#include <utility>
 #include <optional>
 #include <algorithm>
 
@@ -45,6 +46,7 @@ class follow_up_table
 public:
     follow_up_table()
         : m_entries()
+        , m_given_up()
         , m_spacing(fixed_query_spacing())
     {
     }
@@ -89,11 +91,15 @@ public:
             else
             {
                 send(key.question, item, now, due);
+                if(item.exhausted)
+                    note_exhausted(key.instance);
                 ++it;
             }
         }
         return due;
     }
+
+    std::vector<dns_name> take_given_up() { return std::exchange(m_given_up, {}); }
 
     std::optional<time_point> next_due() const
     {
@@ -110,7 +116,15 @@ public:
 
 private:
     std::map<entry_key, entry> m_entries;
+    std::vector<dns_name> m_given_up;
     mdns_options m_spacing;
+
+    void note_exhausted(const dns_name &instance)
+    {
+        auto spent = [&](const auto &item) { return item.first.instance != instance || item.second.exhausted; };
+        if(std::ranges::all_of(m_entries, spent) && std::ranges::find(m_given_up, instance) == m_given_up.end())
+            m_given_up.push_back(instance);
+    }
 
     void send(const question_key &question, entry &item, time_point now, std::vector<question_key> &due) const
     {

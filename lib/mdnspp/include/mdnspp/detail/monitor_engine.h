@@ -55,7 +55,8 @@ protected:
                     this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm, m_follow_ups),
                     make_due_hook(m_follow_ups))
         , m_reconfirm(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier), make_failed_hook(m_reconciler))
-        , m_follow_ups(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier), wake_hook())
+        , m_follow_ups(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier), wake_hook(),
+                       make_give_up_hook(m_interest, m_follow_ups))
         , m_interest()
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_interest, m_reconfirm, m_follow_ups, refresh_hook(),
                        forget_hook())

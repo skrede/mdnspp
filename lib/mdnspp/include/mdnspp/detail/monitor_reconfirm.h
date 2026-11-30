@@ -56,6 +56,8 @@ public:
 
     bool pending(const dns_name &instance) const { return m_table.pending(instance); }
 
+    std::size_t size() const noexcept { return m_table.size(); }
+
     void drop_type(const dns_name &type) { m_table.cancel_type(type); }
 
     void on_sweep()

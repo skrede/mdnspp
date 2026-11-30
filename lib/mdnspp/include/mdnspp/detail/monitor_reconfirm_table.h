@@ -11,6 +11,7 @@
 #include <map>
 #include <chrono>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <algorithm>
 
@@ -55,6 +56,8 @@ public:
         auto it = m_entries.find(instance);
         return it != m_entries.end() && it->second.kind == dns_type::srv;
     }
+
+    std::size_t size() const noexcept { return m_entries.size(); }
 
     void cancel(const dns_name &instance) { m_entries.erase(instance); }
 

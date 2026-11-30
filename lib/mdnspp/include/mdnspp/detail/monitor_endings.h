@@ -25,6 +25,17 @@ void lose_unconfirmed(monitor_published &published, monitor_interest &interest, 
     forget_cb(instance);
 }
 
+// An instance a PTR names stays a partial that a later answer completes; only an explicit query nobody answered ends.
+template <typename FollowUps>
+void give_up(monitor_interest &interest, FollowUps &follow_ups, const dns_name &instance)
+{
+    const auto *entry = interest.find(instance);
+    if(!entry || entry->ptr_named)
+        return;
+    interest.erase(instance);
+    follow_ups.forget(instance);
+}
+
 }
 
 #endif

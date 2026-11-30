@@ -78,6 +78,8 @@ public:
 
     const std::map<dns_name, published_instance> &entries() const noexcept { return m_instances; }
 
+    std::size_t size() const noexcept { return m_instances.size(); }
+
     std::vector<dns_name> instances_of(const dns_name &type) const
     {
         std::vector<dns_name> instances;

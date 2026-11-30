@@ -12,6 +12,7 @@
 #include <map>
 #include <chrono>
 #include <vector>
+#include <cstddef>
 #include <variant>
 #include <algorithm>
 #include <type_traits>
@@ -44,6 +45,8 @@ public:
     }
 
     bool held(const dns_name &instance) const { return m_entries.contains(instance); }
+
+    std::size_t size() const noexcept { return m_entries.size(); }
 
     // A hold bridges only what the eviction took, so it ends once every evicted record is cached again, the PTR has
     // left by expiry, or a goodbye arrived for a PTR that is no longer cached.

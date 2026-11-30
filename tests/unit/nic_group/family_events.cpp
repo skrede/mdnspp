@@ -18,6 +18,7 @@ struct event_log
 {
     std::vector<resolved_service> found;
     std::vector<std::pair<resolved_service, dns_type>> updated;
+    std::vector<update_event> update_events;
     std::vector<std::pair<resolved_service, loss_reason>> lost;
 };
 
@@ -28,9 +29,11 @@ group_options recording(group_fixture &f, event_log &log)
     {
         log.found.push_back(svc);
     };
-    opts.on_updated = [&log](const network_interface &, const resolved_service &svc, update_event, dns_type type)
+    opts.on_updated = [&log](const network_interface &, const resolved_service &svc, update_event event,
+                             dns_type type)
     {
         log.updated.emplace_back(svc, type);
+        log.update_events.push_back(event);
     };
     opts.on_lost = [&log](const network_interface &, const resolved_service &svc, loss_reason reason)
     {
@@ -52,14 +55,14 @@ struct dual_stack_fixture : group_fixture
 
 struct dual_stack_watch
 {
-    explicit dual_stack_watch(const raw_service &on_ipv6)
+    explicit dual_stack_watch(const raw_service &on_ipv6, const raw_service &on_ipv4 = both_addresses)
         : f()
         , log()
         , senders{f.executor}
         , grp{f.executor, recording(f, log), one_monitor()}
     {
         f.start_watching(grp);
-        senders.ipv4.send(both_addresses);
+        senders.ipv4.send(on_ipv4);
         senders.ipv6.send(on_ipv6);
         f.advance(200ms);
     }
@@ -149,4 +152,22 @@ TEST_CASE("nic_group stays silent when a family update leaves the united service
 
     CHECK(w.log.found.empty());
     CHECK(w.log.updated.empty());
+}
+
+TEST_CASE("nic_group forwards a replaced address of one family as removed then added", "[nic_group][family]")
+{
+    dual_stack_watch w{{.ipv6 = "2001:db8::10"}, {.ipv4 = "192.0.2.10"}};
+    w.f.advance(2s);
+    w.log = event_log{};
+
+    w.senders.ipv6.send({.ipv6 = "2001:db8::11"}, dns_type::aaaa);
+    w.f.executor.drain();
+
+    REQUIRE(w.log.updated.size() == 2);
+    CHECK(w.log.update_events == std::vector<update_event>{update_event::removed, update_event::added});
+    CHECK(w.log.updated[0].second == dns_type::aaaa);
+    CHECK(w.log.updated[0].first.ipv6_addresses == address_list{"2001:db8::10"});
+    CHECK(w.log.updated[1].second == dns_type::aaaa);
+    CHECK(w.log.updated[1].first.ipv6_addresses == address_list{"2001:db8::11"});
+    CHECK(w.log.updated[1].first.ipv4_addresses == address_list{"192.0.2.10"});
 }

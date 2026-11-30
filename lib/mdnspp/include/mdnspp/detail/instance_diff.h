@@ -30,15 +30,15 @@ bool lacks_any(const std::vector<T> &from, const std::vector<T> &in, Same same)
     });
 }
 
-inline bool same_key(const service_txt &lhs, const service_txt &rhs)
-{
-    return lhs.key == rhs.key;
-}
-
 inline bool srv_differs(const resolved_service &before, const resolved_service &after)
 {
     return before.hostname != after.hostname || before.port != after.port || before.priority != after.priority ||
            before.weight != after.weight;
+}
+
+inline bool txt_changed(const resolved_service &before, const resolved_service &after)
+{
+    return before.txt_entries != after.txt_entries;
 }
 
 using change_flags = std::array<bool, 4>;
@@ -46,7 +46,7 @@ using change_flags = std::array<bool, 4>;
 inline change_flags removed_flags(const resolved_service &before, const resolved_service &after)
 {
     return {srv_differs(before, after),
-            lacks_any(before.txt_entries, after.txt_entries, same_key),
+            !before.txt_entries.empty() && txt_changed(before, after),
             lacks_any(before.ipv4_addresses, after.ipv4_addresses, std::equal_to<>{}),
             lacks_any(before.ipv6_addresses, after.ipv6_addresses, std::equal_to<>{})};
 }
@@ -54,7 +54,7 @@ inline change_flags removed_flags(const resolved_service &before, const resolved
 inline change_flags added_flags(const resolved_service &before, const resolved_service &after)
 {
     return {srv_differs(before, after),
-            lacks_any(after.txt_entries, before.txt_entries, std::equal_to<>{}),
+            !after.txt_entries.empty() && txt_changed(before, after),
             lacks_any(after.ipv4_addresses, before.ipv4_addresses, std::equal_to<>{}),
             lacks_any(after.ipv6_addresses, before.ipv6_addresses, std::equal_to<>{})};
 }

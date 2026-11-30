@@ -180,7 +180,7 @@ Fire-and-forget send failures and fatal receive errors are reported through the 
 
 ## Expiry and reconfirm
 
-The scheduler timer is armed for at most a second in every mode, whether or not the cache holds entries, and each wake removes the expired records and reports what their expiry means. A PTR expiry gives `on_lost`, any other expiry gives `on_updated` with `update_event::removed`, and the report follows the record's deadline by at most about a second.
+The scheduler timer is armed for at most a second in every mode, whether or not the cache holds entries, and each wake removes the expired records and reports what their expiry means. A PTR expiry gives `on_lost`, any other expiry gives `on_updated` with `update_event::removed`, and the report follows the record's deadline by at most about a second. A `removed` event carries the superseded state (the record is still part of it) and an `added` event the new state; a changed TXT record is `removed` then `added` (see [Event contract](monitor_options.md#event-contract)).
 
 A responder that disappears without a goodbye leaves its PTR record cached for the PTR's whole TTL, which is long. In `ttl_refresh` and `discover` mode the monitor does not wait for it. When the SRV record of a visible published instance expires by TTL while the instance's PTR record is still cached, the monitor reconfirms the PTR, as RFC 6762 §10.4 describes:
 

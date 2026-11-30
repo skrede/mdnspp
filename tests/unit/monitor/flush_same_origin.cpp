@@ -81,7 +81,7 @@ TEST_CASE("a same-origin address change is visible at once", "[monitor][flush]")
 
     REQUIRE(f.mon.services().size() == 1);
     CHECK(f.mon.services()[0].ipv4_addresses == std::vector<std::string>{"192.0.2.11"});
-    CHECK(log.events == std::vector<std::string>{"removed a 192.0.2.11", "added a 192.0.2.11"});
+    CHECK(log.events == std::vector<std::string>{"removed a 192.0.2.10", "added a 192.0.2.11"});
 
     f.run_scheduler_for(seconds{3});
     CHECK(log.losses == 0);

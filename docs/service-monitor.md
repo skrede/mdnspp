@@ -62,7 +62,10 @@ discriminator (`added` or `removed`), and the `dns_type` of the changed record.
 When an SRV record vanishes while the PTR stays, that is an
 `on_updated(removed, srv)`, not a loss; when it returns, an
 `on_updated(added, srv)`, not a second `on_found`. Within one change every
-`removed` event comes before any `added` event.
+`removed` event comes before any `added` event, each group in SRV, TXT, A,
+AAAA order. A `removed` event of any record type carries the superseded
+state and an `added` event the new state; a changed TXT record is reported as
+`removed`, then `added`.
 
 `on_lost` fires when the instance's PTR record leaves the cache (it expired
 or its goodbye ran out), when a reconfirm of a vanished SRV record goes

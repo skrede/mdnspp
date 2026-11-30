@@ -6,6 +6,7 @@
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/nic_family_union.h"
 #include "mdnspp/detail/interface_resolve.h"
+#include "mdnspp/detail/nic_family_routing.h"
 #include "mdnspp/detail/advertised_addresses.h"
 #include "mdnspp/detail/nic_group_server_callbacks.h"
 
@@ -82,6 +83,8 @@ public:
         std::error_code ec;
         auto peer = std::make_unique<basic_service_monitor<P>>(m_executor, std::move(cloned), target.sock_opts,
                                                                m_grp_opts.mdns_opts, cache_options{}, ec);
+        if(!ec)
+            attach_state_reader(*peer, element, target);
         return checked(std::move(peer), ec, target.nic, "service_monitor construction");
     }
 
@@ -150,12 +153,23 @@ private:
         };
     }
 
+    bool forwards_monitor_events() const
+    {
+        return m_grp_opts.on_found || m_grp_opts.on_updated || m_grp_opts.on_lost;
+    }
+
     void forward_monitor_events(monitor_options &cloned, std::size_t element, const target_type &target)
     {
-        if(!m_grp_opts.on_found && !m_grp_opts.on_updated && !m_grp_opts.on_lost)
+        if(!forwards_monitor_events())
             return;
-        nic_family_union &fan_in = union_for(target.unions, element, m_grp_opts, target.nic);
-        route_monitor_events(cloned, fan_in, target.family);
+        route_monitor_events(cloned, union_for(target.unions, element, m_grp_opts, target.nic), target.family);
+    }
+
+    // The reader runs only inside the peer's own callbacks, so it never outlives the monitor it reads.
+    void attach_state_reader(basic_service_monitor<P> &peer, std::size_t element, const target_type &target)
+    {
+        if(forwards_monitor_events())
+            union_for(target.unions, element, m_grp_opts, target.nic).attach(target.family, monitor_state_reader(peer));
     }
 };
 

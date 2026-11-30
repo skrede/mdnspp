@@ -110,14 +110,15 @@ TEST_CASE("nic_family_union fires lost once the last family lost the service", "
                                             "found svc.local. 192.0.2.10"});
 }
 
-TEST_CASE("nic_family_union reports the addresses a lost family took with it", "[nic_group]")
+TEST_CASE("nic_family_union reports the addresses a lost family took with it as removed from the superseded state",
+          "[nic_group]")
 {
     union_events e;
     e.fan_in.found(v4, service("svc.local.", {"192.0.2.10"}));
     e.fan_in.found(v6, service("svc.local.", {}, {"2001:db8::10"}));
     e.fan_in.lost(v4, service("svc.local.", {"192.0.2.10"}), loss_reason::goodbye);
 
-    CHECK(e.log.back() == "removed " + a_code + " svc.local. 2001:db8::10");
+    CHECK(e.log.back() == "removed " + a_code + " svc.local. 192.0.2.10 2001:db8::10");
 }
 
 TEST_CASE("nic_family_union keys instances case-insensitively and keeps instances apart", "[nic_group]")

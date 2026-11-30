@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <vector>
+#include <optional>
 
 using namespace mdnspp;
 using namespace std::chrono_literals;
@@ -90,19 +91,36 @@ TEST_CASE("addresses compare without regard to order", "[monitor_diff]")
     CHECK(detail::diff_instance(before, after).empty());
 }
 
-TEST_CASE("a dropped TXT key is removed and a new or changed key is added", "[monitor_diff]")
+TEST_CASE("a changed TXT record lists removed txt then added txt", "[monitor_diff]")
 {
     auto before = base_service();
-    auto dropped = base_service();
-    dropped.txt_entries = {{"a", "1"}};
     auto added_key = base_service();
     added_key.txt_entries.push_back({"c", std::nullopt});
     auto changed = base_service();
     changed.txt_entries[1].value = "9";
 
-    CHECK(detail::diff_instance(before, dropped) == changes{{removed, dns_type::txt}});
-    CHECK(detail::diff_instance(before, added_key) == changes{{added, dns_type::txt}});
-    CHECK(detail::diff_instance(before, changed) == changes{{added, dns_type::txt}});
+    changes expected{{removed, dns_type::txt}, {added, dns_type::txt}};
+    CHECK(detail::diff_instance(before, added_key) == expected);
+    CHECK(detail::diff_instance(before, changed) == expected);
+}
+
+TEST_CASE("a TXT key dropped in a new record lists removed then added txt", "[monitor_diff]")
+{
+    auto before = base_service();
+    auto dropped = base_service();
+    dropped.txt_entries = {{"a", "1"}};
+
+    CHECK(detail::diff_instance(before, dropped) == changes{{removed, dns_type::txt}, {added, dns_type::txt}});
+}
+
+TEST_CASE("a TXT record that appears is only added and one that disappears is only removed", "[monitor_diff]")
+{
+    auto filled = base_service();
+    auto empty = base_service();
+    empty.txt_entries.clear();
+
+    CHECK(detail::diff_instance(empty, filled) == changes{{added, dns_type::txt}});
+    CHECK(detail::diff_instance(filled, empty) == changes{{removed, dns_type::txt}});
 }
 
 TEST_CASE("every change at once lists all removals before all additions in a fixed type order", "[monitor_diff]")

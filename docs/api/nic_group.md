@@ -82,7 +82,11 @@ Address families are invisible to the monitor callbacks: the IPv4 and IPv6 insta
 an interface report one service. `on_found` fires when the first family finds it,
 `on_lost` when the last family has lost it, and `on_updated` only when the service united
 across both families changes (an SRV change includes a change of its priority or weight);
-each carries the united service, with the addresses of both families. The `priority` and
+each carries the united service, with the addresses of both families. The group forwards
+the difference between the united state before and after a change, with the rule of the
+monitor callbacks: removals come first, in SRV, TXT, A, AAAA order, a `removed` event carries
+the superseded united state, and an `added` event the new united state. A replaced address
+in one family therefore reaches the group as `removed`, then `added`. The `priority` and
 `weight` of a service are those of the anchor SRV of the monitor that found it and are
 passed through unchanged. The group does not forward one family's SRV-removed update
 (`on_updated(removed, srv)` of a family's monitor, sent when its SRV record leaves while the

@@ -23,7 +23,7 @@ struct monitor_options {
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `on_found` | `move_only_function<void(const resolved_service &)>` | `{}` | Fires once per fully-resolved service instance (PTR + SRV + at least one address record). Partial records are accumulated silently; the callback always receives a usable `resolved_service`. It does not fire again for an instance whose SRV left and returned while its PTR stayed (that is `on_updated`); it fires again after `on_lost` once the instance resolves anew. |
-| `on_updated` | `move_only_function<void(const resolved_service &, update_event, dns_type)>` | `{}` | Fires when a record change alters an already-published service, including an SRV that leaves (`removed`, `dns_type::srv`) and returns (`added`, `dns_type::srv`) while the PTR stays. Delivers the service state, the direction of change (`update_event`), and the record type that changed (`dns_type`). Does not fire on TTL refreshes with identical rdata. See [Event contract](#event-contract) for order and payload. |
+| `on_updated` | `move_only_function<void(const resolved_service &, update_event, dns_type)>` | `{}` | Fires when a record change alters an already-published service, including an SRV that leaves (`removed`, `dns_type::srv`) and returns (`added`, `dns_type::srv`) while the PTR stays. Delivers the service state (the superseded state for `removed`, the new state for `added`), the direction of change (`update_event`), and the record type that changed (`dns_type`). Does not fire on TTL refreshes with identical rdata. See [Event contract](#event-contract) for order and payload. |
 | `on_lost` | `move_only_function<void(const resolved_service &, loss_reason)>` | `{}` | Fires once per PTR lifetime when the instance's PTR record leaves the cache (it expired, or its goodbye ran out) or when its type is unwatched. A vanished SRV, TXT or address record never fires it. Delivers the last-known `resolved_service` and the reason for loss. |
 | `on_error` | `error_handler` (`move_only_function<void(std::error_code, std::string_view)>`) | `{}` | Optional handler invoked on fire-and-forget send failures and fatal receive errors. |
 | `mode` | `monitor_mode` | `monitor_mode::discover` | Controls whether and how the monitor issues automatic mDNS queries. |
@@ -72,8 +72,8 @@ Discriminator for `on_updated` callbacks. Indicates the direction of change for 
 
 | Value | Description |
 |-------|-------------|
-| `added` | A record was added or an existing field was modified (e.g., new address, changed TXT, new port), or the SRV record of an instance whose PTR stayed returned. |
-| `removed` | A record was removed without the instance being lost (e.g., an address was lost while the SRV record is still alive, or the SRV record left while the PTR stayed). |
+| `added` | A record was added or replaced by a changed one (e.g., new address, new TXT record, new port), or the SRV record of an instance whose PTR stayed returned. |
+| `removed` | A record was removed or replaced without the instance being lost (e.g., an address was lost or replaced while the SRV record is still alive, a TXT record changed, or the SRV record left while the PTR stayed). |
 
 ### loss_reason
 
@@ -116,7 +116,8 @@ When the SRV record of a published instance leaves (it expired, or its goodbye r
 ### Order and payload
 
 - Within one change, every `removed` event is reported before any `added` event, each group in SRV, TXT, A, AAAA order. A changed SRV target, port, priority or weight is `removed` for the old SRV, then `added` for the new one, so a priority or weight change alone is reported as an SRV change.
-- The service passed to `on_updated` is the state after the change, except for an SRV `removed` event, which carries the state being removed. TTL fields never count as a change.
+- The service passed to a `removed` event of any record type is the superseded state, the one before the change; the service passed to an `added` event is the new state. TTL fields never count as a change.
+- A TXT record is one unit. When the TXT entries change and the instance had entries before and has entries after, the change is `removed` for the old TXT record, then `added` for the new one. A TXT record that appears is only `added`; one that disappears is only `removed`. The entry lists are compared exactly, so a changed value, a gained or dropped key, or a different entry order is a change.
 - `services()` is updated before the first callback of a change runs, so a callback that calls `services()` sees the state its event describes. Inside `on_lost` the lost instance is already absent.
 
 ### Replacement and packet order

@@ -19,5 +19,7 @@ make_inproc_subdir_test(nic_group_family_events_test nic_group/family_events.cpp
 make_subdir_test(nic_group_family_union_test    nic_group/family_union.cpp)
 # A regression that makes a re-entering callback hang the union fails fast instead of waiting out the suite timeout.
 set_tests_properties(nic_group_family_union_test PROPERTIES TIMEOUT 30)
+make_subdir_test(nic_group_family_union_diff_test nic_group/family_union_diff.cpp)
+set_tests_properties(nic_group_family_union_diff_test PROPERTIES TIMEOUT 30)
 make_subdir_test(nic_group_default_ipv6_test    nic_group/default_ipv6.cpp)
 make_subdir_test(nic_group_default_options_test nic_group/default_options.cpp)

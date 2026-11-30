@@ -1,8 +1,6 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_NIC_GROUP_COLLECT_H
 #define HPP_GUARD_MDNSPP_DETAIL_NIC_GROUP_COLLECT_H
 
-#include "mdnspp/detail/dns_enums.h"
-
 #include "mdnspp/records.h"
 #include "mdnspp/resolved_service.h"
 #include "mdnspp/network_interface.h"
@@ -12,7 +10,6 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
-#include <optional>
 #include <algorithm>
 #include <unordered_map>
 
@@ -31,21 +28,6 @@ inline void merge_into(resolved_service &into, const resolved_service &from)
 {
     merge_addresses(into.ipv4_addresses, from.ipv4_addresses);
     merge_addresses(into.ipv6_addresses, from.ipv6_addresses);
-}
-
-// TTLs and source_interface are not compared: TTLs change on every refresh and the interface is not the service.
-inline std::optional<dns_type> changed_record_type(const resolved_service &before, const resolved_service &after)
-{
-    if(!std::ranges::is_permutation(before.ipv4_addresses, after.ipv4_addresses))
-        return dns_type::a;
-    if(!std::ranges::is_permutation(before.ipv6_addresses, after.ipv6_addresses))
-        return dns_type::aaaa;
-    if(!std::ranges::is_permutation(before.txt_entries, after.txt_entries))
-        return dns_type::txt;
-    if(before.hostname != after.hostname || before.port != after.port || before.priority != after.priority ||
-       before.weight != after.weight)
-        return dns_type::srv;
-    return std::nullopt;
 }
 
 class service_union

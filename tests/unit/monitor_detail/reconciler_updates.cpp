@@ -64,7 +64,7 @@ TEST_CASE("a replacing SRV reports removed with the old state before added with 
     CHECK(rig.rec.services()[0].port == 9090);
 }
 
-TEST_CASE("an address that expires while another stays is an A-removed update with the remaining address",
+TEST_CASE("an address that expires while another stays is an A-removed update carrying the superseded state",
           "[monitor_reconciler_updates]")
 {
     reconcile_rig rig;
@@ -76,10 +76,10 @@ TEST_CASE("an address that expires while another stays is an A-removed update wi
     rig.advance_and_sweep(2s);
 
     REQUIRE(rig.log == lines{found_line(), "updated removed a"});
-    CHECK(rig.payloads[1].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
+    CHECK(rig.payloads[1].ipv4_addresses == std::vector<std::string>{"192.0.2.10", "192.0.2.11"});
 }
 
-TEST_CASE("a TXT record that gains a key is a TXT-added update", "[monitor_reconciler_updates]")
+TEST_CASE("a TXT record that appears is a TXT-added update", "[monitor_reconciler_updates]")
 {
     reconcile_rig rig;
     rig.watch(service_type);
@@ -89,6 +89,26 @@ TEST_CASE("a TXT record that gains a key is a TXT-added update", "[monitor_recon
 
     REQUIRE(rig.log == lines{found_line(), "updated added txt"});
     CHECK(rig.payloads[1].txt_entries == std::vector<service_txt>{service_txt{"path", "/"}});
+}
+
+TEST_CASE("a TXT record that gains a key is a TXT-removed update then a TXT-added update",
+          "[monitor_reconciler_updates]")
+{
+    reconcile_rig rig;
+    rig.watch(service_type);
+    auto packet = full_instance();
+    packet.push_back(make_txt(instance_name, {service_txt{"path", "/"}}));
+    rig.receive(packet);
+
+    auto replacing = make_txt(instance_name, {service_txt{"path", "/"}, service_txt{"v", "2"}});
+    replacing.cache_flush = true;
+    clock_type::advance(2s);
+    rig.receive({replacing}, sender("192.0.2.2"));
+
+    REQUIRE(rig.log == lines{found_line(), "updated removed txt", "updated added txt"});
+    CHECK(rig.payloads[1].txt_entries == std::vector<service_txt>{service_txt{"path", "/"}});
+    CHECK(rig.payloads[2].txt_entries ==
+          std::vector<service_txt>{service_txt{"path", "/"}, service_txt{"v", "2"}});
 }
 
 TEST_CASE("a same-content refresh fires nothing but refreshes ttl_remaining", "[monitor_reconciler_updates]")

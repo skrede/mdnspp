@@ -135,8 +135,9 @@ TEST_CASE("a replacement packet resolves the same in every record order", "[moni
 
     REQUIRE(outcomes.size() == 6);
     const std::string moved = "host-b.local.:9090 192.0.2.11 version=2";
+    const std::string before = "host-a.local.:8080 192.0.2.10 version=1";
     CHECK(outcomes[0].log == std::vector<std::string>{
-        "found host-a.local.:8080 192.0.2.10 version=1", "removed 33 host-a.local.:8080 192.0.2.10 version=1",
-        "removed 1 " + moved, "added 33 " + moved, "added 16 " + moved, "added 1 " + moved});
+        "found " + before, "removed 33 " + before, "removed 16 " + before, "removed 1 " + before, "added 33 " + moved,
+        "added 16 " + moved, "added 1 " + moved});
     check_all_equal(outcomes);
 }

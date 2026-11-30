@@ -44,15 +44,12 @@ inline void queue_lost(std::vector<monitor_event> &events, resolved_service serv
     events.push_back({monitor_event_kind::lost, std::move(service), update_event{}, dns_type{}, reason});
 }
 
-// A removed SRV reports the superseded state; every other change reports the state that now holds.
+// A removed event reports the superseded state, an added event the state that now holds.
 inline void queue_diff(std::vector<monitor_event> &events, const resolved_service &before,
                        const resolved_service &after)
 {
     for(const auto &change : diff_instance(before, after))
-    {
-        bool superseded = change.event == update_event::removed && change.type == dns_type::srv;
-        queue_updated(events, superseded ? before : after, change.event, change.type);
-    }
+        queue_updated(events, change.event == update_event::removed ? before : after, change.event, change.type);
 }
 
 inline void fire_event(monitor_event &event, monitor_options &opts)

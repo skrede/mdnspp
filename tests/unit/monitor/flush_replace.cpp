@@ -92,7 +92,7 @@ TEST_CASE("an address replaced from another origin is removed before the new one
     establish(f);
 
     f.inject_from(second_sender(), response_packet({a_record("move.local", "192.0.2.11", 4500)}));
-    const std::vector<std::string> now{"removed a 192.0.2.11", "added a 192.0.2.11"};
+    const std::vector<std::string> now{"removed a 192.0.2.10", "added a 192.0.2.11"};
     CHECK(log.events == now);
 
     f.run_scheduler_for(seconds{3});
@@ -110,7 +110,7 @@ TEST_CASE("a TXT record replaced from another origin replaces the entries at onc
 
     REQUIRE(f.mon.services().size() == 1);
     CHECK(f.mon.services()[0].txt_entries == std::vector<mdnspp::service_txt>{{"version", "2"}});
-    CHECK(log.events == std::vector<std::string>{"added txt 1"});
+    CHECK(log.events == std::vector<std::string>{"removed txt 1", "added txt 1"});
 }
 
 TEST_CASE("a rescued SRV counts again beside its replacement", "[monitor][flush]")

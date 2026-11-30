@@ -28,9 +28,11 @@ explicit record_cache(cache_options opts = {});
 record_cache(cache_options opts, std::error_code &ec);
 ```
 
-Constructs an empty cache. The optional [`cache_options`](cache_options.md) provides callbacks for record expiry and cache-flush events.
+Constructs an empty cache. The optional [`cache_options`](cache_options.md) provides callbacks for record expiry, eviction and cache-flush events, the goodbye grace and the size bound.
 
-Options are validated at construction: a non-positive `goodbye_grace` is invalid. The throwing constructor throws `std::system_error` with `std::errc::invalid_argument`; the non-throwing overload sets `ec` to `std::errc::invalid_argument` and clamps `goodbye_grace` to one second so the cache remains safe to use.
+Options are validated at construction: a non-positive `goodbye_grace`, a zero `max_entries` or `max_entries_per_origin`, and a `max_entries_per_origin` above `max_entries` are invalid. The default per-origin cap is 1024, so lowering `max_entries` below 1024 requires lowering `max_entries_per_origin` too. The throwing constructor throws `std::system_error` with `std::errc::invalid_argument`; the non-throwing overload sets `ec` to `std::errc::invalid_argument` and clamps the options so the cache remains safe to use: `goodbye_grace` to one second, a zero `max_entries` to 4096, a zero `max_entries_per_origin` to 1024, and `max_entries_per_origin` to `max_entries` when it is larger.
+
+The cache is bounded (see [Bound and eviction](#bound-and-eviction)); it was unbounded before the caps existed.
 
 **Note:** `record_cache` is non-copyable and non-movable. Construct in place. If you need to wire callbacks that capture the cache itself (e.g., for use with `basic_service_monitor`), use the `make_cache_options()` helper pattern: create a `cache_options` whose callbacks capture `this` or a pointer/reference to the cache.
 
@@ -47,11 +49,12 @@ Inserts or updates a record in the cache.
 - If a record with the same name, type, DNS class, and rdata already exists, the stored record is replaced by the new one: its data (including `sender_address`), origin, cache-flush flag and `wire_ttl` are taken from the new record, its insertion time is restarted, and any goodbye on it is cleared (deduplication by identity).
 - If `rec.cache_flush == true` and the record is not a PTR, every other record of the same name, type and class that was received more than one second ago, from any origin, is marked to expire one second later (RFC 6762 §10.2: "all old records with that name, rrtype, and rrclass that were received more than one second ago are declared invalid, and marked to expire from the cache in one second"). The deadline is a fixed second and does not read `goodbye_grace`; a record that expires sooner anyway is left alone. The record that carried the bit is never marked, and a record received within the last second is spared, so the members of a burst do not flush each other. `cache_options::on_cache_flush` is fired once, after the lock is released, when at least one record was marked. The bit on a PTR record is ignored: the record is shared (RFC 6762 §10.2).
 - A goodbye record (`rec.ttl == 0`) only shortens a cached record with the same name, type, DNS class and rdata, from any origin: its remaining lifetime becomes the smaller of what is left and `goodbye_grace` (RFC 6762 §10.1), and the entry reports `cache_entry::goodbye == true`. A goodbye never lengthens a lifetime, never creates an entry for a record that is not cached, and never triggers cache-flush handling, whatever its cache-flush bit. A later positive record of the same identity clears the goodbye.
+- A record that adds a new entry while a cap is reached evicts another entry first (see [Bound and eviction](#bound-and-eviction)). The record being inserted is never the one evicted.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `rec` | `mdns_record_variant` | The record to insert (A, AAAA, PTR, SRV, or TXT). |
-| `origin` | `endpoint` | The sender's address and port, stored with the record. |
+| `origin` | `endpoint` | The sender's address and port, stored with the record. The address, without the port, is the origin that the per-origin cap counts. |
 
 **Thread-safety:** Internal `std::shared_mutex` protects all state. Concurrent `insert()` and `find()` calls are safe.
 
@@ -102,6 +105,20 @@ If `cache_options::on_expired` is set it fires with the expired entries after th
 
 **Thread-safety:** Acquires an exclusive write lock. Safe to call concurrently with any other method; the lock is released before `on_expired` fires.
 
+## Bound and eviction
+
+The cache holds at most `cache_options::max_entries` records (4096 by default) and at most `cache_options::max_entries_per_origin` records from one origin (1024 by default). The origin is the sender's address without the port.
+
+Eviction happens only when an insert is about to add a new entry, or a refresh moves an entry to an origin that is at its cap:
+
+- The per-origin cap is checked first. If the inserting origin holds `max_entries_per_origin` records, one of its records is evicted.
+- Otherwise, if the cache holds `max_entries` records, one record is evicted from the origin that holds the most; when origins are tied, the inserting origin is chosen if it is among them, else the origin with the smallest address.
+- The victim is the origin's record with the soonest deadline (a goodbye or cache-flush mark counts as its deadline, and a record that expired but was not swept goes first); of equal deadlines, the one inserted or refreshed earlier goes first.
+- At most one record is evicted per insert. The insert that reaches a cap evicts nothing; the next one evicts one.
+- A refresh of an entry that keeps its origin never evicts.
+
+Evicted entries are reported through `cache_options::on_evicted` after the lock is released and before `on_cache_flush`. They are never reported through `on_expired`: `on_expired` means a record ran out of time, `on_evicted` that it was dropped with time left. A service monitor that owns its cache evicts the records of published instances last; see [service_monitor](service_monitor.md#cache-bound).
+
 ## Thread-Safety Summary
 
 `record_cache` has internal `std::shared_mutex` synchronization. All methods are safe to call concurrently from multiple threads.
@@ -113,7 +130,7 @@ If `cache_options::on_expired` is set it fires with the expired entries after th
 | `snapshot()` | Shared read lock |
 | `erase_expired()` | Exclusive write lock |
 
-Multiple concurrent readers (`find()`, `snapshot()`) proceed in parallel; writers (`insert()`, `erase_expired()`) are serialized against each other and against readers by the mutex. The `on_expired` and `on_cache_flush` callbacks are invoked with the lock released, so callbacks may call back into the cache.
+Multiple concurrent readers (`find()`, `snapshot()`) proceed in parallel; writers (`insert()`, `erase_expired()`) are serialized against each other and against readers by the mutex. The `on_expired`, `on_evicted` and `on_cache_flush` callbacks are invoked with the lock released, so callbacks may call back into the cache.
 
 ## Usage Example
 
@@ -173,6 +190,6 @@ See also the full [record_cache examples](../../examples/record_cache/) director
 ## See Also
 
 - [record-cache](../record-cache.md) &mdash; conceptual guide: standalone vs wired usage, cache-flush semantics
-- [cache_options](cache_options.md) &mdash; expiry and cache-flush callbacks
+- [cache_options](cache_options.md) &mdash; expiry, eviction and cache-flush callbacks, goodbye grace and size bound
 - [cache_entry](cache_entry.md) -- the value type returned by `find()`, `snapshot()`, `erase_expired()`
 - [service_monitor](service_monitor.md) -- uses `record_cache` internally for TTL-aware service tracking

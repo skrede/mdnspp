@@ -4,7 +4,7 @@ This directory contains one deep-dive page per field for the three RFC-tuning op
 
 - [`mdns_options`](../mdns_options.md) — protocol tunables for querying, TTL refresh, and TC accumulation
 - [`service_options`](../service_options.md) — service announcement, probing, and TTL configuration
-- [`cache_options`](../cache_options.md) — cache eviction and goodbye grace behavior
+- [`cache_options`](../cache_options.md) — cache expiry, eviction, size bound and goodbye grace behavior
 
 The remaining options structs (`query_options`, `observer_options`, `monitor_options`, `socket_options`, `nic_group_options`) are small enough to be covered on their own API pages.
 
@@ -84,4 +84,7 @@ Five options account for most real-world configuration; everything else in this 
 |------|-----------|
 | [on_expired](on_expired_in_cache_options.md) | Fired when cache entries expire naturally |
 | [on_cache_flush](on_cache_flush_in_cache_options.md) | Fired when a Cache Flush record evicts conflicting cached entries |
+| [on_evicted](on_evicted_in_cache_options.md) | Fired when an insert evicts a record to stay within the size caps |
 | [goodbye_grace](goodbye_grace_in_cache_options.md) | Grace period for goodbye records (TTL=0) before cache eviction |
+| [max_entries](max_entries_in_cache_options.md) | Most records the cache holds over all origins (default 4096) |
+| [max_entries_per_origin](max_entries_per_origin_in_cache_options.md) | Most records the cache holds for one sender address (default 1024) |

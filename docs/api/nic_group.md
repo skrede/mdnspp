@@ -82,8 +82,14 @@ Address families are invisible to the monitor callbacks: the IPv4 and IPv6 insta
 an interface report one service. `on_found` fires when the first family finds it,
 `on_lost` when the last family has lost it, and `on_updated` only when the service united
 across both families changes; each carries the united service, with the addresses of both
-families. `on_record` fires per received packet, so on an interface with both families a
-record announced on both groups is reported once per family.
+families. The group does not forward one family's SRV-removed update
+(`on_updated(removed, srv)` of a family's monitor, sent when its SRV record leaves while the
+PTR stays): the group callbacks report nothing for it, and an SRV that returns unchanged is
+silent too. The loss is reported by `on_lost` once the last family has lost the PTR record,
+as for any other instance. `services()` is the merged snapshot of the monitors and does not
+list an instance while its SRV record is gone. `on_record` fires per received packet, so on
+an interface with both families a record announced on both groups is reported once per
+family.
 
 Per-NIC `monitor_options` / `observer_options` elements carry tuning only; elements with
 callback fields set are rejected at construction (`std::system_error`,

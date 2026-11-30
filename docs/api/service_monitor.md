@@ -45,9 +45,9 @@ explicit basic_service_monitor(executor_type ex,
                                cache_options copts = {});
 ```
 
-Constructs the monitor from an executor. The optional [`monitor_options`](monitor_options.md) supplies discovery callbacks, the error handler, and the monitoring mode. The optional `sock_opts` controls network interface selection and multicast group (see [Socket Options](../socket-options.md)); its type is `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies. The optional [`mdns_options`](mdns_options.md) controls query backoff timing, TTL refresh thresholds, and TC accumulation windows. The optional [`cache_options`](cache_options.md) controls the goodbye grace period and cache expiry callbacks. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`).
+Constructs the monitor from an executor. The optional [`monitor_options`](monitor_options.md) supplies discovery callbacks, the error handler, and the monitoring mode. The optional `sock_opts` controls network interface selection and multicast group (see [Socket Options](../socket-options.md)); its type is `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies. The optional [`mdns_options`](mdns_options.md) controls query backoff timing, TTL refresh thresholds, and TC accumulation windows. The optional [`cache_options`](cache_options.md) controls the goodbye grace period, the cache bound and the cache callbacks. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`).
 
-Options are invalid when `copts.goodbye_grace` is not positive or `mdns_opts` fails [validation](mdns_options.md#validation). Expiry drives loss detection and the scheduler wakes at least once a second to sweep expired records, so `on_lost` follows an expiry by at most a second. The monitor handles each expired batch first (`on_lost`, and `on_updated` with `update_event::removed`); an `on_expired` supplied in `copts` is called after that with the same entries. `on_cache_flush` and `goodbye_grace` are kept.
+Options are invalid when `copts.goodbye_grace` is not positive, when `copts.max_entries` or `copts.max_entries_per_origin` is zero, when `copts.max_entries_per_origin` is larger than `copts.max_entries`, or when `mdns_opts` fails [validation](mdns_options.md#validation). The monitor's cache is bounded by default (4096 records, 1024 per origin), so lowering `max_entries` below 1024 also requires a lower `max_entries_per_origin`; otherwise the constructor fails. Expiry drives loss detection and the scheduler wakes at least once a second to sweep expired records, so `on_lost` follows an expiry by at most a second (see [Expiry and reconfirm](#expiry-and-reconfirm)). The monitor handles each expired batch first (`on_lost` when a PTR record expired, `on_updated` with `update_event::removed` for the other records); an `on_expired` supplied in `copts` is called after that with the same entries. An `on_evicted` supplied in `copts` is called after the monitor handled the evicted entries (see [Cache bound](#cache-bound)). `on_cache_flush` and `goodbye_grace` are kept.
 
 **Note:** `monitor_options` is move-only. Use `std::move` when passing a named variable.
 
@@ -77,9 +77,9 @@ void async_start(monitor_completion_handler on_done = {});
 Begins receiving mDNS multicast traffic and, depending on the configured [`monitor_mode`](monitor_options.md#monitor_mode), issues automatic discovery queries for watched service types. Only records carried in response packets (QR=1) feed the cache; known-answer lists and probe proposals in query packets are ignored.
 
 - The `on_done` handler fires once with `std::error_code{}` when `stop()` is called — stopping is the monitor's natural completion. May be empty.
-- In `discover` mode: issues per-type PTR queries, each watch on its own exponential-backoff schedule per RFC 6762 §5.2 (a fire point for one watch never triggers a premature query for another), and schedules TTL refresh queries at 80/85/90/95% of each record's wire TTL (`mdns_options::ttl_refresh_thresholds`).
-- In `ttl_refresh` mode: refreshes cached records proactively but does not issue discovery queries.
-- In `observe` mode: passively accumulates records from overheard multicast traffic only.
+- In `discover` mode: issues per-type PTR queries, each watch on its own exponential-backoff schedule per RFC 6762 §5.2 (a fire point for one watch never triggers a premature query for another), and schedules TTL refresh queries at 80/85/90/95% of each record's wire TTL (`mdns_options::ttl_refresh_thresholds`). Reconfirms an instance whose SRV record expired.
+- In `ttl_refresh` mode: refreshes cached records proactively and reconfirms an instance whose SRV record expired, but does not issue discovery queries.
+- In `observe` mode: passively accumulates records from overheard multicast traffic only. Nothing is transmitted, so it never reconfirms.
 
 `async_start` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running monitor is unaffected.
 
@@ -115,7 +115,7 @@ The first PTR query of a watch waits a random delay in [`mdns_options::response_
 void unwatch(std::string_view service_type);
 ```
 
-Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unwatched)` for every currently-tracked service of this type, then purges their cache entries and backoff state.
+Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unwatched)` for every published service of this type and drops the type's backoff and refresh schedules, its eviction holds and its reconfirms. Cached records are not purged; they expire as usual, and records of the type that arrive afterwards fire nothing.
 
 **Thread-safety:** May be called from any thread. Posts to the executor thread.
 
@@ -129,7 +129,7 @@ Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unw
 std::vector<resolved_service> services() const;
 ```
 
-Returns a snapshot of all currently-resolved services. Thread-safe via a mutex-guarded `shared_ptr` copy (the lock is held only long enough to copy the pointer). Always returns a consistent, immutable vector. Empty before any services are discovered.
+Returns a snapshot of all currently-resolved services. Thread-safe via a mutex-guarded `shared_ptr` copy (the lock is held only long enough to copy the pointer). Always returns a consistent, immutable vector. Empty before any services are discovered. An instance whose SRV record left while its PTR stayed is not listed until the SRV returns. The snapshot is updated before the callbacks of a change run, so a callback sees the state its event describes (see the [event contract](monitor_options.md#event-contract)).
 
 The returned [`resolved_service`](resolved_service.md) values include `wire_ttl` and `ttl_remaining` populated from the SRV record's cached entry, reflecting how much TTL remains at the time `services()` is called.
 
@@ -178,6 +178,28 @@ Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock
 
 Fire-and-forget send failures and fatal receive errors are reported through the `monitor_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site: `"receive"` (receive loop), `"query send"` (a PTR query or one of its known-answer continuation packets) or `"instance query send"` (the SRV/TXT/A/AAAA instance query, also used for TTL refresh). Without a handler, these errors are silently ignored.
 
+## Expiry and reconfirm
+
+The scheduler timer is armed for at most a second in every mode, whether or not the cache holds entries, and each wake removes the expired records and reports what their expiry means. A PTR expiry gives `on_lost`, any other expiry gives `on_updated` with `update_event::removed`, and the report follows the record's deadline by at most about a second.
+
+A responder that disappears without a goodbye leaves its PTR record cached for the PTR's whole TTL, which is long. In `ttl_refresh` and `discover` mode the monitor does not wait for it. When the SRV record of a visible published instance expires by TTL while the instance's PTR record is still cached, the monitor reconfirms the PTR, as RFC 6762 §10.4 describes:
+
+> When the cache receives this hint that it should reconfirm some record, it MUST issue two or more queries for the resource record in dispute.  If no response is received within ten seconds, then, even though its TTL may indicate that it is not yet due to expire, that record SHOULD be promptly flushed from the cache.
+
+- A PTR query for the instance's service type goes out on the sweep that notices the expiry and again one, three and seven seconds after the first. The spacing is fixed and does not follow `mdns_options::initial_interval`, so at least two queries always precede the deadline. A later query can go out up to one sweep late.
+- The disputed PTR record is left out of the known answers, so the responder is not told to stay silent. Instances of one service type that are under reconfirm share one query per tick.
+- Ten seconds after the start, if no SRV record of the instance exists and the PTR is still cached, the PTR is removed from the cache (an `on_expired` supplied in `copts` receives it) and the monitor reports `on_lost(loss_reason::timeout)`. A responder that died without a goodbye is therefore lost about its SRV TTL plus ten seconds after its last refresh, not after its PTR TTL.
+- A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving the cache, or `unwatch()` ends the reconfirm. An SRV goodbye does not start one: it is reported as the SRV's removal and the instance waits for its PTR.
+- `observe` mode never transmits, so it never reconfirms; its `on_lost` waits for the PTR's expiry or goodbye.
+
+## Cache bound
+
+The monitor's cache is bounded by `cache_options::max_entries` and `max_entries_per_origin` (4096 and 1024 by default; an origin is the sender's address without the port). When a cap is hit, the cache evicts a record as described in [record_cache](record_cache.md#bound-and-eviction) and reports it through `on_evicted`, never through `on_expired`.
+
+The monitor keeps the records of published instances longest. Eviction takes the records of other instances first: it spares the PTR, SRV and TXT records of a published instance and the address records of every host a published instance uses, and takes one of them only when every record of the origin chosen for eviction is of that kind.
+
+An eviction never becomes an event before the evicted record's own deadline. The instance that used the evicted record stays published and listed with its last-known state until the deadline the record had, and its events are suspended until then. A re-announcement of the evicted record during that time keeps the instance; otherwise, when the deadline passes, the next sweep derives the instance again from the cache and reports what is missing as the expiry would have. `unwatch()` drops the holds of its type.
+
 ## Lifecycle
 
 ```
@@ -199,6 +221,7 @@ Destruction calls `stop()` for RAII safety.
 | [`monitor_mode`](monitor_options.md#monitor_mode) | Enum: `observe`, `ttl_refresh`, `discover` |
 | [`update_event`](monitor_options.md#update_event) | Enum: `added`, `removed` |
 | [`loss_reason`](monitor_options.md#loss_reason) | Enum: `timeout`, `goodbye`, `unwatched` |
+| [Event contract](monitor_options.md#event-contract) | When `on_found`, `on_updated` and `on_lost` fire, their order and payload |
 | [`mdns_options`](mdns_options.md) | Query backoff, TTL refresh thresholds, TC wait |
 | [`resolved_service`](resolved_service.md) | The aggregated service value type |
 

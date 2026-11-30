@@ -1,6 +1,8 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_HOLDS_H
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_HOLDS_H
 
+#include "mdnspp/detail/monitor_lookup.h"
+#include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_published.h"
 
 #include "mdnspp/records.h"
@@ -21,30 +23,47 @@ class monitor_holds
 {
     using time_point = typename Clock::time_point;
 
+    struct bridge
+    {
+        time_point until;
+        std::vector<mdns_record_variant> records;
+    };
+
 public:
     monitor_holds()
-        : m_until()
+        : m_entries()
     {
     }
 
-    void hold(const dns_name &instance, time_point until)
+    void hold(const dns_name &instance, time_point until, const mdns_record_variant &record)
     {
-        auto [it, inserted] = m_until.try_emplace(instance, until);
+        auto [it, inserted] = m_entries.try_emplace(instance, bridge{until, {}});
         if(!inserted)
-            it->second = (std::max)(it->second, until);
+            it->second.until = (std::max)(it->second.until, until);
+        it->second.records.push_back(record);
     }
 
-    bool held(const dns_name &instance, time_point now) const
+    bool held(const dns_name &instance) const { return m_entries.contains(instance); }
+
+    // A hold bridges only what the eviction took, so it ends once every evicted record is cached again or the PTR
+    // has left by expiry.
+    bool lift(const instance_touch &touch, const monitor_lookup<Clock> &lookup)
     {
-        auto it = m_until.find(instance);
-        return it != m_until.end() && now < it->second;
+        auto it = m_entries.find(touch.instance);
+        if(it == m_entries.end())
+            return false;
+        auto cached = [&](const mdns_record_variant &record) { return lookup.contains(record); };
+        if(!touch.ptr_loss && !std::ranges::all_of(it->second.records, cached))
+            return false;
+        m_entries.erase(it);
+        return true;
     }
 
     std::vector<dns_name> take_released(time_point now)
     {
         std::vector<dns_name> released;
-        std::erase_if(m_until, [&](const auto &entry) {
-            bool due = now >= entry.second;
+        std::erase_if(m_entries, [&](const auto &entry) {
+            bool due = now >= entry.second.until;
             if(due)
                 released.push_back(entry.first);
             return due;
@@ -52,7 +71,7 @@ public:
         return released;
     }
 
-    bool drop(const dns_name &instance) { return m_until.erase(instance) > 0; }
+    bool drop(const dns_name &instance) { return m_entries.erase(instance) > 0; }
 
     void hold_evicted(const std::vector<cache_entry> &evicted, const monitor_published &published, time_point now)
     {
@@ -60,12 +79,12 @@ public:
         {
             auto until = now + std::chrono::duration_cast<typename Clock::duration>(entry.ttl_remaining);
             for(const auto &instance : users_of(entry.record, published))
-                hold(instance, until);
+                hold(instance, until, entry.record);
         }
     }
 
 private:
-    std::map<dns_name, time_point> m_until;
+    std::map<dns_name, bridge> m_entries;
 
     static std::vector<dns_name> users_of(const mdns_record_variant &rec, const monitor_published &published)
     {

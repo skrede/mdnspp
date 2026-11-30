@@ -188,9 +188,12 @@ reconfirms and waits for the PTR's expiry or goodbye. See
 
 The monitor's cache is bounded (`cache_options::max_entries` 4096 and
 `max_entries_per_origin` 1024 by default). When it is full, the records of
-published instances are evicted last, and an eviction becomes no event before
-the evicted record's own deadline: the instance stays listed with its last-known
-state until then, and a re-announcement keeps it. See
+published instances are evicted last, and an eviction becomes no event by itself:
+the instance stays listed with its last-known state until the evicted record is
+announced again, its PTR leaves the cache, or the first sweep after the evicted
+record's own deadline. A missing SRV record is then reconfirmed in
+`ttl_refresh` and `discover` mode. A replacement with other data and a goodbye
+for the evicted record itself wait for the deadline; see
 [service_monitor](api/service_monitor.md#cache-bound).
 
 ### Query scheduling

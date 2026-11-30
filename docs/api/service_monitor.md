@@ -186,6 +186,8 @@ A responder that disappears without a goodbye leaves its PTR record cached for t
 
 > When the cache receives this hint that it should reconfirm some record, it MUST issue two or more queries for the resource record in dispute.  If no response is received within ten seconds, then, even though its TTL may indicate that it is not yet due to expire, that record SHOULD be promptly flushed from the cache.
 
+The same happens when an eviction hold ends with the SRV record still missing; see [Cache bound](#cache-bound).
+
 - A PTR query for the instance's service type goes out on the sweep that notices the expiry and again one, three and seven seconds after the first. The spacing is fixed and does not follow `mdns_options::initial_interval`, so at least two queries always precede the deadline. A later query can go out up to one sweep late.
 - The disputed PTR record is left out of the known answers, so the responder is not told to stay silent. Instances of one service type that are under reconfirm share one query per tick.
 - Ten seconds after the start, if no SRV record of the instance exists and the PTR is still cached, the PTR is removed from the cache (an `on_expired` supplied in `copts` receives it) and the monitor reports `on_lost(loss_reason::timeout)`. A responder that died without a goodbye is therefore lost about its SRV TTL plus ten seconds after its last refresh, not after its PTR TTL.
@@ -198,7 +200,13 @@ The monitor's cache is bounded by `cache_options::max_entries` and `max_entries_
 
 The monitor keeps the records of published instances longest. Eviction takes the records of other instances first: it spares the PTR, SRV and TXT records of a published instance and the address records of every host a published instance uses, and takes one of them only when every record of the origin chosen for eviction is of that kind.
 
-An eviction never becomes an event before the evicted record's own deadline. The instance that used the evicted record stays published and listed with its last-known state until the deadline the record had, and its events are suspended until then. A re-announcement of the evicted record during that time keeps the instance; otherwise, when the deadline passes, the next sweep derives the instance again from the cache and reports what is missing as the expiry would have. `unwatch()` drops the holds of its type.
+An eviction never becomes an event by itself. The instance that used the evicted record stays published and listed with its last-known state, and fires nothing, until the first of these:
+
+- the evicted record is cached again, which an announcement of the same record from any sender does (name, type, class and data equal); changes that follow are then reported as they happen;
+- the instance's PTR record leaves the cache by expiry, after a goodbye or after an unanswered reconfirm, which gives `on_lost` at once with that reason;
+- the first sweep after the evicted record's own deadline, which derives the instance from the cache again and reports what is missing as its expiry would have been. An SRV record that is still missing is reported as removed and, in `ttl_refresh` and `discover` mode, starts a reconfirm (see [Expiry and reconfirm](#expiry-and-reconfirm)); `observe` mode transmits nothing.
+
+Two cases wait for that sweep. A record that replaces the evicted one with other data, for example an SRV record with another port, does not end the hold and is reported at the deadline. A goodbye for the evicted record itself finds no cached record and changes nothing, so the instance is lost at the deadline with `timeout`. `unwatch()` drops the holds of its type.
 
 ## Lifecycle
 

@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_LOOKUP_H
 
 #include "mdnspp/detail/dns_enums.h"
+#include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/record_cache_slot.h"
 #include "mdnspp/detail/record_cache_access.h"
@@ -30,6 +31,14 @@ public:
     std::vector<cached_record> records(const dns_name &name, dns_type type) const
     {
         return record_cache_access<Clock>::lookup(m_cache, name, type);
+    }
+
+    bool contains(const mdns_record_variant &record) const
+    {
+        auto key = extract_name_type(record);
+        return std::ranges::any_of(records(key.name, key.type), [&](const cached_record &cached) {
+            return record_identity_equal(cached.entry.record, record);
+        });
     }
 
     std::vector<dns_name> instances_under(const dns_name &type) const

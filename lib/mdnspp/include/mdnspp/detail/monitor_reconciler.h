@@ -62,7 +62,7 @@ public:
 
     void release_holds()
     {
-        if(auto touched = touch_all(m_holds.take_released(Clock::now())); !touched.empty())
+        if(auto touched = touch_released(m_holds.take_released(Clock::now())); !touched.empty())
             reconcile(touched);
     }
 
@@ -122,7 +122,7 @@ private:
 
     void reconcile_instance(const instance_touch &touch, std::vector<monitor_event> &events)
     {
-        if(m_holds.held(touch.instance, Clock::now()))
+        if(m_holds.held(touch.instance) && !m_holds.lift(touch, m_lookup))
             return;
         auto type = type_for(touch.instance);
         if(!type)

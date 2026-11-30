@@ -54,11 +54,12 @@ private:
     std::unordered_map<dns_name, std::size_t> m_index;
 };
 
-inline touched_instances touch_all(const std::vector<dns_name> &instances)
+// A released hold is reconciled as an SRV expiry, so an SRV still missing starts a reconfirm as its expiry would have.
+inline touched_instances touch_released(const std::vector<dns_name> &instances)
 {
     touched_instances touched;
     for(const auto &instance : instances)
-        touched.touch(instance);
+        touched.touch(instance).srv_expired = true;
     return touched;
 }
 

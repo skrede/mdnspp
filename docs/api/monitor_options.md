@@ -125,13 +125,14 @@ A retarget replaces the addresses: only the addresses of the new target are list
 - Within one change, every `removed` event is reported before any `added` event, each group in SRV, TXT, A, AAAA order. A changed SRV target, port, priority or weight is `removed` for the old SRV, then `added` for the new one, so a priority or weight change alone is reported as an SRV change.
 - The service passed to a `removed` event of any record type is the superseded state, the one before the change; the service passed to an `added` event is the new state. TTL fields never count as a change.
 - A TXT record is one unit. When the TXT entries change and the instance had entries before and has entries after, the change is `removed` for the old TXT record, then `added` for the new one. A TXT record that appears is only `added`; one that disappears is only `removed`. The entry lists are compared exactly, so a changed value, a gained or dropped key, or a different entry order is a change.
+- When one response or one expiry sweep changes several instances, their events are reported instance by instance in instance-name order (ASCII case-insensitive), each instance's events in the order above.
 - `services()` is updated before the first callback of a change runs, so a callback that calls `services()` sees the state its event describes. Inside `on_lost` the lost instance is already absent.
 
 ### Replacement and packet order
 
 A cache-flush announcement hides the records it supersedes at once. When another origin announces an SRV, TXT or address record that replaces older records of the same name and type, the older records are no longer used the moment the packet is processed, although the cache keeps them for one more second (RFC 6762 §10.2). The change is reported as `removed` then `added` right away, not a second later. A superseded record that is received again within that second counts again beside its replacement, and any resulting change is reported. When several SRV records are cached for one instance, the one with the lowest priority is used, then the highest weight, then the lowest target, then the lowest port.
 
-The records of one response are applied together: PTR records first, then SRV and TXT records, then address records, and one set of events is reported per response. The state and the events do not depend on the order of the records inside the packet.
+The records of one response are applied together: every record with a positive TTL first, then the goodbyes, so a goodbye wins over its own record whatever their order in the packet. One set of events is reported per response, and the events of several instances changed in one response come in instance-name order. The state and the events do not depend on the order of the records inside the packet.
 
 ### Expiry sweep
 

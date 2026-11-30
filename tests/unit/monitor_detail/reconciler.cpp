@@ -48,7 +48,6 @@ TEST_CASE("records of an instance under an unwatched service type fire nothing",
     rig.receive(full_instance());
 
     CHECK(rig.log.empty());
-    CHECK_FALSE(rig.rec.tracks(instance_name));
     CHECK(rig.rec.services().empty());
 }
 
@@ -64,7 +63,6 @@ TEST_CASE("a zero-TTL PTR swept after the grace period fires one on_lost with re
 
     REQUIRE(rig.log == lines{found_line(), "lost goodbye " + instance_name});
     CHECK(rig.rec.services().empty());
-    CHECK_FALSE(rig.rec.tracks(instance_name));
 }
 
 TEST_CASE("a PTR that expires beside a longer-lived SRV fires one on_lost with reason timeout",

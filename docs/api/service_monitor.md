@@ -99,7 +99,7 @@ Idempotent. Cancels all timers and the receive loop. Fires `on_done` with `std::
 void watch(std::string_view service_type);
 ```
 
-Registers interest in a service type (e.g., `"_http._tcp.local."`). In `discover` mode the monitor issues PTR queries for this type with exponential backoff, beginning after the random first-query delay described below. Re-watching a previously unwatched type starts fresh: backoff resets and `on_found` fires again on rediscovery.
+Registers interest in a service type (e.g., `"_http._tcp.local."`). In `discover` mode the monitor issues PTR queries for this type with exponential backoff, beginning after the random first-query delay described below. Records of the type that arrived earlier are not lost: `watch()` derives the type's instances from the cache at once, so every complete instance already cached fires `on_found` without a new packet. Re-watching a previously unwatched type starts fresh: backoff resets and its cached complete instances fire `on_found` again.
 
 The first PTR query of a watch waits a random delay in [`mdns_options::response_delay_min`, `response_delay_max`] (20--120 ms by default, RFC 6762 §5.2). The delay is measured from `async_start()` for a watch whose posted registration ran before it, otherwise from the moment the registration runs.
 
@@ -194,9 +194,13 @@ The same happens when an eviction hold ends with the SRV record still missing; s
 - A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving the cache, or `unwatch()` ends the reconfirm. An SRV goodbye does not start one: it is reported as the SRV's removal and the instance waits for its PTR.
 - `observe` mode never transmits, so it never reconfirms; its `on_lost` waits for the PTR's expiry or goodbye.
 
+## Records the monitor caches
+
+Every answer and additional record of every response is cached, whatever its type or name; only the Authority section and query packets are left out. Only watched service types produce events and queries: a record of an unwatched type, or one that arrives before the PTR that names its instance, fires nothing until a PTR of a watched type completes the instance. The instance then resolves from the cached records whichever arrived first. Within one packet the records with a positive TTL are cached before the goodbyes, so a goodbye wins over its own record in any packet order; across packets time order matters, and a goodbye that arrives before its record changes nothing. Records are not authenticated, so any host on the link can fill the cache; the bound below limits that.
+
 ## Cache bound
 
-The monitor's cache is bounded by `cache_options::max_entries` and `max_entries_per_origin` (4096 and 1024 by default; an origin is the sender's address without the port). When a cap is hit, the cache evicts a record as described in [record_cache](record_cache.md#bound-and-eviction) and reports it through `on_evicted`, never through `on_expired`.
+The monitor's cache is bounded by `cache_options::max_entries` and `max_entries_per_origin` (4096 and 1024 by default; an origin is the sender's address without the port). When a cap is hit, the cache evicts a record as described in [record_cache](record_cache.md#bound-and-eviction) and reports it through `on_evicted`, never through `on_expired`. Unrelated traffic is cached too and is evicted before the records of published instances; an eviction alone never causes an event for a listed instance (see below).
 
 The monitor keeps the records of published instances longest. Eviction takes the records of other instances first: it spares the PTR, SRV and TXT records of a published instance and the address records of every host a published instance uses, and takes one of them only when every record of the origin chosen for eviction is of that kind.
 

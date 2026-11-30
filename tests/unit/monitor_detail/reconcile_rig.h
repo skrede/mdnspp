@@ -81,12 +81,12 @@ struct reconcile_rig
 
     void receive(const std::vector<mdns_record_variant> &records, const endpoint &from = sender())
     {
+        for(const auto &record : records)
+            cache.insert(record, from);
+        auto index = rec.lookup().target_index();
         mdnspp::detail::touched_instances touched;
         for(const auto &record : records)
-        {
-            cache.insert(record, from);
-            mdnspp::detail::touch_inserted(touched, record, rec.lookup());
-        }
+            mdnspp::detail::touch_inserted(touched, record, index);
         rec.reconcile(touched);
     }
 

@@ -36,15 +36,21 @@ std::vector<std::byte> with_question(std::vector<std::byte> pkt, std::string_vie
 
 }
 
-TEST_CASE("scoped filtering: PTR for non-watched type is silently dropped", "[monitor]")
+TEST_CASE("scoped filtering: a PTR of a non-watched type fires nothing until the type is watched", "[monitor]")
 {
     bool found_called{false};
     monitor_fixture f{flag_found(found_called)};
     f.watch_and_start({"_http._tcp.local"});
 
     f.inject(make_ptr_packet("_ftp._tcp.local", "FtpServer._ftp._tcp.local", "ftpserver.local", "10.0.0.1"));
-
     CHECK_FALSE(found_called);
+    CHECK(f.mon.services().empty());
+
+    f.mon.watch("_ftp._tcp.local");
+    f.ex.drain_posted();
+
+    CHECK(found_called);
+    CHECK(f.mon.services().size() == 1);
 }
 
 TEST_CASE("scoped filtering: PTR for watched type seeds resolution", "[monitor]")
@@ -78,7 +84,6 @@ TEST_CASE("QR filtering: Authority-section probe proposals are never cached",
     bool found_called{false};
     monitor_fixture f{flag_found(found_called)};
     f.watch_and_start({"_http._tcp.local"});
-    // A live partial instance lets SRV records for it pass the relevance filter.
     f.inject(make_ptr_packet("_http._tcp.local", "ProbeSvc._http._tcp.local", "probesvc.local", "10.8.8.8"));
     REQUIRE(found_called);
 

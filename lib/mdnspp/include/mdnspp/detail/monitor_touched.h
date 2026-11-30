@@ -8,13 +8,12 @@
 #include "mdnspp/cache_entry.h"
 #include "mdnspp/monitor_options.h"
 
+#include <map>
 #include <vector>
-#include <cstddef>
 #include <cstdint>
 #include <variant>
 #include <optional>
 #include <type_traits>
-#include <unordered_map>
 
 namespace mdnspp::detail {
 
@@ -36,25 +35,23 @@ class touched_instances
 public:
     touched_instances()
         : m_items()
-        , m_index()
     {
     }
 
     instance_touch &touch(const dns_name &instance)
     {
-        auto [it, inserted] = m_index.try_emplace(instance, m_items.size());
-        if(inserted)
-            m_items.push_back(instance_touch{instance});
-        return m_items[it->second];
+        auto it = m_items.find(instance);
+        if(it == m_items.end())
+            it = m_items.emplace(instance, instance_touch{instance}).first;
+        return it->second;
     }
 
-    const std::vector<instance_touch> &items() const noexcept { return m_items; }
+    const std::map<dns_name, instance_touch> &items() const noexcept { return m_items; }
 
     bool empty() const noexcept { return m_items.empty(); }
 
 private:
-    std::vector<instance_touch> m_items;
-    std::unordered_map<dns_name, std::size_t> m_index;
+    std::map<dns_name, instance_touch> m_items;
 };
 
 // A released hold is reconciled as an SRV expiry, so an SRV still missing starts a reconfirm as its expiry would have.
@@ -66,11 +63,13 @@ inline touched_instances touch_released(const std::vector<dns_name> &instances)
     return touched;
 }
 
-template <typename Clock>
-void touch_targeting(touched_instances &touched, const dns_name &host, const monitor_lookup<Clock> &lookup)
+inline void touch_targeting(touched_instances &touched, const dns_name &host, const host_instances &index)
 {
-    for(const auto &instance : lookup.instances_targeting(host))
-        touched.touch(instance);
+    if(auto it = index.find(host); it != index.end())
+    {
+        for(const auto &instance : it->second)
+            touched.touch(instance);
+    }
 }
 
 inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr)
@@ -80,8 +79,7 @@ inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr
     touch.ptr_goodbye |= ptr.ttl == 0;
 }
 
-template <typename Clock>
-void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, const monitor_lookup<Clock> &lookup)
+inline void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, const host_instances &index)
 {
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
@@ -96,7 +94,7 @@ void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, 
         else if constexpr(std::is_same_v<record, record_txt>)
             touched.touch(r.name);
         else
-            touch_targeting(touched, r.name, lookup);
+            touch_targeting(touched, r.name, index);
     }, rec);
 }
 
@@ -114,8 +112,7 @@ inline void touch_lost_srv(touched_instances &touched, const record_srv &srv, bo
     touch.srv_goodbye |= goodbye;
 }
 
-template <typename Clock>
-void touch_expired(touched_instances &touched, const cache_entry &entry, const monitor_lookup<Clock> &lookup)
+inline void touch_expired(touched_instances &touched, const cache_entry &entry, const host_instances &index)
 {
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
@@ -126,16 +123,15 @@ void touch_expired(touched_instances &touched, const cache_entry &entry, const m
         else if constexpr(std::is_same_v<record, record_txt>)
             touched.touch(r.name);
         else
-            touch_targeting(touched, r.name, lookup);
+            touch_targeting(touched, r.name, index);
     }, entry.record);
 }
 
-template <typename Clock>
-touched_instances touch_expired_all(const std::vector<cache_entry> &expired, const monitor_lookup<Clock> &lookup)
+inline touched_instances touch_expired_all(const std::vector<cache_entry> &expired, const host_instances &index)
 {
     touched_instances touched;
     for(const auto &entry : expired)
-        touch_expired(touched, entry, lookup);
+        touch_expired(touched, entry, index);
     return touched;
 }
 

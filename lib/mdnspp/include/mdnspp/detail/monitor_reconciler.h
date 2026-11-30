@@ -51,12 +51,24 @@ public:
     void reconcile(const touched_instances &touched)
     {
         std::vector<monitor_event> events;
-        for(const auto &touch : touched.items())
-            reconcile_instance(touch, events);
+        for(const auto &entry : touched.items())
+            reconcile_instance(entry.second, events);
         commit(std::move(events));
     }
 
-    void expire(const std::vector<cache_entry> &expired) { reconcile(touch_expired_all(expired, m_lookup)); }
+    void expire(const std::vector<cache_entry> &expired)
+    {
+        reconcile(touch_expired_all(expired, m_lookup.target_index()));
+    }
+
+    void adopt_type(const dns_name &type)
+    {
+        touched_instances touched;
+        for(const auto &instance : m_lookup.instances_under(type))
+            touched.touch(instance);
+        if(!touched.empty())
+            reconcile(touched);
+    }
 
     void evicted(const std::vector<cache_entry> &gone) { m_holds.hold_evicted(gone, m_published, Clock::now()); }
 
@@ -83,8 +95,6 @@ public:
     }
 
     bool references(const mdns_record_variant &record) const { return m_published.references(record); }
-
-    bool tracks(const dns_name &instance) const { return m_published.find(instance) || m_lookup.type_of(instance); }
 
     const monitor_lookup<Clock> &lookup() const noexcept { return m_lookup; }
 

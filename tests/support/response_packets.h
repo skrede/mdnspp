@@ -99,6 +99,14 @@ inline std::vector<std::byte> response_packet(const std::vector<mdns_record_vari
     return packet;
 }
 
+inline std::vector<std::vector<std::byte>> one_packet_per_record(const std::vector<mdns_record_variant> &records)
+{
+    std::vector<std::vector<std::byte>> packets;
+    for(const mdns_record_variant &rec : records)
+        packets.push_back(response_packet({rec}));
+    return packets;
+}
+
 }
 
 #endif

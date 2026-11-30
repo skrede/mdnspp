@@ -11,12 +11,15 @@
 #include "mdnspp/dns_name.h"
 #include "mdnspp/record_cache.h"
 
+#include <map>
 #include <vector>
 #include <variant>
 #include <optional>
 #include <algorithm>
 
 namespace mdnspp::detail {
+
+using host_instances = std::map<dns_name, std::vector<dns_name>>;
 
 template <typename Clock>
 class monitor_lookup
@@ -63,30 +66,32 @@ public:
         return std::nullopt;
     }
 
-    std::vector<dns_name> instances_targeting(const dns_name &host) const
+    host_instances target_index() const
     {
-        std::vector<dns_name> targeting;
+        host_instances index;
         for(const auto &type : m_schedule.watched_types())
         {
             for(const auto &instance : instances_under(type))
-            {
-                if(targets(instance, host) && std::ranges::find(targeting, instance) == targeting.end())
-                    targeting.push_back(instance);
-            }
+                add_targets(index, instance);
         }
-        return targeting;
+        return index;
     }
 
 private:
     const record_cache<Clock> &m_cache;
     const monitor_schedule<Clock> &m_schedule;
 
-    bool targets(const dns_name &instance, const dns_name &host) const
+    void add_targets(host_instances &index, const dns_name &instance) const
     {
-        return std::ranges::any_of(records(instance, dns_type::srv), [&](const cached_record &cached) {
+        for(const auto &cached : records(instance, dns_type::srv))
+        {
             const auto *srv = std::get_if<record_srv>(&cached.entry.record);
-            return srv && srv->srv_name == host;
-        });
+            if(!srv)
+                continue;
+            auto &instances = index[srv->srv_name];
+            if(std::ranges::find(instances, instance) == instances.end())
+                instances.push_back(instance);
+        }
     }
 };
 

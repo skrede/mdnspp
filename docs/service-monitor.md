@@ -106,9 +106,9 @@ mdnspp::monitor_options opts{
 
 ### watch() and unwatch()
 
-`watch(service_type)` registers interest in a service type. Only PTR records
-whose name matches a watched type are accepted into the cache; all other traffic
-is discarded.
+`watch(service_type)` registers interest in a service type and derives its
+instances from the cache at once: every complete instance already cached fires
+`on_found` without a new packet.
 
 ```cpp
 mon.watch("_http._tcp.local.");
@@ -127,7 +127,7 @@ mon.unwatch("_http._tcp.local.");
 ```
 
 Re-watching a previously unwatched type starts fresh: the backoff resets and
-`on_found` fires again on rediscovery.
+its cached complete instances fire `on_found` again.
 
 Both `watch()` and `unwatch()` are thread-safe. They post their work to the
 executor thread via `P::post()` with a weak-ptr guard &mdash; safe to call from any
@@ -242,17 +242,15 @@ mon.query_service_type("_http._tcp.local.");
 mon.query_service_instance("MyServer._http._tcp.local.");
 ```
 
-### Scoped filtering
+### Cached records
 
-The monitor enforces a strict filter to avoid wasted work:
-
-- PTR records are accepted only if the record name is in the watched set.
-- SRV and TXT records are accepted only if the instance has a cached PTR
-  under a watched type, or is already published.
-- A and AAAA records are accepted only if a cached SRV record of such an
-  instance targets the host.
-
-Traffic for unrelated service types and unknown hosts is silently discarded.
+Every answer and additional record of every response is cached within the cache
+bound, whatever its type or name; the Authority section and query packets are
+left out. Only watched service types produce events and queries, so an SRV, TXT
+or address record that arrives before its PTR, or a record of an unwatched type,
+fires nothing until a PTR of a watched type completes the instance. Within one
+packet a goodbye wins over its own record in any order. Unrelated traffic is
+evicted before the records of published instances.
 
 ### loss_reason enum
 

@@ -46,7 +46,7 @@ protected:
                     this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm))
         , m_reconfirm(m_cache, m_querier.schedule(), m_opts, this->m_mdns_opts, make_send_hook(m_querier))
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, refresh_hook(), forget_hook())
-        , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
+        , m_receiver(m_cache, m_reconciler)
     {
         install_pinned();
         throw_on_error(validate());
@@ -63,7 +63,7 @@ protected:
                     this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm))
         , m_reconfirm(m_cache, m_querier.schedule(), m_opts, this->m_mdns_opts, make_send_hook(m_querier))
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, refresh_hook(), forget_hook())
-        , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
+        , m_receiver(m_cache, m_reconciler)
     {
         install_pinned();
         if(!ec)
@@ -105,7 +105,9 @@ protected:
 
     void do_watch(std::string svc_type)
     {
-        m_querier.watch(dns_name(std::move(svc_type)));
+        dns_name type(std::move(svc_type));
+        m_querier.watch(type);
+        m_reconciler.adopt_type(type);
         if(this->m_loop)
             m_querier.arm();
     }

@@ -19,3 +19,4 @@ make_subdir_test(monitor_reconciler_updates_test monitor_detail/reconciler_updat
 make_subdir_test(monitor_flush_same_origin_test monitor/flush_same_origin.cpp)
 make_subdir_test(monitor_evict_test monitor/evict.cpp)
 make_subdir_test(monitor_evict_unwatch_test monitor/evict_unwatch.cpp)
+make_subdir_test(monitor_evict_pinned_test monitor/evict_pinned.cpp)

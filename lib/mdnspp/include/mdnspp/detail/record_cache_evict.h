@@ -1,7 +1,10 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_RECORD_CACHE_EVICT_H
 #define HPP_GUARD_MDNSPP_DETAIL_RECORD_CACHE_EVICT_H
 
+#include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/record_cache_slot.h"
+
+#include "mdnspp/records.h"
 
 #include <string>
 #include <cstddef>
@@ -15,6 +18,8 @@ struct cache_caps
     std::size_t total;
     std::size_t per_origin;
 };
+
+using pinned_predicate = move_only_function<bool(const mdns_record_variant &)>;
 
 using origin_counts = std::unordered_map<std::string, std::size_t>;
 
@@ -61,16 +66,29 @@ bool evicts_before(const record_cache_slot<TimePoint> &a, const record_cache_slo
     return deadline_a != deadline_b ? deadline_a < deadline_b : a.generation < b.generation;
 }
 
+template <typename Slot>
+bool better_victim(const Slot &candidate, bool candidate_pinned, const Slot &current, bool current_pinned)
+{
+    if(candidate_pinned != current_pinned)
+        return current_pinned;
+    return evicts_before(candidate, current);
+}
+
 template <typename Map>
-typename Map::iterator soonest_expiring(Map &entries, const std::string &origin)
+typename Map::iterator soonest_expiring(Map &entries, const std::string &origin, pinned_predicate &pinned)
 {
     auto victim = entries.end();
+    bool victim_pinned = false;
     for(auto it = entries.begin(); it != entries.end(); ++it)
     {
         if(it->second.origin.address != origin)
             continue;
-        if(victim == entries.end() || evicts_before(it->second, victim->second))
+        bool is_pinned = pinned && pinned(it->second.record);
+        if(victim == entries.end() || better_victim(it->second, is_pinned, victim->second, victim_pinned))
+        {
             victim = it;
+            victim_pinned = is_pinned;
+        }
     }
     return victim;
 }

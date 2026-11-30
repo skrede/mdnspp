@@ -78,6 +78,8 @@ public:
         commit(std::move(events));
     }
 
+    bool references(const mdns_record_variant &record) const { return m_published.references(record); }
+
     bool tracks(const dns_name &instance) const { return m_published.find(instance) || m_lookup.type_of(instance); }
 
     const monitor_lookup<Clock> &lookup() const noexcept { return m_lookup; }
@@ -124,8 +126,8 @@ private:
         track_refresh(touch, derived);
         if(!derived.ptr_present)
             lose(touch, events);
-        else if(auto *entry = m_published.find(touch.instance))
-            update_published(*entry, derived, events);
+        else if(m_published.find(touch.instance))
+            update_published(m_published, touch.instance, derived, events);
         else
             publish_if_resolved(m_published, touch.instance, *type, derived, events);
     }

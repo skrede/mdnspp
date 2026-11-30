@@ -1,12 +1,15 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_PUBLISHED_H
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_PUBLISHED_H
 
+#include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/resolved_service.h"
 
 #include <map>
 #include <vector>
+#include <cstddef>
 #include <utility>
+#include <variant>
 #include <optional>
 
 namespace mdnspp::detail {
@@ -23,13 +26,8 @@ class monitor_published
 public:
     monitor_published()
         : m_instances()
+        , m_hosts()
     {
-    }
-
-    published_instance *find(const dns_name &instance)
-    {
-        auto it = m_instances.find(instance);
-        return it == m_instances.end() ? nullptr : &it->second;
     }
 
     const published_instance *find(const dns_name &instance) const
@@ -40,7 +38,27 @@ public:
 
     void publish(const dns_name &instance, published_instance entry)
     {
+        if(const auto *previous = find(instance))
+            release_host(previous->last_known.hostname);
+        ++m_hosts[entry.last_known.hostname];
         m_instances.insert_or_assign(instance, std::move(entry));
+    }
+
+    void show(const dns_name &instance, resolved_service service)
+    {
+        auto it = m_instances.find(instance);
+        if(it == m_instances.end())
+            return;
+        release_host(it->second.last_known.hostname);
+        ++m_hosts[service.hostname];
+        it->second.last_known = std::move(service);
+        it->second.visible = true;
+    }
+
+    void hide(const dns_name &instance)
+    {
+        if(auto it = m_instances.find(instance); it != m_instances.end())
+            it->second.visible = false;
     }
 
     std::optional<published_instance> erase(const dns_name &instance)
@@ -48,6 +66,7 @@ public:
         auto it = m_instances.find(instance);
         if(it == m_instances.end())
             return std::nullopt;
+        release_host(it->second.last_known.hostname);
         std::optional<published_instance> erased{std::move(it->second)};
         m_instances.erase(it);
         return erased;
@@ -77,8 +96,40 @@ public:
         return services;
     }
 
+    bool references(const mdns_record_variant &record) const
+    {
+        return std::visit([this](const auto &r) { return references_record(r); }, record);
+    }
+
 private:
     std::map<dns_name, published_instance> m_instances;
+    std::map<dns_name, std::size_t> m_hosts;
+
+    void release_host(const dns_name &host)
+    {
+        if(auto it = m_hosts.find(host); it != m_hosts.end() && --it->second == 0)
+            m_hosts.erase(it);
+    }
+
+    bool references_record(const record_ptr &r) const
+    {
+        const auto *entry = find(r.ptr_name);
+        return entry && entry->service_type == r.name;
+    }
+
+    bool references_record(const record_srv &r) const { return find(r.name) != nullptr; }
+
+    bool references_record(const record_txt &r) const { return find(r.name) != nullptr; }
+
+    bool references_record(const record_a &r) const { return m_hosts.contains(r.name); }
+
+    bool references_record(const record_aaaa &r) const { return m_hosts.contains(r.name); }
+
+    template <typename Other>
+    bool references_record(const Other &) const
+    {
+        return false;
+    }
 };
 
 }

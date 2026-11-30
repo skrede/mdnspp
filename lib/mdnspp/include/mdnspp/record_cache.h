@@ -40,6 +40,7 @@ public:
     explicit record_cache(cache_options opts = {})
         : m_options(std::move(opts))
         , m_store()
+        , m_pinned_cb()
     {
         if(auto ec = detail::validate_cache_options(m_options); ec)
             throw std::system_error(ec);
@@ -48,6 +49,7 @@ public:
     record_cache(cache_options opts, std::error_code &ec)
         : m_options(std::move(opts))
         , m_store()
+        , m_pinned_cb()
     {
         ec = detail::validate_cache_options(m_options);
         if(ec)
@@ -75,7 +77,7 @@ public:
             return;
         }
 
-        auto stored = m_store.upsert(key, std::move(rec), std::move(origin), now, caps());
+        auto stored = m_store.upsert(key, std::move(rec), std::move(origin), now, caps(), m_pinned_cb);
         auto marks = flush ? detail::mark_cache_flush(m_store.range(key), stored.slot->second.generation, now)
                            : detail::cache_flush_marks{};
         lock.unlock();
@@ -132,6 +134,10 @@ private:
     cache_options m_options;
     detail::record_cache_store<time_point> m_store;
     mutable std::shared_mutex m_mutex;
+
+    // Runs under the exclusive lock while a victim is chosen: it must not call this cache or take a lock that a
+    // holder of this lock may wait for.
+    detail::pinned_predicate m_pinned_cb;
 
     // RFC 6762 section 10.2: the cache-flush bit must never be set on a shared record, and a PTR is shared.
     static bool starts_flush(const key_type &key, const mdns_record_variant &rec)

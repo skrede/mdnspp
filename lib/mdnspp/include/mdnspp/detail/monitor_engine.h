@@ -7,6 +7,7 @@
 #include "mdnspp/detail/monitor_receiver.h"
 #include "mdnspp/detail/monitor_reconciler.h"
 #include "mdnspp/detail/monitor_cache_hooks.h"
+#include "mdnspp/detail/record_cache_access.h"
 #include "mdnspp/detail/basic_mdns_peer_base.h"
 
 #include "mdnspp/policy.h"
@@ -45,6 +46,7 @@ protected:
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, refresh_hook(), forget_hook())
         , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
     {
+        install_pinned();
         throw_on_error(validate());
     }
 
@@ -60,6 +62,7 @@ protected:
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, refresh_hook(), forget_hook())
         , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
     {
+        install_pinned();
         if(!ec)
             ec = validate();
     }
@@ -127,6 +130,12 @@ private:
         if(m_cache_ec)
             return m_cache_ec;
         return validate_mdns_options(this->m_mdns_opts);
+    }
+
+    void install_pinned()
+    {
+        record_cache_access<Clock>::set_pinned(
+            m_cache, [this](const mdns_record_variant &record) { return m_reconciler.references(record); });
     }
 
     // A running monitor re-arms so that a long backoff deadline does not sleep past the new fire point.

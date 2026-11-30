@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/record_cache_slot.h"
+#include "mdnspp/detail/record_cache_evict.h"
 
 #include "mdnspp/dns_name.h"
 #include "mdnspp/record_cache.h"
@@ -30,6 +31,12 @@ struct record_cache_access
             result.push_back(to_cached_record(it->second, now));
 
         return result;
+    }
+
+    static void set_pinned(record_cache<Clock> &cache, pinned_predicate pinned)
+    {
+        std::unique_lock lock(cache.m_mutex);
+        cache.m_pinned_cb = std::move(pinned);
     }
 };
 

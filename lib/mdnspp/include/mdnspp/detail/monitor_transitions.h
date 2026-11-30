@@ -27,22 +27,22 @@ inline void publish_if_resolved(monitor_published &published, const dns_name &in
     queue_found(events, *derived.service);
 }
 
-inline void update_published(published_instance &entry, const derived_instance &derived,
-                             std::vector<monitor_event> &events)
+inline void update_published(monitor_published &published, const dns_name &instance,
+                             const derived_instance &derived, std::vector<monitor_event> &events)
 {
-    if(entry.visible && !derived.service)
+    const auto *entry = published.find(instance);
+    if(entry->visible && !derived.service)
     {
-        queue_updated(events, entry.last_known, update_event::removed, dns_type::srv);
-        entry.visible = false;
+        queue_updated(events, entry->last_known, update_event::removed, dns_type::srv);
+        published.hide(instance);
     }
     else if(derived.service)
     {
-        if(entry.visible)
-            queue_diff(events, entry.last_known, *derived.service);
+        if(entry->visible)
+            queue_diff(events, entry->last_known, *derived.service);
         else
             queue_updated(events, *derived.service, update_event::added, dns_type::srv);
-        entry.last_known = *derived.service;
-        entry.visible = true;
+        published.show(instance, *derived.service);
     }
 }
 

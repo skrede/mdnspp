@@ -92,7 +92,7 @@ void async_browse(std::string_view service_type,
                   response_mode mode = response_mode::multicast);
 ```
 
-Higher-level alternative to `async_discover`. Sends the same PTR query, but internally calls [`aggregate()`](resolved_service.md) on the collected records at the silence timeout, delivering fully-resolved [`resolved_service`](resolved_service.md) values with hostname, port, addresses, and TXT entries already correlated. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query. Invalid service types are rejected up front with `mdns_error::invalid_name`.
+Higher-level alternative to `async_discover`. Sends the same PTR query, but internally calls [`aggregate()`](resolved_service.md) on the collected records at the silence timeout, delivering fully-resolved [`resolved_service`](resolved_service.md) values with hostname, port, addresses, and TXT entries already correlated by the rules of `aggregate()`: a goodbye (TTL 0) seen during the browse removes its instance, and the services are sorted by instance name. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query. Invalid service types are rejected up front with `mdns_error::invalid_name`.
 
 ### One operation per instance
 

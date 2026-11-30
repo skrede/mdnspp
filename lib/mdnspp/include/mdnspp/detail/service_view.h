@@ -3,10 +3,10 @@
 
 #include "mdnspp/detail/txt_properties.h"
 #include "mdnspp/detail/record_cache_slot.h"
+#include "mdnspp/detail/resolved_service_type.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
-#include "mdnspp/resolved_service.h"
 
 #include <tuple>
 #include <string>
@@ -89,8 +89,11 @@ std::optional<std::vector<service_txt>> picked_txt(const dns_name &instance, Fin
 }
 
 template <typename Find>
-resolved_service service_from(const dns_name &instance, const std::vector<cached_record> &srvs, Find &find)
+std::optional<resolved_service> service_from(const dns_name &instance, Find &find)
 {
+    auto srvs = records_of<record_srv>(instance, dns_type::srv, find);
+    if (srvs.empty())
+        return std::nullopt;
     const auto &anchor = *std::ranges::min_element(srvs, srv_precedes);
     const auto &srv = std::get<record_srv>(anchor.entry.record);
     return resolved_service{
@@ -106,14 +109,20 @@ resolved_service service_from(const dns_name &instance, const std::vector<cached
 }
 
 template <typename Find>
+resolved_service partial_from(const dns_name &instance, Find &find)
+{
+    resolved_service partial;
+    partial.instance_name = instance;
+    partial.txt_entries = picked_txt(instance, find).value_or(std::vector<service_txt>{});
+    return partial;
+}
+
+template <typename Find>
 derived_instance derive_instance(const dns_name &type, const dns_name &instance, Find &&find)
 {
     derived_instance derived;
     derived.ptr_present = ptr_names_instance(type, instance, find);
-
-    auto srvs = records_of<record_srv>(instance, dns_type::srv, find);
-    if (!srvs.empty())
-        derived.service = service_from(instance, srvs, find);
+    derived.service = service_from(instance, find);
     return derived;
 }
 

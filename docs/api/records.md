@@ -38,7 +38,7 @@ the same common fields:
 | Field | Type | Description |
 |-------|------|-------------|
 | `name` | `dns_name` | Owner name of the record. |
-| `ttl` | `uint32_t` | TTL from the wire, in seconds. |
+| `ttl` | `uint32_t` | TTL from the wire, in seconds. Defaults to 0, which is a goodbye (RFC 6762 §10.1); a record built by hand must carry its TTL, or `aggregate()` and the record cache treat it as a goodbye. |
 | `rclass` | `dns_class` | Record class with the cache-flush bit removed. |
 | `length` | `uint32_t` | RDLENGTH from the wire. |
 | `sender_address` | `std::string` | Address of the host that sent the packet. |

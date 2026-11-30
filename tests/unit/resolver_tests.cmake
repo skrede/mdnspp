@@ -1,2 +1,4 @@
 make_subdir_test(resolver_txt_overrun_test resolver/txt_overrun.cpp)
 make_subdir_test(resolver_txt_test resolver/txt.cpp)
+make_subdir_test(resolver_aggregate_order_test resolver/aggregate_order.cpp)
+make_subdir_test(resolver_aggregate_goodbye_test resolver/aggregate_goodbye.cpp)

@@ -9,18 +9,11 @@
 #include <span>
 #include <vector>
 #include <cstdint>
-#include <algorithm>
 #include <string_view>
 
 using namespace mdnspp;
 
 namespace {
-
-std::vector<resolved_service>::const_iterator find_instance(const std::vector<resolved_service> &services,
-                                                            const dns_name &name)
-{
-    return std::ranges::find_if(services, [&name](const resolved_service &s) { return s.instance_name == name; });
-}
 
 void check_resolved(const resolved_service &svc, const dns_name &hostname, uint16_t port, std::string_view ipv4)
 {
@@ -59,37 +52,36 @@ TEST_CASE("aggregate() deduplicates duplicate IPv6 addresses", "[aggregate]")
     REQUIRE(result[0].ipv6_addresses.size() == 1);
 }
 
-TEST_CASE("aggregate() deduplicates TXT entries by key (latest value wins)", "[aggregate]")
+TEST_CASE("aggregate() keeps the first occurrence of a key and never merges TXT variants", "[aggregate]")
 {
     std::vector<mdns_record_variant> records = {
         make_ptr("MyService._http._tcp.local"),
-        make_txt("MyService._http._tcp.local", {service_txt{"path", "/old"}}),
-        make_txt("MyService._http._tcp.local", {service_txt{"path", "/new"}}),
+        make_txt("MyService._http._tcp.local", {service_txt{"path", "/first"}, service_txt{"PATH", "/second"},
+                                                service_txt{"other", "x"}}),
+        make_txt("MyService._http._tcp.local", {service_txt{"path", "/z"}, service_txt{"extra", "1"}}),
     };
     auto result = aggregate(records);
     REQUIRE(result.size() == 1);
-    auto is_path = [](const service_txt &e) { return e.key == "path"; };
-    REQUIRE(std::ranges::count_if(result[0].txt_entries, is_path) == 1);
-    auto it = std::ranges::find_if(result[0].txt_entries, is_path);
-    REQUIRE(it != result[0].txt_entries.end());
-    REQUIRE(it->value.has_value());
-    REQUIRE(*it->value == "/new");
+    REQUIRE(result[0].txt_entries == std::vector<service_txt>{{"path", "/first"}, {"other", "x"}});
 }
 
-TEST_CASE("aggregate() second SRV for same instance overwrites hostname/port (latest wins)", "[aggregate]")
+TEST_CASE("aggregate() the anchor SRV decides hostname and port", "[aggregate]")
 {
+    auto preferred = make_srv("MyService._http._tcp.local", "b-host.local", 2222);
+    auto fallback = make_srv("MyService._http._tcp.local", "a-host.local", 1111);
+    fallback.priority = 1;
     std::vector<mdns_record_variant> records = {
         make_ptr("MyService._http._tcp.local"),
-        make_srv("MyService._http._tcp.local", "old-host.local", 1111),
-        make_srv("MyService._http._tcp.local", "new-host.local", 2222),
+        fallback,
+        preferred,
     };
     auto result = aggregate(records);
     REQUIRE(result.size() == 1);
-    REQUIRE(result[0].hostname == "new-host.local");
+    REQUIRE(result[0].hostname == "b-host.local");
     REQUIRE(result[0].port == 2222);
 }
 
-TEST_CASE("aggregate() handles two different services returning two entries", "[aggregate]")
+TEST_CASE("aggregate() handles two different services returning two entries sorted by instance name", "[aggregate]")
 {
     std::vector<mdns_record_variant> records = {
         make_ptr("ServiceA._http._tcp.local"),
@@ -102,13 +94,8 @@ TEST_CASE("aggregate() handles two different services returning two entries", "[
     auto result = aggregate(records);
     REQUIRE(result.size() == 2);
 
-    // The result order is unspecified, so the services are looked up by instance name.
-    auto a_it = find_instance(result, "ServiceA._http._tcp.local");
-    auto b_it = find_instance(result, "ServiceB._http._tcp.local");
-    REQUIRE(a_it != result.end());
-    REQUIRE(b_it != result.end());
-    check_resolved(*a_it, "hosta.local", 80, "10.0.0.1");
-    check_resolved(*b_it, "hostb.local", 443, "10.0.0.2");
+    check_resolved(result[0], "hosta.local", 80, "10.0.0.1");
+    check_resolved(result[1], "hostb.local", 443, "10.0.0.2");
 }
 
 TEST_CASE("aggregate() services sharing same hostname both get the A record", "[aggregate]")
@@ -141,14 +128,15 @@ TEST_CASE("aggregate() orphan A record (no matching SRV) does not create spuriou
     REQUIRE(result[0].ipv4_addresses.empty());
 }
 
-TEST_CASE("aggregate() SRV without matching PTR does not create a resolved_service entry", "[aggregate]")
+TEST_CASE("aggregate() an SRV without a PTR lists the instance", "[aggregate]")
 {
     std::vector<mdns_record_variant> records = {
         make_srv("Orphan._http._tcp.local", "myhost.local", 80),
         make_a("myhost.local", "10.0.0.1"),
     };
     auto result = aggregate(records);
-    REQUIRE(result.empty());
+    REQUIRE(result.size() == 1);
+    check_resolved(result[0], "myhost.local", 80, "10.0.0.1");
 }
 
 TEST_CASE("aggregate() span overload produces identical result", "[aggregate]")

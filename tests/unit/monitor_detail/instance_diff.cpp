@@ -55,6 +55,19 @@ TEST_CASE("a changed port or hostname removes then adds the SRV", "[monitor_diff
     CHECK(detail::diff_instance(before, renamed) == expected);
 }
 
+TEST_CASE("a changed priority or weight alone removes then adds the SRV", "[monitor_diff]")
+{
+    auto before = base_service();
+    auto reprioritized = base_service();
+    reprioritized.priority = 2;
+    auto reweighted = base_service();
+    reweighted.weight = 5;
+
+    changes expected{{removed, dns_type::srv}, {added, dns_type::srv}};
+    CHECK(detail::diff_instance(before, reprioritized) == expected);
+    CHECK(detail::diff_instance(before, reweighted) == expected);
+}
+
 TEST_CASE("a replaced address gives removed then added and a new family gives added only", "[monitor_diff]")
 {
     auto before = base_service();

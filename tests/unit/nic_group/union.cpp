@@ -97,3 +97,23 @@ TEST_CASE("nic_group merged services unite the addresses of every NIC", "[nic_gr
     REQUIRE(services.size() == 1);
     CHECK(sorted(services[0].ipv4_addresses) == address_list{"192.0.2.10", "192.0.2.20"});
 }
+
+TEST_CASE("nic_group lists and announces the priority and weight of the anchor SRV", "[nic_group]")
+{
+    group_fixture f;
+    std::vector<resolved_service> found;
+    group_options grp_opts = f.make_grp_opts();
+    grp_opts.on_found = [&found](const network_interface &, const resolved_service &svc) { found.push_back(svc); };
+    group_sender sender{f.executor, ipv4_group};
+    const std::vector<resolved_service> services = discover(f, std::move(grp_opts), [&]
+    {
+        sender.send({.ipv4 = "192.0.2.10", .priority = 2, .weight = 5});
+    });
+
+    REQUIRE(services.size() == 1);
+    CHECK(services[0].priority == 2);
+    CHECK(services[0].weight == 5);
+    REQUIRE_FALSE(found.empty());
+    CHECK(found[0].priority == 2);
+    CHECK(found[0].weight == 5);
+}

@@ -22,6 +22,8 @@ struct resolved_service
     std::chrono::nanoseconds ttl_remaining{};
     uint32_t wire_ttl{0};
     network_interface source_interface{};
+    uint16_t priority{0};
+    uint16_t weight{0};
 };
 
 }

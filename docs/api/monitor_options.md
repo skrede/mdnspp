@@ -115,7 +115,7 @@ When the SRV record of a published instance leaves (it expired, or its goodbye r
 
 ### Order and payload
 
-- Within one change, every `removed` event is reported before any `added` event, each group in SRV, TXT, A, AAAA order. A changed SRV target or port is `removed` for the old SRV, then `added` for the new one.
+- Within one change, every `removed` event is reported before any `added` event, each group in SRV, TXT, A, AAAA order. A changed SRV target, port, priority or weight is `removed` for the old SRV, then `added` for the new one, so a priority or weight change alone is reported as an SRV change.
 - The service passed to `on_updated` is the state after the change, except for an SRV `removed` event, which carries the state being removed. TTL fields never count as a change.
 - `services()` is updated before the first callback of a change runs, so a callback that calls `services()` sees the state its event describes. Inside `on_lost` the lost instance is already absent.
 

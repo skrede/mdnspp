@@ -105,6 +105,8 @@ std::optional<resolved_service> service_from(const dns_name &instance, Find &fin
         .ipv6_addresses = addresses_of<record_aaaa>(srv.srv_name, dns_type::aaaa, find),
         .ttl_remaining = anchor.entry.ttl_remaining,
         .wire_ttl = anchor.entry.wire_ttl,
+        .priority = srv.priority,
+        .weight = srv.weight,
     };
 }
 

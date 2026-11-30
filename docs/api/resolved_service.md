@@ -21,6 +21,8 @@ struct resolved_service {
     std::chrono::nanoseconds ttl_remaining{};  // time until SRV record expires
     uint32_t                 wire_ttl{0};      // SRV wire TTL in seconds
     network_interface        source_interface; // NIC on which the service was received
+    uint16_t                 priority{0};      // priority of the anchor SRV record
+    uint16_t                 weight{0};        // weight of the anchor SRV record
 };
 ```
 
@@ -35,6 +37,8 @@ struct resolved_service {
 | `wire_ttl` | `uint32_t` | SRV | Original TTL of the anchor SRV record, in seconds, for `aggregate()` and `service_monitor` alike. Zero for a partial instance without an SRV record. |
 | `ttl_remaining` | `std::chrono::nanoseconds` | SRV | Time remaining until the SRV anchor record expires. Always zero for `aggregate()`, which has no clock; populated by `service_monitor`'s `services()` snapshot. |
 | `source_interface` | `network_interface` | — | Network interface on which the service was received, with its `addresses` (every address and its prefix length). Default-constructed (`name` empty, `addresses` empty, `index` 0, `is_up` false) for one-shot `aggregate()` results and non-nic_group usage; populated by `basic_nic_group` based on `recv_metadata::recv_ifindex`. |
+| `priority` | `uint16_t` | SRV | Priority of the anchor SRV record, as sent on the wire. RFC 6763 §5: "In the event that more than one SRV is returned, clients MUST correctly interpret the priority and weight fields -- i.e., lower-numbered priority servers should be used in preference to higher-numbered priority servers, and servers with equal priority should be selected randomly in proportion to their relative weights." The anchor is the SRV with the lowest priority, then the highest weight; only its values are exposed, not a list of every cached SRV. Zero for a partial instance without an SRV record. |
+| `weight` | `uint16_t` | SRV | Weight of the anchor SRV record, as sent on the wire. See `priority`. |
 
 ### service_txt
 

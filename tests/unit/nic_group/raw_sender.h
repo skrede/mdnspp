@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <optional>
 
@@ -26,6 +27,8 @@ struct raw_service
     std::optional<std::string> ipv6{};
     std::chrono::seconds srv_ttl{120};
     std::chrono::seconds ptr_ttl{4500};
+    uint16_t priority{0};
+    uint16_t weight{0};
 };
 
 inline std::vector<std::byte> response_for(const raw_service &svc, dns_type qtype)
@@ -33,6 +36,8 @@ inline std::vector<std::byte> response_for(const raw_service &svc, dns_type qtyp
     service_info info = make_service("svc._test._tcp.local.");
     info.address_ipv4 = svc.ipv4;
     info.address_ipv6 = svc.ipv6;
+    info.priority = svc.priority;
+    info.weight = svc.weight;
     service_options opts;
     opts.srv_ttl = svc.srv_ttl;
     opts.ptr_ttl = svc.ptr_ttl;

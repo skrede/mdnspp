@@ -15,7 +15,8 @@ inline bool same_service(const mdnspp::resolved_service &lhs, const mdnspp::reso
 {
     return lhs.instance_name.str() == rhs.instance_name.str() && lhs.hostname.str() == rhs.hostname.str() &&
            lhs.port == rhs.port && lhs.txt_entries == rhs.txt_entries && lhs.ipv4_addresses == rhs.ipv4_addresses &&
-           lhs.ipv6_addresses == rhs.ipv6_addresses && lhs.wire_ttl == rhs.wire_ttl;
+           lhs.ipv6_addresses == rhs.ipv6_addresses && lhs.wire_ttl == rhs.wire_ttl &&
+           lhs.priority == rhs.priority && lhs.weight == rhs.weight;
 }
 
 inline bool same_services(const std::vector<mdnspp::resolved_service> &lhs,

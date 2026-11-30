@@ -39,6 +39,13 @@ TEST_CASE("resolved_service: TTL fields default to zero", "[monitor]")
     CHECK(svc.wire_ttl == 0u);
 }
 
+TEST_CASE("a resolved_service defaults priority and weight to zero", "[monitor]")
+{
+    mdnspp::resolved_service svc;
+    CHECK(svc.priority == 0);
+    CHECK(svc.weight == 0);
+}
+
 TEST_CASE("basic_service_monitor: second async_start completes with operation_in_progress", "[monitor][one-shot]")
 {
     mock_executor ex;

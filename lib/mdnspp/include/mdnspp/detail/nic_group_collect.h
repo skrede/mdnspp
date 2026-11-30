@@ -42,7 +42,8 @@ inline std::optional<dns_type> changed_record_type(const resolved_service &befor
         return dns_type::aaaa;
     if(!std::ranges::is_permutation(before.txt_entries, after.txt_entries))
         return dns_type::txt;
-    if(before.hostname != after.hostname || before.port != after.port)
+    if(before.hostname != after.hostname || before.port != after.port || before.priority != after.priority ||
+       before.weight != after.weight)
         return dns_type::srv;
     return std::nullopt;
 }

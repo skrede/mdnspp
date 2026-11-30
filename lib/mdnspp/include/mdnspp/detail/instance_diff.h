@@ -37,7 +37,8 @@ inline bool same_key(const service_txt &lhs, const service_txt &rhs)
 
 inline bool srv_differs(const resolved_service &before, const resolved_service &after)
 {
-    return before.hostname != after.hostname || before.port != after.port;
+    return before.hostname != after.hostname || before.port != after.port || before.priority != after.priority ||
+           before.weight != after.weight;
 }
 
 using change_flags = std::array<bool, 4>;

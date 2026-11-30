@@ -1,0 +1,143 @@
+#ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_RECONCILER_H
+#define HPP_GUARD_MDNSPP_DETAIL_MONITOR_RECONCILER_H
+
+#include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/dns_enums.h"
+#include "mdnspp/detail/service_view.h"
+#include "mdnspp/detail/monitor_events.h"
+#include "mdnspp/detail/monitor_lookup.h"
+#include "mdnspp/detail/locked_snapshot.h"
+#include "mdnspp/detail/monitor_touched.h"
+#include "mdnspp/detail/monitor_schedule.h"
+#include "mdnspp/detail/monitor_published.h"
+#include "mdnspp/detail/monitor_transitions.h"
+
+#include "mdnspp/dns_name.h"
+#include "mdnspp/cache_entry.h"
+#include "mdnspp/record_cache.h"
+#include "mdnspp/monitor_options.h"
+#include "mdnspp/resolved_service.h"
+
+#include <vector>
+#include <cstdint>
+#include <utility>
+#include <optional>
+
+namespace mdnspp::detail {
+
+template <typename Clock>
+class monitor_reconciler
+{
+public:
+    using refresh_callback = move_only_function<void(const dns_name &, uint32_t)>;
+    using forget_callback = move_only_function<void(const dns_name &)>;
+
+    monitor_reconciler(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
+                       monitor_options &opts, refresh_callback refresh_cb, forget_callback forget_cb)
+        : m_opts(opts)
+        , m_refresh_cb(std::move(refresh_cb))
+        , m_forget_cb(std::move(forget_cb))
+        , m_lookup(cache, schedule)
+        , m_published()
+        , m_snapshot()
+    {
+    }
+
+    void reconcile(const touched_instances &touched)
+    {
+        std::vector<monitor_event> events;
+        for(const auto &touch : touched.items())
+            reconcile_instance(touch, events);
+        commit(std::move(events));
+    }
+
+    void expire(const std::vector<cache_entry> &expired)
+    {
+        touched_instances touched;
+        for(const auto &entry : expired)
+            touch_expired(touched, entry, m_lookup);
+        reconcile(touched);
+    }
+
+    void drop_type(const dns_name &type)
+    {
+        std::vector<monitor_event> events;
+        for(const auto &instance : m_published.instances_of(type))
+        {
+            if(auto gone = m_published.erase(instance))
+                queue_lost(events, std::move(gone->last_known), loss_reason::unwatched);
+            m_forget_cb(instance);
+        }
+        commit(std::move(events));
+    }
+
+    bool tracks(const dns_name &instance) const
+    {
+        return m_published.find(instance) || m_lookup.type_of(instance);
+    }
+
+    const monitor_lookup<Clock> &lookup() const noexcept { return m_lookup; }
+
+    std::vector<resolved_service> services() const { return m_snapshot.copy(); }
+
+private:
+    monitor_options &m_opts;
+    refresh_callback m_refresh_cb;
+    forget_callback m_forget_cb;
+    monitor_lookup<Clock> m_lookup;
+    monitor_published m_published;
+    locked_snapshot<resolved_service> m_snapshot;
+
+    void commit(std::vector<monitor_event> events)
+    {
+        m_snapshot.publish(m_published.visible_services());
+        fire_events(std::move(events), m_opts);
+    }
+
+    std::optional<dns_name> type_for(const dns_name &instance) const
+    {
+        if(const auto *entry = m_published.find(instance))
+            return entry->service_type;
+        return m_lookup.type_of(instance);
+    }
+
+    derived_instance derive(const dns_name &type, const dns_name &instance) const
+    {
+        return derive_instance(type, instance, [this](const dns_name &name, dns_type rtype) {
+            return m_lookup.records(name, rtype);
+        });
+    }
+
+    void reconcile_instance(const instance_touch &touch, std::vector<monitor_event> &events)
+    {
+        auto type = type_for(touch.instance);
+        if(!type)
+            return;
+        auto derived = derive(*type, touch.instance);
+        track_refresh(touch, derived);
+        if(!derived.ptr_present)
+            lose(touch, events);
+        else if(auto *entry = m_published.find(touch.instance))
+            update_published(*entry, derived, events);
+        else
+            publish_if_resolved(m_published, touch.instance, *type, derived, events);
+    }
+
+    void track_refresh(const instance_touch &touch, const derived_instance &derived)
+    {
+        if(!derived.ptr_present || !derived.service)
+            m_forget_cb(touch.instance);
+        else if(touch.srv_refresh_ttl)
+            m_refresh_cb(touch.instance, *touch.srv_refresh_ttl);
+    }
+
+    void lose(const instance_touch &touch, std::vector<monitor_event> &events)
+    {
+        if(auto gone = m_published.erase(touch.instance))
+            queue_lost(events, std::move(gone->last_known), touch.ptr_loss.value_or(loss_reason::timeout));
+    }
+};
+
+}
+
+#endif

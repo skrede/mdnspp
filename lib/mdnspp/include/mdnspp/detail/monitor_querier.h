@@ -2,7 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_QUERIER_H
 
 #include "mdnspp/detail/dns_enums.h"
-#include "mdnspp/detail/dns_query_tc.h"
+#include "mdnspp/detail/query_backoff.h"
 #include "mdnspp/detail/monitor_queries.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_tc_chains.h"
@@ -59,14 +59,14 @@ public:
 
     void watch(dns_name type)
     {
-        m_schedule.add_watch(std::move(type), [this] { return initial_query_delay(); });
+        m_schedule.add_watch(std::move(type), [this] { return initial_query_delay(m_rng, m_mdns_opts); });
     }
 
     void unwatch(const dns_name &type) { m_schedule.remove_watch(type); }
 
     void reseed_first_queries()
     {
-        m_schedule.reseed_first_queries([this] { return initial_query_delay(); });
+        m_schedule.reseed_first_queries([this] { return initial_query_delay(m_rng, m_mdns_opts); });
     }
 
     // Returns whether a schedule was built.
@@ -106,9 +106,7 @@ public:
 
     void send_ptr_query(std::string_view svc_type)
     {
-        auto known_answers = select_known_answers(m_cache.find(dns_name(svc_type), dns_type::ptr),
-                                                  m_mdns_opts.ka_suppression_fraction);
-        auto packets = build_dns_query_tc(svc_type, dns_type::ptr, known_answers, m_mdns_opts.max_query_payload);
+        auto packets = build_ptr_query(svc_type, m_cache.find(dns_name(svc_type), dns_type::ptr), m_mdns_opts);
         if(!packets.empty())
             m_chains.send(std::move(packets));
     }
@@ -146,14 +144,6 @@ private:
         for(const auto &instance : m_schedule.take_due_refreshes(m_opts.mode, now))
             send_instance_queries(instance.str());
         arm();
-    }
-
-    // RFC 6762 section 5.2: the first query waits a random 20-120 ms by default.
-    std::chrono::milliseconds initial_query_delay()
-    {
-        std::uniform_int_distribution<int32_t> dist(static_cast<int32_t>(m_mdns_opts.response_delay_min.count()),
-                                                    static_cast<int32_t>(m_mdns_opts.response_delay_max.count()));
-        return std::chrono::milliseconds(dist(m_rng));
     }
 
     void send(const std::vector<std::byte> &packet, std::string_view context)

@@ -4,9 +4,11 @@
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_query.h"
+#include "mdnspp/detail/dns_query_tc.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/cache_entry.h"
+#include "mdnspp/mdns_options.h"
 
 #include <array>
 #include <chrono>
@@ -31,6 +33,14 @@ inline std::vector<mdns_record_variant> select_known_answers(const std::vector<c
             known_answers.push_back(e.record);
     }
     return known_answers;
+}
+
+inline std::vector<std::vector<std::byte>> build_ptr_query(std::string_view service_type,
+                                                           const std::vector<cache_entry> &cached_ptrs,
+                                                           const mdns_options &opts)
+{
+    auto known_answers = select_known_answers(cached_ptrs, opts.ka_suppression_fraction);
+    return build_dns_query_tc(service_type, dns_type::ptr, known_answers, opts.max_query_payload);
 }
 
 // Refreshing an instance queries SRV, TXT (which would otherwise silently expire) and both address

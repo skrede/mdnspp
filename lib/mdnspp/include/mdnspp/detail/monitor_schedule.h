@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <utility>
 #include <optional>
+#include <algorithm>
 #include <unordered_map>
 
 namespace mdnspp::detail {
@@ -51,6 +52,16 @@ public:
     bool watching(const dns_name &type) const { return m_watches.contains(type); }
 
     void remove_watch(const dns_name &type) { m_watches.erase(type); }
+
+    std::vector<dns_name> watched_types() const
+    {
+        std::vector<dns_name> types;
+        types.reserve(m_watches.size());
+        for(const auto &[type, state] : m_watches)
+            types.push_back(type);
+        std::ranges::sort(types);
+        return types;
+    }
 
     // The first query is measured from start, not from watch().
     template <typename Delay>

@@ -4,6 +4,8 @@
 #include "mdnspp/mdns_options.h"
 
 #include <chrono>
+#include <random>
+#include <cstdint>
 
 namespace mdnspp::detail {
 
@@ -31,6 +33,14 @@ advance_backoff(query_backoff_state &s, const mdns_options &opts) noexcept
 
     s.current_interval = (next < opts.max_interval) ? next : opts.max_interval;
     return s.current_interval;
+}
+
+// RFC 6762 section 5.2: the first query waits a random 20-120 ms by default.
+inline std::chrono::milliseconds initial_query_delay(std::mt19937 &rng, const mdns_options &opts)
+{
+    std::uniform_int_distribution<int32_t> dist(static_cast<int32_t>(opts.response_delay_min.count()),
+                                                static_cast<int32_t>(opts.response_delay_max.count()));
+    return std::chrono::milliseconds(dist(rng));
 }
 
 }

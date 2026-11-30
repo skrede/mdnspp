@@ -38,7 +38,7 @@ Guides and API reference for the mdnspp C++20 mDNS/DNS-SD library.
 |-----------|----------|----------|-------------|----------|
 | [observer](api/observer.md) | Passive (no queries sent) | Continuous until `stop()` | Raw records (every parsed record, including query packets) | You want to watch all mDNS traffic on the segment, e.g. for diagnostics or custom caching. |
 | [querier](api/querier.md) | Active (one query, exponential follow-up not included) | One-shot (completes at silence timeout) | Raw records matching the queried name | You need the records for one specific name and type, once. |
-| [service_discovery](api/service_discovery.md) | Active (one PTR/meta query) | One-shot (completes at silence timeout) | Raw records (`async_discover`) or aggregated `resolved_service` values (`async_browse`) | You want a snapshot of the services of a type currently on the network. |
+| [service_discovery](api/service_discovery.md) | Active (one PTR/meta query; a browse adds follow-up queries) | One-shot (completes at silence timeout) | Raw records (`async_discover`) or aggregated `resolved_service` values (`async_browse`) | You want a snapshot of the services of a type currently on the network. |
 | [service_monitor](api/service_monitor.md) | Active (RFC 6762 §5.2 continuous querying) or passive (`monitor_mode::observe`) | Continuous until `stop()` | Resolved services with found/updated/lost lifecycle callbacks | You need to track services over time, with TTL refresh and loss detection. |
 
 ### Core Types

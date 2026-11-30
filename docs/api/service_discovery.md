@@ -94,6 +94,17 @@ void async_browse(std::string_view service_type,
 
 Higher-level alternative to `async_discover`. Sends the same PTR query, but internally calls [`aggregate()`](resolved_service.md) on the collected records at the silence timeout, delivering fully-resolved [`resolved_service`](resolved_service.md) values with hostname, port, addresses, and TXT entries already correlated by the rules of `aggregate()`: a goodbye (TTL 0) seen during the browse removes its instance, and the services are sorted by instance name. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query. Invalid service types, including the empty name and the root name, are rejected up front with `mdns_error::invalid_name`.
 
+**Follow-up queries.** RFC 6763 section 12: "Clients MUST be capable of functioning correctly with DNS servers (and Multicast DNS Responders) that fail to generate these additional records automatically, by issuing subsequent queries for any further record(s) they require." A browse therefore asks for what a responder left out of its answer:
+
+- an instance of the browsed type without an SRV or a TXT record is asked for both;
+- an SRV target without an A or AAAA record is asked for both.
+
+The first follow-up of a question goes out after the random delay of RFC 6762 section 5.2 (`response_delay_min` to `response_delay_max` of [`mdns_options`](mdns_options.md), 20-120 ms by default), then again after 1 s, 2 s and 4 s: a question is sent four times at most. At most 256 questions are pending at once, questions are batched into multi-question packets that stay within `max_query_payload`, and a question whose record has arrived is not sent. A failed follow-up send is reported through `query_options::on_error` with the context `"follow-up send"`. `async_discover` and `async_enumerate_types` send no follow-up queries.
+
+**Silence.** The silence timeout restarts only when a received response is relevant: it carries a record owned by the browsed name, a record about an instance of the browsed type, an address of such an instance's SRV target, or the answer to a follow-up question. Sending a follow-up does not restart it. A responder that never answers its follow-ups therefore ends the browse at the silence timeout with its partial result (the instance name without hostname, port or addresses); with the default 3 s timeout that is after two follow-up sends.
+
+**Scope.** The result lists the instances that a PTR record owned by the browsed name names. An instance no PTR names is listed when its service type, the labels after its first, is the browsed name, so an SRV record of such an instance lists it without a PTR. Instances of other service types that arrive in the same response packets are not listed. A browse of a subtype name (`async_discover_subtype` builds one for the raw records) lists only the instances its PTR names.
+
 ### One operation per instance
 
 The three operations (`async_discover` — including `async_discover_subtype` — `async_browse`, and `async_enumerate_types`) are mutually exclusive: exactly ONE operation per instance lifetime. Starting a second operation (concurrently or after the first) completes the supplied handler with `std::errc::operation_in_progress`; starting after `stop()` completes it with `std::errc::invalid_argument`. The running operation is unaffected, and the buffers behind `results()` and `services()` are never shared between operations. Construct a new instance per operation.
@@ -163,11 +174,11 @@ When the silence timeout elapses, the receive loop and the pending first-query d
 void stop();
 ```
 
-Idempotent; posts teardown to the executor. The pending completion handler fires with `std::errc::operation_canceled` and the partial results accumulated so far. If `async_browse` was used, `aggregate()` is called on the raw records before invoking the handler. If `async_enumerate_types` was used, the enumerated types collected so far are delivered. Destruction with a pending operation likewise completes the handler with `operation_canceled` before teardown — pending handlers are never silently dropped.
+Idempotent; posts teardown to the executor. The pending completion handler fires with `std::errc::operation_canceled` and the partial results accumulated so far. If `async_browse` was used, the services of the browsed type are aggregated from the raw records before invoking the handler. If `async_enumerate_types` was used, the enumerated types collected so far are delivered. Destruction with a pending operation likewise completes the handler with `operation_canceled` before teardown — pending handlers are never silently dropped.
 
 ### Error reporting
 
-Fire-and-forget send failures and fatal receive errors are reported through the `query_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site (`"query send"`, `"enumerate send"`, `"receive"`). Without a handler, these errors are silently ignored.
+Fire-and-forget send failures and fatal receive errors are reported through the `query_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site (`"query send"`, `"enumerate send"`, `"follow-up send"`, `"receive"`). Without a handler, these errors are silently ignored.
 
 ### results
 
@@ -196,9 +207,10 @@ const timer_type&  timer()  const noexcept;
       timer_type&  timer()        noexcept;
 const timer_type&  delay_timer() const noexcept;
       timer_type&  delay_timer()       noexcept;
+      timer_type&  follow_up_timer_for_test() noexcept;
 ```
 
-`timer()` drives the silence timeout of the receive loop; `delay_timer()` holds the random 20--120 ms delay before a multicast (QM) query is sent (RFC 6762 section 5.2).
+`timer()` drives the silence timeout of the receive loop; `delay_timer()` holds the random 20--120 ms delay before a multicast (QM) query is sent (RFC 6762 section 5.2). `follow_up_timer_for_test()` returns the timer that schedules the follow-up queries of a browse; it exists for tests.
 
 ## async_discover vs async_browse
 
@@ -206,6 +218,7 @@ const timer_type&  delay_timer() const noexcept;
 |-|------------------|----------------|
 | **Returns** | `std::vector<mdns_record_variant>` | `std::vector<resolved_service>` |
 | **Aggregation** | Manual -- call `aggregate()` yourself | Automatic -- handled internally |
+| **Follow-up queries** | None | SRV, TXT, A and AAAA of instances the responder left incomplete |
 | **Use when** | You need raw DNS records | You want service details ready to use |
 
 ## Supporting Types

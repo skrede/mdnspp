@@ -1,9 +1,9 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_DISCOVERY_ENGINE_H
 #define HPP_GUARD_MDNSPP_DETAIL_DISCOVERY_ENGINE_H
 
-#include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/recv_loop.h"
+#include "mdnspp/detail/browse_session.h"
 #include "mdnspp/detail/name_validation.h"
 #include "mdnspp/detail/discovery_packets.h"
 #include "mdnspp/detail/discovery_operation.h"
@@ -25,7 +25,6 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
-#include <iterator>
 #include <string_view>
 #include <system_error>
 
@@ -43,6 +42,8 @@ protected:
         , m_silence_timeout(opts.silence_timeout)
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
                    this->qu_history(), m_on_error)
+        , m_browse(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
+                   this->m_alive, m_on_error)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
     {
@@ -55,6 +56,8 @@ protected:
         , m_silence_timeout(opts.silence_timeout)
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
                    this->qu_history(), m_on_error)
+        , m_browse(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
+                   this->m_alive, m_on_error)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
     {
@@ -85,16 +88,20 @@ protected:
 
     void do_query(std::string svc_type, response_mode mode)
     {
-        m_operation.results().clear();
-        m_service_type = dns_name(std::move(svc_type));
-
-        auto query_bytes = build_dns_query(m_service_type, dns_type::ptr,
-                                           std::span<const mdns_record_variant>(m_operation.results()), mode);
-
-        m_sender.send(std::move(query_bytes), mode, "query send");
+        send_ptr_query(std::move(svc_type), mode);
         start_receiving([this](const recv_metadata &meta, std::span<std::byte> data) -> bool
         {
-            return on_query_packet(meta.sender, data);
+            return collect_discovered(meta.sender, data, m_service_type, m_on_record, m_operation.results());
+        });
+    }
+
+    void do_browse(std::string svc_type, response_mode mode)
+    {
+        send_ptr_query(std::move(svc_type), mode);
+        m_browse.start(m_service_type);
+        start_receiving([this](const recv_metadata &meta, std::span<std::byte> data) -> bool
+        {
+            return on_browse_packet(meta.sender, data);
         });
     }
 
@@ -109,12 +116,13 @@ protected:
         m_sender.send(std::move(query_bytes), mode, "enumerate send");
         start_receiving([this](const recv_metadata &meta, std::span<std::byte> data) -> bool
         {
-            return on_enumerate_packet(meta.sender, data);
+            return collect_enumerated(meta.sender, data, m_operation.enumerated_types());
         });
     }
 
     std::chrono::milliseconds m_silence_timeout;
     discovery_query_sender<P> m_sender;
+    browse_session<P> m_browse;
     dns_name m_service_type;
     error_handler m_on_error;
     record_callback m_on_record;
@@ -137,6 +145,7 @@ private:
             {
                 this->m_loop->stop();
                 m_sender.timer().cancel();
+                m_browse.cancel();
                 m_operation.complete_naturally();
             },
             [this](std::error_code ec)
@@ -147,42 +156,24 @@ private:
         this->m_loop->start();
     }
 
-    bool on_query_packet(const endpoint &sender, std::span<std::byte> data)
+    void send_ptr_query(std::string svc_type, response_mode mode)
     {
-        auto cdata = std::span<const std::byte>(data.data(), data.size());
-        if(!is_response_packet(cdata))
-            return false;
+        m_operation.results().clear();
+        m_service_type = dns_name(std::move(svc_type));
 
-        std::vector<mdns_record_variant> batch = collect_records(cdata, sender);
-        bool relevant = any_record_named(batch, m_service_type);
-        if(relevant)
-        {
-            if(m_on_record)
-            {
-                for(const auto &rec : batch)
-                    m_on_record(sender, rec);
-            }
-            auto &results = m_operation.results();
-            results.insert(results.end(), std::make_move_iterator(batch.begin()),
-                           std::make_move_iterator(batch.end()));
-        }
-        return relevant;
+        auto query_bytes = build_dns_query(m_service_type, dns_type::ptr,
+                                           std::span<const mdns_record_variant>(m_operation.results()), mode);
+
+        m_sender.send(std::move(query_bytes), mode, "query send");
     }
 
-    bool on_enumerate_packet(const endpoint &sender, std::span<std::byte> data)
+    bool on_browse_packet(const endpoint &sender, std::span<std::byte> data)
     {
-        auto cdata = std::span<const std::byte>(data.data(), data.size());
-        if(!is_response_packet(cdata))
+        auto &results = m_operation.results();
+        if(!collect_browsed(sender, data, m_service_type, m_browse.pending(), m_on_record, results))
             return false;
-
-        bool found = false;
-        walk_dns_frame(cdata, sender,
-            [this, &found](mdns_record_variant rec)
-            {
-                if(add_enumerated_type(rec, m_operation.enumerated_types()))
-                    found = true;
-            });
-        return found;
+        m_browse.replan(results);
+        return true;
     }
 };
 

@@ -39,7 +39,6 @@ void resolved_sections(discovery_fixture &f)
     }
 }
 
-// Delivery order is unspecified.
 std::vector<resolved_service>::const_iterator find_instance(const std::vector<resolved_service> &services,
                                                             std::string_view label)
 {

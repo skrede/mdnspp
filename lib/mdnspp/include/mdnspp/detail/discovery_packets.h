@@ -3,17 +3,21 @@
 
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/byte_order.h"
+#include "mdnspp/detail/browse_scope.h"
+#include "mdnspp/detail/follow_up_needs.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/endpoint.h"
 #include "mdnspp/service_type.h"
+#include "mdnspp/callback_types.h"
 
 #include <span>
 #include <vector>
 #include <cstddef>
 #include <utility>
 #include <variant>
+#include <iterator>
 #include <algorithm>
 
 namespace mdnspp::detail {
@@ -66,6 +70,56 @@ inline bool add_enumerated_type(const mdns_record_variant &rec, std::vector<serv
         }
     }
     return false;
+}
+
+inline void append_relevant(const endpoint &sender, std::vector<mdns_record_variant> batch, record_callback &on_record,
+                            std::vector<mdns_record_variant> &results)
+{
+    if(on_record)
+    {
+        for(const auto &rec : batch)
+            on_record(sender, rec);
+    }
+    results.insert(results.end(), std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));
+}
+
+inline bool collect_discovered(const endpoint &sender, std::span<const std::byte> data, const dns_name &type,
+                               record_callback &on_record, std::vector<mdns_record_variant> &results)
+{
+    if(!is_response_packet(data))
+        return false;
+    auto batch = collect_records(data, sender);
+    if(!any_record_named(batch, type))
+        return false;
+    append_relevant(sender, std::move(batch), on_record, results);
+    return true;
+}
+
+inline bool collect_browsed(const endpoint &sender, std::span<const std::byte> data, const dns_name &type,
+                            const std::vector<question_key> &pending, record_callback &on_record,
+                            std::vector<mdns_record_variant> &results)
+{
+    if(!is_response_packet(data))
+        return false;
+    auto batch = collect_records(data, sender);
+    if(!browse_relevant(batch, type, results, pending))
+        return false;
+    append_relevant(sender, std::move(batch), on_record, results);
+    return true;
+}
+
+inline bool collect_enumerated(const endpoint &sender, std::span<const std::byte> data,
+                               std::vector<service_type_info> &types)
+{
+    if(!is_response_packet(data))
+        return false;
+    bool found = false;
+    walk_dns_frame(data, sender, [&types, &found](mdns_record_variant rec)
+    {
+        if(add_enumerated_type(rec, types))
+            found = true;
+    });
+    return found;
 }
 
 }

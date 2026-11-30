@@ -2,8 +2,10 @@
 #define HPP_GUARD_MDNSPP_DETAIL_DISCOVERY_OPERATION_H
 
 #include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/browse_scope.h"
 
 #include "mdnspp/records.h"
+#include "mdnspp/dns_name.h"
 #include "mdnspp/service_type.h"
 #include "mdnspp/callback_types.h"
 #include "mdnspp/resolved_service.h"
@@ -30,6 +32,7 @@ public:
 
     discovery_operation()
         : m_op(op_kind::none)
+        , m_browse_type()
     {
     }
 
@@ -42,9 +45,10 @@ public:
             m_on_completion = std::move(on_done);
     }
 
-    void start_browse(browse_completion_handler on_done)
+    void start_browse(dns_name type, browse_completion_handler on_done)
     {
         m_op = op_kind::browse;
+        m_browse_type = std::move(type);
         if(on_done)
             m_on_browse_completion = std::move(on_done);
     }
@@ -71,7 +75,7 @@ public:
                 h(std::error_code{}, m_results);
             break;
         case op_kind::browse:
-            m_services = mdnspp::aggregate(m_results);
+            m_services = browse_results(m_results, m_browse_type);
             if(auto h = std::exchange(m_on_browse_completion, nullptr); h)
                 h(std::error_code{}, m_services);
             break;
@@ -95,7 +99,7 @@ public:
         case op_kind::browse:
             if(auto h = std::exchange(m_on_browse_completion, nullptr); h)
             {
-                m_services = mdnspp::aggregate(m_results);
+                m_services = browse_results(m_results, m_browse_type);
                 h(ec, m_services);
             }
             break;
@@ -110,6 +114,7 @@ public:
 
 private:
     op_kind m_op;
+    dns_name m_browse_type;
     discovery_completion_handler m_on_completion;
     enumerate_handler m_on_enumerate_completion;
     browse_completion_handler m_on_browse_completion;

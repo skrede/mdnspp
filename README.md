@@ -50,7 +50,7 @@ mdnspp provides four record-consuming peer types plus the service server. They d
 |------|----------------|----------|--------|----------|
 | `observer` | No | Until `stop()` | Every parsed record (raw, unfiltered) | Passive traffic inspection, debugging, feeding a `record_cache` |
 | `querier` | Yes (one query, any record type) | One-shot, ends at silence timeout | Raw records matching the query | A single targeted question (e.g. one PTR or SRV lookup) |
-| `service_discovery` | Yes (PTR / meta-query) | One-shot, ends at silence timeout | Raw records (`async_discover`) or aggregated `resolved_service` values (`async_browse`) | "What is on the network right now?" snapshots, type enumeration |
+| `service_discovery` | Yes (PTR / meta-query; a browse adds follow-ups) | One-shot, ends at silence timeout | Raw records (`async_discover`) or aggregated `resolved_service` values (`async_browse`) | "What is on the network right now?" snapshots, type enumeration |
 | `service_monitor` | Yes (scheduled, with backoff and TTL refresh) | Continuous, until `stop()` | `on_found` / `on_updated` / `on_lost` callbacks plus a `services()` snapshot | Long-running tracking with liveness detection (PTR goodbye, PTR expiry, reconfirm of a vanished SRV) |
 | `service_server` | No (it answers them) | Continuous, until `stop()` | — (announces and responds) | Publishing a service |
 

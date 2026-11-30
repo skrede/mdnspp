@@ -75,6 +75,8 @@ public:
     const timer_type &delay_timer() const noexcept { return this->m_sender.timer(); }
     timer_type &delay_timer() noexcept { return this->m_sender.timer(); }
 
+    timer_type &follow_up_timer_for_test() noexcept { return this->m_browse.timer(); }
+
     void async_discover(std::string_view service_type, completion_handler on_done,
                         response_mode mode = response_mode::multicast)
     {
@@ -90,8 +92,8 @@ public:
     {
         if(this->template reject<resolved_service>(this->query_misuse(service_type), on_done))
             return;
-        this->m_operation.start_browse(std::move(on_done));
-        this->do_query(std::string(service_type), mode);
+        this->m_operation.start_browse(dns_name(service_type), std::move(on_done));
+        this->do_browse(std::string(service_type), mode);
     }
 
     void async_enumerate_types(enumerate_handler on_done,
@@ -129,6 +131,7 @@ public:
         base::stop([this]()
         {
             delay_timer().cancel();
+            this->m_browse.cancel();
             if(this->m_loop)
                 this->m_loop->stop();
             this->m_operation.complete_pending(std::make_error_code(std::errc::operation_canceled));

@@ -76,7 +76,7 @@ struct flush_fixture
         h.advance(10ms);
     }
 
-    // The injector's endpoint is a different origin than the server's.
+    // Other rdata for the server's own hostname, as a stale or conflicting host would announce it.
     void inject_stale_address()
     {
         auto packet = detail::build_dns_response(flush_service("10.0.0.99"), dns_type::a, service_options{});
@@ -84,8 +84,8 @@ struct flush_fixture
         h.executor.drain();
     }
 
-    // RFC 6762 section 10.2 exempts records received within the last second from a cache flush; with a 0 ms re-probe
-    // delay the first re-announcement lands inside that window and only the second one evicts the stale A record.
+    // RFC 6762 section 10.2 flushes only records received more than one second ago, whatever sent them; with a 0 ms
+    // re-probe delay the first re-announcement lands inside that window and only the second one marks the stale A record.
     void advance_until_flushed()
     {
         for(int32_t step = 0; step < 12 && (flush_a < 1 || flush_b < 1); ++step)

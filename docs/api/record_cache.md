@@ -45,13 +45,13 @@ void insert(mdns_record_variant rec, endpoint origin);
 Inserts or updates a record in the cache.
 
 - If a record with the same name, type, DNS class, and rdata already exists, the stored record is replaced by the new one: its data (including `sender_address`), origin, cache-flush flag and `wire_ttl` are taken from the new record, its insertion time is restarted, and any goodbye on it is cleared (deduplication by identity).
-- If `rec.cache_flush == true`, records of the same name, type and class from different origins that were received more than one second ago are scheduled to expire after `cache_options::goodbye_grace` (default one second, RFC 6762 §10.2), and `cache_options::on_cache_flush` is fired if any were affected. Records received within the last second are exempt (the §10.2 young-record exemption).
+- If `rec.cache_flush == true` and the record is not a PTR, every other record of the same name, type and class that was received more than one second ago, from any origin, is marked to expire one second later (RFC 6762 §10.2: "all old records with that name, rrtype, and rrclass that were received more than one second ago are declared invalid, and marked to expire from the cache in one second"). The deadline is a fixed second and does not read `goodbye_grace`; a record that expires sooner anyway is left alone. The record that carried the bit is never marked, and a record received within the last second is spared, so the members of a burst do not flush each other. `cache_options::on_cache_flush` is fired once, after the lock is released, when at least one record was marked. The bit on a PTR record is ignored: the record is shared (RFC 6762 §10.2).
 - A goodbye record (`rec.ttl == 0`) only shortens a cached record with the same name, type, DNS class and rdata, from any origin: its remaining lifetime becomes the smaller of what is left and `goodbye_grace` (RFC 6762 §10.1), and the entry reports `cache_entry::goodbye == true`. A goodbye never lengthens a lifetime, never creates an entry for a record that is not cached, and never triggers cache-flush handling, whatever its cache-flush bit. A later positive record of the same identity clears the goodbye.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `rec` | `mdns_record_variant` | The record to insert (A, AAAA, PTR, SRV, or TXT). |
-| `origin` | `endpoint` | The sender's address and port, used for cache-flush origin tracking. |
+| `origin` | `endpoint` | The sender's address and port, stored with the record. |
 
 **Thread-safety:** Internal `std::shared_mutex` protects all state. Concurrent `insert()` and `find()` calls are safe.
 

@@ -8,6 +8,7 @@
 
 #include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/record_cache_slot.h"
+#include "mdnspp/detail/record_cache_flush.h"
 #include "mdnspp/detail/record_cache_store.h"
 
 #include <mutex>
@@ -62,24 +63,26 @@ public:
     void insert(mdns_record_variant rec, endpoint origin)
     {
         auto key = detail::extract_name_type(rec);
-        auto flush = detail::extract_cache_flush(rec);
-        auto is_goodbye = detail::extract_ttl(rec) == 0;
+        auto flush = starts_flush(key, rec);
 
         std::unique_lock lock(m_mutex);
 
         auto now = Clock::now();
-        if (is_goodbye)
+        if (detail::extract_ttl(rec) == 0)
         {
             m_store.goodbye(key, rec, now, m_options.goodbye_grace);
             return;
         }
 
-        auto flush_origin = origin;
-        m_store.upsert(key, std::move(rec), std::move(origin), now);
+        auto generation = m_store.upsert(key, std::move(rec), std::move(origin), now)->second.generation;
+        if (!flush)
+            return;
 
-        // RFC 6762 section 10.2: cache-flush handling
-        if (flush)
-            apply_cache_flush(key, flush_origin, now, lock);
+        auto marks = detail::mark_cache_flush(m_store.range(key), generation, now);
+        lock.unlock();
+
+        if (!marks.affected.empty() && m_options.on_cache_flush)
+            m_options.on_cache_flush(marks.authoritative, std::move(marks.affected));
     }
 
     std::vector<cache_entry> find(dns_name name, dns_type type, dns_class rclass = dns_class::in) const
@@ -132,23 +135,17 @@ private:
     detail::record_cache_store<time_point> m_store;
     mutable std::shared_mutex m_mutex;
 
+    // RFC 6762 section 10.2: the cache-flush bit must never be set on a shared record, and a PTR is shared.
+    static bool starts_flush(const key_type &key, const mdns_record_variant &rec)
+    {
+        return detail::extract_cache_flush(rec) && key.type != dns_type::ptr;
+    }
+
     std::error_code validate() const noexcept
     {
         if(m_options.goodbye_grace.count() <= 0)
             return std::make_error_code(std::errc::invalid_argument);
         return {};
-    }
-
-    void apply_cache_flush(const key_type &key, const endpoint &origin, time_point now,
-                           std::unique_lock<std::shared_mutex> &lock)
-    {
-        auto marks = detail::mark_cache_flush(m_store.range(key), origin, now, m_options.goodbye_grace);
-        if (!marks.affected.empty() && m_options.on_cache_flush)
-        {
-            lock.unlock();
-            m_options.on_cache_flush(marks.authoritative, std::move(marks.affected));
-            lock.lock();
-        }
     }
 };
 

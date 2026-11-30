@@ -8,7 +8,6 @@
 #include "mdnspp/cache_entry.h"
 
 #include <chrono>
-#include <vector>
 #include <cstdint>
 #include <utility>
 #include <optional>
@@ -27,12 +26,6 @@ struct record_cache_slot
     std::optional<TimePoint> flush_deadline{};
     std::optional<TimePoint> goodbye_deadline{};
     uint64_t generation{0};
-};
-
-struct cache_flush_marks
-{
-    cache_entry authoritative;
-    std::vector<cache_entry> affected;
 };
 
 struct cached_record
@@ -106,34 +99,6 @@ void replace_slot(record_cache_slot<TimePoint> &e, mdns_record_variant rec, endp
     e.inserted_at = now;
     e.flush_deadline.reset();
     e.goodbye_deadline.reset();
-}
-
-template <typename Iterator, typename TimePoint>
-cache_flush_marks mark_cache_flush(std::pair<Iterator, Iterator> range, const endpoint &origin, TimePoint now,
-                                   std::chrono::seconds grace)
-{
-    auto deadline = now + grace;
-    // RFC 6762 section 10.2: records received within the last second are exempt, so that bursts from several
-    // interfaces or co-located responders are not flushed.
-    auto exemption_cutoff = now - std::chrono::seconds(1);
-    cache_flush_marks marks;
-    auto [it, end] = range;
-    for (; it != end; ++it)
-    {
-        auto &entry = it->second;
-        if (entry.origin == origin)
-        {
-            if (entry.cache_flush)
-                marks.authoritative = to_cache_entry(entry, now);
-        }
-        else if (entry.inserted_at <= exemption_cutoff)
-        {
-            if (!entry.flush_deadline || *entry.flush_deadline > deadline)
-                entry.flush_deadline = deadline;
-            marks.affected.push_back(to_cache_entry(entry, now));
-        }
-    }
-    return marks;
 }
 
 }

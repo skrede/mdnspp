@@ -1,5 +1,27 @@
 #include "helpers.h"
 
+namespace {
+
+struct flush_log
+{
+    int32_t calls{0};
+    cache_entry authoritative;
+    std::vector<cache_entry> affected;
+};
+
+cache_options log_flushes(flush_log &log)
+{
+    return cache_options{
+        .on_cache_flush = [&log](const cache_entry &auth, std::vector<cache_entry> flushed) {
+            ++log.calls;
+            log.authoritative = auth;
+            log.affected = std::move(flushed);
+        },
+    };
+}
+
+}
+
 TEST_CASE("cache-flush sets flush_deadline on other-origin entries", "[record_cache][cache_flush]")
 {
     clock_guard cg;
@@ -25,23 +47,43 @@ TEST_CASE("cache-flush sets flush_deadline on other-origin entries", "[record_ca
     CHECK(std::get<record_a>(results[0].record).address_string == "192.168.1.60");
 }
 
-TEST_CASE("cache-flush does not affect same-origin entries", "[record_cache][cache_flush]")
+TEST_CASE("a cache-flush from the same origin flushes its older record with other rdata", "[record_cache][cache_flush]")
 {
     clock_guard cg;
-    record_cache<clock_type> cache;
+    flush_log log;
+    record_cache<clock_type> cache(log_flushes(log));
 
-    cache.insert(make_a_record("myhost.local.", "192.168.1.50", 120), origin_a());
-    cache.insert(make_a_record("myhost.local.", "192.168.1.51", 120), origin_a());
-
-    // Aged past the exemption window, so only the same-origin rule protects them
+    cache.insert(make_a_record("myhost.local.", "192.0.2.1", 120), origin_a());
     clock_type::advance(2s);
-    cache.insert(make_a_record("myhost.local.", "192.168.1.52", 120, dns_class::in, true), origin_a());
+    cache.insert(make_a_record("myhost.local.", "192.0.2.2", 120, dns_class::in, true), origin_a());
+
+    CHECK(log.calls == 1);
+    CHECK(std::get<record_a>(log.authoritative.record).address_string == "192.0.2.2");
+    REQUIRE(log.affected.size() == 1);
+    CHECK(std::get<record_a>(log.affected[0].record).address_string == "192.0.2.1");
+    CHECK(log.affected[0].ttl_remaining <= 1s);
 
     clock_type::advance(1s);
     auto expired = cache.erase_expired();
+    REQUIRE(expired.size() == 1);
+    CHECK(std::get<record_a>(expired[0].record).address_string == "192.0.2.1");
+}
 
-    CHECK(expired.empty());
-    CHECK(cache.find("myhost.local.", dns_type::a).size() == 3);
+TEST_CASE("a cache-flush from the same origin refreshes an identical record instead of flushing it",
+          "[record_cache][cache_flush]")
+{
+    clock_guard cg;
+    bool called = false;
+    record_cache<clock_type> cache(flag_cache_flush(called));
+
+    cache.insert(make_a_record("myhost.local.", "192.0.2.1", 120), origin_a());
+    clock_type::advance(2s);
+    cache.insert(make_a_record("myhost.local.", "192.0.2.1", 120, dns_class::in, true), origin_a());
+
+    auto results = cache.find("myhost.local.", dns_type::a);
+    REQUIRE(results.size() == 1);
+    CHECK(results[0].ttl_remaining == 120s);
+    CHECK_FALSE(called);
 }
 
 TEST_CASE("flushed entry survives during grace period", "[record_cache][cache_flush]")
@@ -86,7 +128,7 @@ TEST_CASE("on_cache_flush callback fires with correct data", "[record_cache][cac
     CHECK(std::get<record_a>(flushed_entries[0].record).address_string == "192.168.1.50");
 }
 
-TEST_CASE("on_cache_flush not fired when no other-origin entries exist", "[record_cache][cache_flush]")
+TEST_CASE("on_cache_flush not fired when no older record of the key exists", "[record_cache][cache_flush]")
 {
     clock_guard cg;
     bool called = false;

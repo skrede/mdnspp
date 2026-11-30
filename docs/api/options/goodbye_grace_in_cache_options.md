@@ -17,7 +17,7 @@ When the library receives an mDNS record with TTL set to 0 (a goodbye announceme
 
 The default of 1 second is the RFC value. Any other value is a departure from it.
 
-The option also sets the deadline that cache-flush handling gives to the records it flushes (RFC 6762 §10.2).
+The option does not affect cache-flush handling: a record flushed by a cache-flush record (RFC 6762 §10.2) always expires one second after the flush, whatever `goodbye_grace` is.
 
 ## Why
 

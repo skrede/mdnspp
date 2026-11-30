@@ -11,6 +11,7 @@
 #include <chrono>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <unordered_map>
 
@@ -28,6 +29,7 @@ public:
 
     record_cache_store()
         : m_entries()
+        , m_generation(0)
     {
     }
 
@@ -39,10 +41,11 @@ public:
             if (record_identity_equal(it->second.record, rec))
             {
                 replace_slot(it->second, std::move(rec), std::move(origin), now);
+                it->second.generation = ++m_generation;
                 return it;
             }
         }
-        return m_entries.emplace(key, new_slot(std::move(rec), std::move(origin), now));
+        return m_entries.emplace(key, new_slot(std::move(rec), std::move(origin), now, ++m_generation));
     }
 
     void goodbye(const record_name_type &key, const mdns_record_variant &rec, TimePoint now, std::chrono::seconds grace)
@@ -93,8 +96,9 @@ public:
 
 private:
     map_type m_entries;
+    uint64_t m_generation;
 
-    static slot_type new_slot(mdns_record_variant rec, endpoint origin, TimePoint now)
+    static slot_type new_slot(mdns_record_variant rec, endpoint origin, TimePoint now, uint64_t generation)
     {
         auto flush = extract_cache_flush(rec);
         auto ttl = extract_ttl(rec);
@@ -104,6 +108,7 @@ private:
             .cache_flush = flush,
             .wire_ttl = ttl,
             .inserted_at = now,
+            .generation = generation,
         };
     }
 };

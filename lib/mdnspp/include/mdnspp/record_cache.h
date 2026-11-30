@@ -19,9 +19,18 @@
 
 namespace mdnspp {
 
+namespace detail {
+
+template <typename Clock>
+struct record_cache_access;
+
+}
+
 template <typename Clock = std::chrono::steady_clock>
 class record_cache
 {
+    friend struct detail::record_cache_access<Clock>;
+
     using time_point = typename Clock::time_point;
     using key_type = detail::record_name_type;
 

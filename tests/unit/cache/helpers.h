@@ -47,6 +47,43 @@ inline record_ptr make_ptr_record(std::string name, std::string ptr_name, uint32
     };
 }
 
+inline record_srv make_srv(std::string name, std::string target, uint16_t port, uint32_t ttl = 120,
+                    uint16_t priority = 0, uint16_t weight = 0)
+{
+    return record_srv{
+        .name = std::move(name),
+        .ttl = ttl,
+        .rclass = dns_class::in,
+        .sender_address = "192.168.1.100",
+        .port = port,
+        .weight = weight,
+        .priority = priority,
+        .srv_name = std::move(target),
+    };
+}
+
+inline record_txt make_txt(std::string name, std::vector<service_txt> entries)
+{
+    return record_txt{
+        .name = std::move(name),
+        .ttl = 120,
+        .rclass = dns_class::in,
+        .sender_address = "192.168.1.100",
+        .entries = std::move(entries),
+    };
+}
+
+inline record_aaaa make_aaaa(std::string name, std::string address, uint32_t ttl = 120)
+{
+    return record_aaaa{
+        .name = std::move(name),
+        .ttl = ttl,
+        .rclass = dns_class::in,
+        .sender_address = "192.168.1.100",
+        .address_string = std::move(address),
+    };
+}
+
 inline cache_options record_expired_into(std::vector<cache_entry> &out)
 {
     return cache_options{

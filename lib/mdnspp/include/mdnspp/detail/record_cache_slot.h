@@ -26,12 +26,20 @@ struct record_cache_slot
     TimePoint inserted_at{};
     std::optional<TimePoint> flush_deadline{};
     std::optional<TimePoint> goodbye_deadline{};
+    uint64_t generation{0};
 };
 
 struct cache_flush_marks
 {
     cache_entry authoritative;
     std::vector<cache_entry> affected;
+};
+
+struct cached_record
+{
+    cache_entry entry;
+    bool flush_pending{false};
+    uint64_t generation{0};
 };
 
 template <typename TimePoint>
@@ -63,6 +71,16 @@ cache_entry to_cache_entry(const record_cache_slot<TimePoint> &e, TimePoint now)
         .wire_ttl = e.wire_ttl,
         .ttl_remaining = remaining,
         .goodbye = e.goodbye_deadline.has_value(),
+    };
+}
+
+template <typename TimePoint>
+cached_record to_cached_record(const record_cache_slot<TimePoint> &e, TimePoint now)
+{
+    return cached_record{
+        .entry = to_cache_entry(e, now),
+        .flush_pending = e.flush_deadline.has_value(),
+        .generation = e.generation,
     };
 }
 

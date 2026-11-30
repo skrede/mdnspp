@@ -163,7 +163,10 @@ txt(std::span<const std::byte> buffer, const record_metadata &meta)
     auto r = make_record_with_header<record_txt>(buffer, meta);
     if(!r)
         return detail::unexpected(mdns_error::parse_error);
-    r->entries = parse_txt_entries(buffer, meta.record_offset, meta.record_offset + meta.record_length);
+    auto entries = parse_txt_entries(buffer, meta.record_offset, meta.record_offset + meta.record_length);
+    if(!entries)
+        return detail::unexpected(mdns_error::parse_error);
+    r->entries = std::move(*entries);
 
     return std::move(*r);
 }

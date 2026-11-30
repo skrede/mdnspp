@@ -55,6 +55,7 @@ TEST_CASE("on_updated fires on TXT record change for live service", "[monitor]")
     monitor_fixture f{update_options(updated)};
     f.watch_and_start({"_http._tcp.local"});
     f.inject(make_ptr_packet("_http._tcp.local", "TxtSvc._http._tcp.local", "txtsvc.local", "10.1.1.1"));
+    test_clock::advance(std::chrono::seconds(2));
 
     f.inject(make_txt_packet("_http._tcp.local", "TxtSvc._http._tcp.local", "txtsvc.local", {{"version", "2"}}));
 

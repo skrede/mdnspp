@@ -152,7 +152,7 @@ TEST_CASE("duplicate addresses in a lookup result are listed once", "[monitor_de
     CHECK(derived.service->ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
 }
 
-TEST_CASE("TXT entries merge in content order with the first occurrence of a key winning", "[monitor_derive]")
+TEST_CASE("the TXT record first in content order is used whole", "[monitor_derive]")
 {
     clock_guard cg;
     records list{make_srv("Svc._http._tcp.local.", "host.local.", 80),
@@ -162,7 +162,7 @@ TEST_CASE("TXT entries merge in content order with the first occurrence of a key
     std::ranges::reverse(list);
     auto backward = derive_inserted(list);
 
-    std::vector<service_txt> expected{{"a", "1"}, {"b", "2"}, {"c", "3"}};
+    std::vector<service_txt> expected{{"a", "1"}, {"b", "2"}};
     CHECK(forward.service->txt_entries == expected);
     CHECK(backward.service->txt_entries == expected);
 }

@@ -79,7 +79,13 @@ struct service_txt
 ```
 
 One RFC 6763 TXT entry. A key-only entry (a boolean attribute) has
-`value == std::nullopt`; `key=` with an empty value has an engaged, empty `value`.
+`value == std::nullopt`; `key=` with an empty value has an engaged, empty `value`. The two are
+different results (RFC 6763 §6.4) and both survive encoding and parsing unchanged.
+
+A TXT string whose length byte runs past the end of the record data makes the whole record a
+parse error: `parse::txt` and `parse::record` return `mdns_error::parse_error`, and the record
+is not delivered to `on_record`, an observer, a monitor or a discovery result. Strings starting
+with `=` and zero-length strings are ignored.
 
 ## Stream output
 

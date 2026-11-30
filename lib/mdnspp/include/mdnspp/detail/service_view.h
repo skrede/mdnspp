@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVICE_VIEW_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVICE_VIEW_H
 
+#include "mdnspp/detail/txt_properties.h"
 #include "mdnspp/detail/record_cache_slot.h"
 
 #include "mdnspp/records.h"
@@ -8,9 +9,9 @@
 #include "mdnspp/resolved_service.h"
 
 #include <tuple>
-#include <ranges>
 #include <string>
 #include <vector>
+#include <utility>
 #include <variant>
 #include <optional>
 #include <algorithm>
@@ -72,29 +73,19 @@ std::vector<std::string> addresses_of(const dns_name &host, dns_type type, Find 
     return addresses;
 }
 
-inline bool txt_precedes(const std::vector<service_txt> &lhs, const std::vector<service_txt> &rhs)
-{
-    return std::ranges::lexicographical_compare(lhs, rhs, [](const service_txt &a, const service_txt &b) {
-        return std::tie(a.key, a.value) < std::tie(b.key, b.value);
-    });
-}
-
+// RFC 6763 section 6.8: "Generally speaking, every DNS-SD service instance has exactly one TXT record." Several cached
+// records are variants, so one is picked whole by a total order on its content that does not depend on arrival.
 template <typename Find>
-std::vector<service_txt> merged_txt(const dns_name &instance, Find &find)
+std::optional<std::vector<service_txt>> picked_txt(const dns_name &instance, Find &find)
 {
-    std::vector<std::vector<service_txt>> lists;
+    std::optional<std::vector<service_txt>> picked;
     for (const auto &cached : records_of<record_txt>(instance, dns_type::txt, find))
-        lists.push_back(std::get<record_txt>(cached.entry.record).entries);
-    std::ranges::sort(lists, txt_precedes);
-
-    std::vector<service_txt> merged;
-    for (const auto &entry : lists | std::views::join)
     {
-        auto same_key = [&](const service_txt &kept) { return kept.key == entry.key; };
-        if (std::ranges::none_of(merged, same_key))
-            merged.push_back(entry);
+        auto candidate = first_occurrences(std::get<record_txt>(cached.entry.record).entries);
+        if (!picked || txt_precedes(candidate, *picked))
+            picked = std::move(candidate);
     }
-    return merged;
+    return picked;
 }
 
 template <typename Find>
@@ -106,7 +97,7 @@ resolved_service service_from(const dns_name &instance, const std::vector<cached
         .instance_name = instance,
         .hostname = srv.srv_name,
         .port = srv.port,
-        .txt_entries = merged_txt(instance, find),
+        .txt_entries = picked_txt(instance, find).value_or(std::vector<service_txt>{}),
         .ipv4_addresses = addresses_of<record_a>(srv.srv_name, dns_type::a, find),
         .ipv6_addresses = addresses_of<record_aaaa>(srv.srv_name, dns_type::aaaa, find),
         .ttl_remaining = anchor.entry.ttl_remaining,

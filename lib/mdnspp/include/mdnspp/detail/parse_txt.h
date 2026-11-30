@@ -1,7 +1,10 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_PARSE_TXT_H
 #define HPP_GUARD_MDNSPP_DETAIL_PARSE_TXT_H
 
+#include "mdnspp/detail/compat.h"
+
 #include "mdnspp/records.h"
+#include "mdnspp/mdns_error.h"
 
 #include <span>
 #include <vector>
@@ -26,9 +29,10 @@ inline service_txt split_txt_entry(std::string_view entry_sv)
     return kv;
 }
 
-// A string that overruns end stops the walk silently. RFC 6763 §6.4: zero-length strings (the canonical empty TXT
-// record is one) and strings starting with '=' (no key) are ignored.
-inline std::vector<service_txt> parse_txt_entries(std::span<const std::byte> buffer, size_t pos, size_t end)
+// RFC 6763 §6.4: zero-length strings (the canonical empty TXT record is one) and strings starting with '=' (no key)
+// are ignored.
+inline expected<std::vector<service_txt>, mdns_error>
+parse_txt_entries(std::span<const std::byte> buffer, size_t pos, size_t end)
 {
     std::vector<service_txt> entries;
 
@@ -38,7 +42,7 @@ inline std::vector<service_txt> parse_txt_entries(std::span<const std::byte> buf
         ++pos;
 
         if(pos + entry_len > end)
-            break;
+            return detail::unexpected(mdns_error::parse_error);
 
         if(entry_len == 0)
             continue;

@@ -1,0 +1,2 @@
+make_subdir_test(resolver_txt_overrun_test resolver/txt_overrun.cpp)
+make_subdir_test(resolver_txt_test resolver/txt.cpp)

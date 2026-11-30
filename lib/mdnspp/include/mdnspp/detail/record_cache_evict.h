@@ -1,0 +1,80 @@
+#ifndef HPP_GUARD_MDNSPP_DETAIL_RECORD_CACHE_EVICT_H
+#define HPP_GUARD_MDNSPP_DETAIL_RECORD_CACHE_EVICT_H
+
+#include "mdnspp/detail/record_cache_slot.h"
+
+#include <string>
+#include <cstddef>
+#include <optional>
+#include <unordered_map>
+
+namespace mdnspp::detail {
+
+struct cache_caps
+{
+    std::size_t total;
+    std::size_t per_origin;
+};
+
+using origin_counts = std::unordered_map<std::string, std::size_t>;
+
+inline bool at_origin_cap(const origin_counts &counts, const std::string &origin, const cache_caps &caps)
+{
+    auto it = counts.find(origin);
+    return it != counts.end() && it->second >= caps.per_origin;
+}
+
+inline bool outranks(const origin_counts::value_type &a, const origin_counts::value_type &b,
+                     const std::string &inserting)
+{
+    if(a.second != b.second)
+        return a.second > b.second;
+    return a.first == inserting || (b.first != inserting && a.first < b.first);
+}
+
+inline std::string largest_origin(const origin_counts &counts, const std::string &inserting)
+{
+    auto best = counts.end();
+    for(auto it = counts.begin(); it != counts.end(); ++it)
+    {
+        if(best == counts.end() || outranks(*it, *best, inserting))
+            best = it;
+    }
+    return best == counts.end() ? inserting : best->first;
+}
+
+inline std::optional<std::string> offending_origin(const origin_counts &counts, const std::string &inserting,
+                                                   const cache_caps &caps, std::size_t size)
+{
+    if(at_origin_cap(counts, inserting, caps))
+        return inserting;
+    if(size >= caps.total)
+        return largest_origin(counts, inserting);
+    return std::nullopt;
+}
+
+template <typename TimePoint>
+bool evicts_before(const record_cache_slot<TimePoint> &a, const record_cache_slot<TimePoint> &b)
+{
+    auto deadline_a = effective_deadline(a);
+    auto deadline_b = effective_deadline(b);
+    return deadline_a != deadline_b ? deadline_a < deadline_b : a.generation < b.generation;
+}
+
+template <typename Map>
+typename Map::iterator soonest_expiring(Map &entries, const std::string &origin)
+{
+    auto victim = entries.end();
+    for(auto it = entries.begin(); it != entries.end(); ++it)
+    {
+        if(it->second.origin.address != origin)
+            continue;
+        if(victim == entries.end() || evicts_before(it->second, victim->second))
+            victim = it;
+    }
+    return victim;
+}
+
+}
+
+#endif

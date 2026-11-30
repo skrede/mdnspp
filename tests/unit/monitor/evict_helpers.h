@@ -1,0 +1,73 @@
+#ifndef HPP_GUARD_MDNSPP_MONITOR_EVICT_HELPERS_H
+#define HPP_GUARD_MDNSPP_MONITOR_EVICT_HELPERS_H
+
+#include "fixture.h"
+
+#include "support/response_packets.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <string>
+#include <vector>
+#include <cstddef>
+#include <cstdint>
+
+namespace {
+
+using std::chrono::seconds;
+using namespace mdnspp::test_support;
+
+constexpr const char *type = "_http._tcp.local";
+constexpr const char *instance = "Held._http._tcp.local";
+constexpr const char *host = "held.local";
+
+struct evict_log
+{
+    loss_log lost;
+    std::size_t found{0};
+    std::size_t updates{0};
+    std::size_t evicted{0};
+    std::size_t expired{0};
+};
+
+inline mdnspp::monitor_options observing(evict_log &log, mdnspp::monitor_mode mode = mdnspp::monitor_mode::observe)
+{
+    mdnspp::monitor_options opts = loss_options(log.lost);
+    opts.mode = mode;
+    opts.on_found = [&log](const mdnspp::resolved_service &) { ++log.found; };
+    opts.on_updated = [&log](const mdnspp::resolved_service &, mdnspp::update_event, mdnspp::dns_type) { ++log.updates; };
+    return opts;
+}
+
+inline mdnspp::cache_options capped_cache(evict_log &log)
+{
+    return mdnspp::cache_options{
+        .on_expired = [&log](std::vector<mdnspp::cache_entry> gone) { log.expired += gone.size(); },
+        .on_evicted = [&log](std::vector<mdnspp::cache_entry> gone) { log.evicted += gone.size(); },
+        .max_entries = 100,
+        .max_entries_per_origin = 4,
+    };
+}
+
+inline mdnspp::cache_options above_total()
+{
+    return mdnspp::cache_options{.max_entries = 10, .max_entries_per_origin = 11};
+}
+
+inline void establish(monitor_fixture &f)
+{
+    f.watch_and_start({type});
+    f.inject(response_packet({ptr_record(type, instance, 100), srv_record(instance, host, 8080, 4500),
+                              txt_record(instance, {}, 4500), a_record(host, "192.0.2.10", 4500)}));
+    REQUIRE(f.mon.services().size() == 1);
+}
+
+inline void evict_the_ptr_with(monitor_fixture &f, uint32_t second_a_ttl)
+{
+    f.inject(response_packet({a_record(host, "192.0.2.11", second_a_ttl, false)}));
+}
+
+}
+
+#endif

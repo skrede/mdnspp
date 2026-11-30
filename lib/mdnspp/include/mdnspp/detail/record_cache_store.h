@@ -3,12 +3,14 @@
 
 #include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/record_cache_slot.h"
+#include "mdnspp/detail/record_cache_evict.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/endpoint.h"
 #include "mdnspp/cache_entry.h"
 
 #include <chrono>
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -27,25 +29,29 @@ public:
     using iterator = typename map_type::iterator;
     using const_iterator = typename map_type::const_iterator;
 
+    struct upsert_result
+    {
+        iterator slot;
+        std::vector<cache_entry> evicted;
+    };
+
     record_cache_store()
         : m_entries()
+        , m_counts()
         , m_generation(0)
     {
     }
 
-    iterator upsert(const record_name_type &key, mdns_record_variant rec, endpoint origin, TimePoint now)
+    upsert_result upsert(const record_name_type &key, mdns_record_variant rec, endpoint origin, TimePoint now,
+                         const cache_caps &caps)
     {
         auto [it, end] = m_entries.equal_range(key);
         for (; it != end; ++it)
         {
             if (record_identity_equal(it->second.record, rec))
-            {
-                replace_slot(it->second, std::move(rec), std::move(origin), now);
-                it->second.generation = ++m_generation;
-                return it;
-            }
+                return refresh(it, std::move(rec), std::move(origin), now, caps);
         }
-        return m_entries.emplace(key, new_slot(std::move(rec), std::move(origin), now, ++m_generation));
+        return add(key, std::move(rec), std::move(origin), now, caps);
     }
 
     void goodbye(const record_name_type &key, const mdns_record_variant &rec, TimePoint now, std::chrono::seconds grace)
@@ -69,7 +75,7 @@ public:
                 continue;
             }
             expired.push_back(to_cache_entry(it->second, now));
-            it = m_entries.erase(it);
+            it = erase_slot(it);
         }
         return expired;
     }
@@ -96,7 +102,58 @@ public:
 
 private:
     map_type m_entries;
+    origin_counts m_counts;
     uint64_t m_generation;
+
+    upsert_result add(const record_name_type &key, mdns_record_variant rec, endpoint origin, TimePoint now,
+                      const cache_caps &caps)
+    {
+        std::vector<cache_entry> evicted;
+        if (auto offender = offending_origin(m_counts, origin.address, caps, m_entries.size()))
+            evicted = evict_from(*offender, now);
+        ++m_counts[origin.address];
+        auto slot = m_entries.emplace(key, new_slot(std::move(rec), std::move(origin), now, ++m_generation));
+        return {slot, std::move(evicted)};
+    }
+
+    upsert_result refresh(iterator it, mdns_record_variant rec, endpoint origin, TimePoint now,
+                          const cache_caps &caps)
+    {
+        std::vector<cache_entry> evicted;
+        if (origin.address != it->second.origin.address)
+        {
+            if (at_origin_cap(m_counts, origin.address, caps))
+                evicted = evict_from(origin.address, now);
+            forget_origin(it->second.origin.address);
+            ++m_counts[origin.address];
+        }
+        replace_slot(it->second, std::move(rec), std::move(origin), now);
+        it->second.generation = ++m_generation;
+        return {it, std::move(evicted)};
+    }
+
+    std::vector<cache_entry> evict_from(const std::string &origin, TimePoint now)
+    {
+        auto victim = soonest_expiring(m_entries, origin);
+        if (victim == m_entries.end())
+            return {};
+        std::vector<cache_entry> evicted{to_cache_entry(victim->second, now)};
+        erase_slot(victim);
+        return evicted;
+    }
+
+    iterator erase_slot(iterator it)
+    {
+        forget_origin(it->second.origin.address);
+        return m_entries.erase(it);
+    }
+
+    void forget_origin(const std::string &origin)
+    {
+        auto it = m_counts.find(origin);
+        if (it != m_counts.end() && --it->second == 0)
+            m_counts.erase(it);
+    }
 
     static slot_type new_slot(mdns_record_variant rec, endpoint origin, TimePoint now, uint64_t generation)
     {

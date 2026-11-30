@@ -4,6 +4,7 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/service_view.h"
+#include "mdnspp/detail/monitor_holds.h"
 #include "mdnspp/detail/monitor_events.h"
 #include "mdnspp/detail/monitor_lookup.h"
 #include "mdnspp/detail/locked_snapshot.h"
@@ -39,6 +40,7 @@ public:
         , m_forget_cb(std::move(forget_cb))
         , m_lookup(cache, schedule)
         , m_published()
+        , m_holds()
         , m_snapshot()
     {
     }
@@ -51,12 +53,14 @@ public:
         commit(std::move(events));
     }
 
-    void expire(const std::vector<cache_entry> &expired)
+    void expire(const std::vector<cache_entry> &expired) { reconcile(touch_expired_all(expired, m_lookup)); }
+
+    void evicted(const std::vector<cache_entry> &gone) { m_holds.hold_evicted(gone, m_published, Clock::now()); }
+
+    void release_holds()
     {
-        touched_instances touched;
-        for(const auto &entry : expired)
-            touch_expired(touched, entry, m_lookup);
-        reconcile(touched);
+        if(auto touched = touch_all(m_holds.take_released(Clock::now())); !touched.empty())
+            reconcile(touched);
     }
 
     void drop_type(const dns_name &type)
@@ -66,16 +70,15 @@ public:
             m_forget_cb(instance);
         for(const auto &instance : m_published.instances_of(type))
         {
+            if(m_holds.drop(instance))
+                m_forget_cb(instance);
             if(auto gone = m_published.erase(instance))
                 queue_lost(events, std::move(gone->last_known), loss_reason::unwatched);
         }
         commit(std::move(events));
     }
 
-    bool tracks(const dns_name &instance) const
-    {
-        return m_published.find(instance) || m_lookup.type_of(instance);
-    }
+    bool tracks(const dns_name &instance) const { return m_published.find(instance) || m_lookup.type_of(instance); }
 
     const monitor_lookup<Clock> &lookup() const noexcept { return m_lookup; }
 
@@ -87,6 +90,7 @@ private:
     forget_callback m_forget_cb;
     monitor_lookup<Clock> m_lookup;
     monitor_published m_published;
+    monitor_holds<Clock> m_holds;
     locked_snapshot<resolved_service> m_snapshot;
 
     void commit(std::vector<monitor_event> events)
@@ -111,6 +115,8 @@ private:
 
     void reconcile_instance(const instance_touch &touch, std::vector<monitor_event> &events)
     {
+        if(m_holds.held(touch.instance, Clock::now()))
+            return;
         auto type = type_for(touch.instance);
         if(!type)
             return;

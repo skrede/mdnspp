@@ -51,6 +51,14 @@ private:
     std::unordered_map<dns_name, std::size_t> m_index;
 };
 
+inline touched_instances touch_all(const std::vector<dns_name> &instances)
+{
+    touched_instances touched;
+    for(const auto &instance : instances)
+        touched.touch(instance);
+    return touched;
+}
+
 template <typename Clock>
 void touch_targeting(touched_instances &touched, const dns_name &host, const monitor_lookup<Clock> &lookup)
 {
@@ -97,6 +105,15 @@ void touch_expired(touched_instances &touched, const cache_entry &entry, const m
         else
             touch_targeting(touched, r.name, lookup);
     }, entry.record);
+}
+
+template <typename Clock>
+touched_instances touch_expired_all(const std::vector<cache_entry> &expired, const monitor_lookup<Clock> &lookup)
+{
+    touched_instances touched;
+    for(const auto &entry : expired)
+        touch_expired(touched, entry, lookup);
+    return touched;
 }
 
 }

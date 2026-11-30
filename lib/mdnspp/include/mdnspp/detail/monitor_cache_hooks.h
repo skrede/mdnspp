@@ -9,15 +9,21 @@
 
 namespace mdnspp::detail {
 
-template <typename Expired>
-cache_options wrap_cache_options(cache_options user, Expired &&on_expired)
+// The monitor handles a batch before the user's callback sees it.
+template <typename Reconciler>
+cache_options wrap_cache_options(cache_options user, Reconciler &reconciler)
 {
-    user.on_expired = [monitor = std::forward<Expired>(on_expired),
-                       user_cb = std::move(user.on_expired)](std::vector<cache_entry> expired) mutable
+    user.on_expired = [&reconciler, user_cb = std::move(user.on_expired)](std::vector<cache_entry> expired) mutable
     {
-        monitor(expired);
+        reconciler.expire(expired);
         if(user_cb)
             user_cb(std::move(expired));
+    };
+    user.on_evicted = [&reconciler, user_cb = std::move(user.on_evicted)](std::vector<cache_entry> evicted) mutable
+    {
+        reconciler.evicted(evicted);
+        if(user_cb)
+            user_cb(std::move(evicted));
     };
     return user;
 }

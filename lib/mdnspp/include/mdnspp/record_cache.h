@@ -6,6 +6,7 @@
 #include "mdnspp/cache_entry.h"
 #include "mdnspp/cache_options.h"
 
+#include "mdnspp/detail/cache_validate.h"
 #include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/record_cache_slot.h"
 #include "mdnspp/detail/record_cache_flush.h"
@@ -40,7 +41,7 @@ public:
         : m_options(std::move(opts))
         , m_store()
     {
-        if(auto ec = validate(); ec)
+        if(auto ec = detail::validate_cache_options(m_options); ec)
             throw std::system_error(ec);
     }
 
@@ -48,9 +49,9 @@ public:
         : m_options(std::move(opts))
         , m_store()
     {
-        ec = validate();
+        ec = detail::validate_cache_options(m_options);
         if(ec)
-            m_options.goodbye_grace = std::chrono::seconds(1);
+            detail::clamp_cache_options(m_options);
     }
 
     ~record_cache() = default;
@@ -74,15 +75,12 @@ public:
             return;
         }
 
-        auto generation = m_store.upsert(key, std::move(rec), std::move(origin), now)->second.generation;
-        if (!flush)
-            return;
-
-        auto marks = detail::mark_cache_flush(m_store.range(key), generation, now);
+        auto stored = m_store.upsert(key, std::move(rec), std::move(origin), now, caps());
+        auto marks = flush ? detail::mark_cache_flush(m_store.range(key), stored.slot->second.generation, now)
+                           : detail::cache_flush_marks{};
         lock.unlock();
 
-        if (!marks.affected.empty() && m_options.on_cache_flush)
-            m_options.on_cache_flush(marks.authoritative, std::move(marks.affected));
+        notify(std::move(stored.evicted), std::move(marks));
     }
 
     std::vector<cache_entry> find(dns_name name, dns_type type, dns_class rclass = dns_class::in) const
@@ -141,11 +139,17 @@ private:
         return detail::extract_cache_flush(rec) && key.type != dns_type::ptr;
     }
 
-    std::error_code validate() const noexcept
+    detail::cache_caps caps() const noexcept
     {
-        if(m_options.goodbye_grace.count() <= 0)
-            return std::make_error_code(std::errc::invalid_argument);
-        return {};
+        return {m_options.max_entries, m_options.max_entries_per_origin};
+    }
+
+    void notify(std::vector<cache_entry> evicted, detail::cache_flush_marks marks)
+    {
+        if (!evicted.empty() && m_options.on_evicted)
+            m_options.on_evicted(std::move(evicted));
+        if (!marks.affected.empty() && m_options.on_cache_flush)
+            m_options.on_cache_flush(marks.authoritative, std::move(marks.affected));
     }
 };
 

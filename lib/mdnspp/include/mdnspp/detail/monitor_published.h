@@ -53,6 +53,8 @@ public:
         return erased;
     }
 
+    const std::map<dns_name, published_instance> &entries() const noexcept { return m_instances; }
+
     std::vector<dns_name> instances_of(const dns_name &type) const
     {
         std::vector<dns_name> instances;

@@ -39,9 +39,9 @@ protected:
         , m_opts(std::move(opts))
         , m_on_done()
         , m_cache_ec()
-        , m_cache(wrap_cache_options(std::move(copts), [this](auto &gone) { m_reconciler.expire(gone); }), m_cache_ec)
+        , m_cache(wrap_cache_options(std::move(copts), m_reconciler), m_cache_ec)
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
-                    this->m_alive)
+                    this->m_alive, [this] { m_reconciler.release_holds(); })
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, refresh_hook(), forget_hook())
         , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
     {
@@ -54,9 +54,9 @@ protected:
         , m_opts(std::move(opts))
         , m_on_done()
         , m_cache_ec()
-        , m_cache(wrap_cache_options(std::move(copts), [this](auto &gone) { m_reconciler.expire(gone); }), m_cache_ec)
+        , m_cache(wrap_cache_options(std::move(copts), m_reconciler), m_cache_ec)
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
-                    this->m_alive)
+                    this->m_alive, [this] { m_reconciler.release_holds(); })
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, refresh_hook(), forget_hook())
         , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
     {

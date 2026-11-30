@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_QUERIER_H
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_QUERIER_H
 
+#include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/query_backoff.h"
 #include "mdnspp/detail/monitor_queries.h"
@@ -37,7 +38,7 @@ public:
 
     monitor_querier(executor_type ex, socket_type &socket, const endpoint &destination, record_cache<Clock> &cache,
                     monitor_options &opts, const mdns_options &mdns_opts, const std::atomic<bool> &stopped,
-                    const std::shared_ptr<bool> &alive)
+                    const std::shared_ptr<bool> &alive, move_only_function<void()> sweep_cb)
         : m_rng(std::random_device{}())
         , m_timer(ex)
         , m_socket(socket)
@@ -49,6 +50,7 @@ public:
         , m_schedule()
         , m_stopped(stopped)
         , m_alive(alive)
+        , m_sweep_cb(std::move(sweep_cb))
     {
     }
 
@@ -131,6 +133,7 @@ private:
     monitor_schedule<Clock> m_schedule;
     const std::atomic<bool> &m_stopped;
     const std::shared_ptr<bool> &m_alive;
+    move_only_function<void()> m_sweep_cb;
 
     // Expired records are swept on every tick, in every mode.
     void on_tick()
@@ -138,6 +141,7 @@ private:
         if(m_stopped.load(std::memory_order_acquire))
             return;
         m_cache.erase_expired();
+        m_sweep_cb();
         auto now = Clock::now();
         for(const auto &type : m_schedule.take_due_watches(m_opts.mode, now, m_mdns_opts))
             send_ptr_query(type);

@@ -126,7 +126,10 @@ private:
             return;
         auto type = type_for(touch.instance);
         if(!type)
+        {
+            m_forget_cb(touch.instance);
             return;
+        }
         auto derived = derive(*type, touch.instance);
         bool was_visible = visible(touch.instance);
         track_refresh(touch, derived);

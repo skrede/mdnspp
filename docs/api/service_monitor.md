@@ -129,7 +129,7 @@ Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unw
 std::vector<resolved_service> services() const;
 ```
 
-Returns a snapshot of all currently-resolved services. Thread-safe via a mutex-guarded `shared_ptr` copy (the lock is held only long enough to copy the pointer). Always returns a consistent, immutable vector. Empty before any services are discovered. An instance whose SRV record left while its PTR stayed is not listed until the SRV returns. The snapshot is updated before the callbacks of a change run, so a callback sees the state its event describes (see the [event contract](monitor_options.md#event-contract)).
+Returns a snapshot of all currently-resolved services. Thread-safe via a mutex-guarded `shared_ptr` copy (the lock is held only long enough to copy the pointer). Always returns a consistent, immutable vector. Empty before any services are discovered. An instance whose SRV record left while its PTR stayed is not listed until the SRV returns, and it can be listed again before an address record of its target is cached, with empty address lists. The snapshot is updated before the callbacks of a change run, so a callback sees the state its event describes (see the [event contract](monitor_options.md#event-contract)).
 
 The returned [`resolved_service`](resolved_service.md) values include `wire_ttl` and `ttl_remaining` populated from the SRV record's cached entry, reflecting how much TTL remains at the time `services()` is called.
 

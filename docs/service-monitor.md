@@ -152,7 +152,8 @@ The snapshot is safe to read from any thread without holding any lock &mdash; it
 uses a mutex-guarded `shared_ptr` swap internally. It is updated before the
 callbacks of a change run, so a callback that calls `services()` sees the
 state its event describes. An instance whose SRV record is gone is not listed
-until the SRV returns.
+until the SRV returns, and it can then be listed with no address until an
+address record of its target is cached.
 
 ### State derived from the cache
 

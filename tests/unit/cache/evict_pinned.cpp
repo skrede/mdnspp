@@ -32,6 +32,19 @@ void pin_name(record_cache<clock_type> &cache, const std::string &pinned, pin_pr
     });
 }
 
+cache_options reentrant_options(const std::unique_ptr<record_cache<clock_type>> &cache, std::size_t &sees_inserted)
+{
+    return cache_options{
+        .on_evicted = [&](std::vector<cache_entry>) {
+            (void)cache->snapshot();
+            if(!cache->find("last.local.", dns_type::a).empty())
+                ++sees_inserted;
+        },
+        .max_entries = 100,
+        .max_entries_per_origin = 3,
+    };
+}
+
 void fill_three(record_cache<clock_type> &cache, uint32_t keep_ttl)
 {
     cache.insert(make_a_record("keep.local.", "10.0.0.1", keep_ttl), origin_a());
@@ -106,16 +119,7 @@ TEST_CASE("the pinned predicate runs once at a time and the callbacks after it m
     pin_probe probe;
     std::size_t sees_inserted = 0;
     std::unique_ptr<record_cache<clock_type>> cache;
-    cache_options opts{
-        .on_evicted = [&](std::vector<cache_entry>) {
-            (void)cache->snapshot();
-            if(!cache->find("last.local.", dns_type::a).empty())
-                ++sees_inserted;
-        },
-        .max_entries = 100,
-        .max_entries_per_origin = 3,
-    };
-    cache = std::make_unique<record_cache<clock_type>>(std::move(opts));
+    cache = std::make_unique<record_cache<clock_type>>(reentrant_options(cache, sees_inserted));
     pin_name(*cache, "keep.local.", probe);
 
     fill_three(*cache, 10);

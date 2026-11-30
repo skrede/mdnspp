@@ -111,7 +111,7 @@ The cache ignores the bit on a PTR record, so a cache-flush announcement can nev
 
 ### SRV removal and return
 
-When the SRV record of a published instance leaves (it expired, or its goodbye ran out) while the PTR stays, `on_updated(last_known, update_event::removed, dns_type::srv)` fires with the state being removed, and the instance leaves `services()`. The instance stays published without being listed. When an SRV record returns, `on_updated(state, update_event::added, dns_type::srv)` fires with the new state and the instance is listed again; `on_found` does not fire a second time.
+When the SRV record of a published instance leaves (it expired, or its goodbye ran out) while the PTR stays, `on_updated(last_known, update_event::removed, dns_type::srv)` fires with the state being removed, and the instance leaves `services()`. The instance stays published without being listed. When an SRV record returns, `on_updated(state, update_event::added, dns_type::srv)` fires with the new state and the instance is listed again; `on_found` does not fire a second time. When no address record of the SRV target is cached at that moment, the state carries no address, and the address follows as `on_updated(state, update_event::added, dns_type::a)` (or `aaaa`) once it is cached. Only `on_found` guarantees an address.
 
 ### Order and payload
 

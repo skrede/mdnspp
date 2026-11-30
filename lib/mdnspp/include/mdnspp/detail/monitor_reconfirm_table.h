@@ -46,8 +46,6 @@ public:
         std::erase_if(m_entries, [&](const auto &item) { return item.second.type == type; });
     }
 
-    bool active(const dns_name &instance) const { return m_entries.contains(instance); }
-
     std::vector<dns_name> disputed(const dns_name &type) const
     {
         std::vector<dns_name> instances;

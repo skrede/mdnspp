@@ -1,5 +1,7 @@
 #include "fixture.h"
 
+#include "support/response_packets.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
@@ -111,4 +113,20 @@ TEST_CASE("refresh schedules are pruned on exhaustion and SRV expiry",
     }
 
     schedule_erase_sections(f);
+}
+
+TEST_CASE("refresh schedules are dropped when the PTR of an unresolved instance expires",
+          "[monitor][scheduler][pruning]")
+{
+    using namespace mdnspp::test_support;
+    monitor_fixture f{found_options(mdnspp::monitor_mode::ttl_refresh), slow_backoff_refresh()};
+    f.watch_and_start({"_http._tcp.local"});
+
+    f.inject(response_packet({ptr_record("_http._tcp.local", "Partial._http._tcp.local", 5),
+                              srv_record("Partial._http._tcp.local", "partial.local", 8080, 4500)}));
+    CHECK(f.mon.refresh_schedule_count_for_test() == 1);
+
+    f.run_scheduler_for(std::chrono::seconds{7});
+    CHECK(f.mon.refresh_schedule_count_for_test() == 0);
+    CHECK(f.mon.services().empty());
 }

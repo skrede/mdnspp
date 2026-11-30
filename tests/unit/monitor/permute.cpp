@@ -92,10 +92,13 @@ void check_all_equal(const std::vector<outcome> &outcomes)
 
 TEST_CASE("for_each_order visits every order of four items exactly once", "[monitor][permute]")
 {
-    std::set<std::vector<int>> seen;
+    std::set<std::vector<int32_t>> seen;
     std::size_t calls = 0;
 
-    for_each_order(std::vector<int>{1, 2, 3, 4}, [&](const std::vector<int> &order) { seen.insert(order); ++calls; });
+    for_each_order(std::vector<int32_t>{1, 2, 3, 4}, [&](const std::vector<int32_t> &order) {
+        seen.insert(order);
+        ++calls;
+    });
 
     CHECK(calls == 24);
     CHECK(seen.size() == 24);
@@ -103,12 +106,12 @@ TEST_CASE("for_each_order visits every order of four items exactly once", "[moni
 
 TEST_CASE("for_each_order samples above six items with a reproducible seed", "[monitor][permute]")
 {
-    std::vector<std::vector<int>> first;
-    std::vector<std::vector<int>> second;
-    std::vector<int> items{1, 2, 3, 4, 5, 6, 7};
+    std::vector<std::vector<int32_t>> first;
+    std::vector<std::vector<int32_t>> second;
+    std::vector<int32_t> items{1, 2, 3, 4, 5, 6, 7};
 
-    for_each_order(items, [&](const std::vector<int> &order) { first.push_back(order); }, 20, 7);
-    for_each_order(items, [&](const std::vector<int> &order) { second.push_back(order); }, 20, 7);
+    for_each_order(items, [&](const std::vector<int32_t> &order) { first.push_back(order); }, 20, 7);
+    for_each_order(items, [&](const std::vector<int32_t> &order) { second.push_back(order); }, 20, 7);
 
     CHECK(first.size() == 20);
     CHECK(first == second);

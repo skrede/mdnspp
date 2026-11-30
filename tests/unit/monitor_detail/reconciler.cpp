@@ -108,3 +108,18 @@ TEST_CASE("drop_type fires on_lost with reason unwatched after publishing, and f
     CHECK(rig.rec.services().empty());
     CHECK(rig.forgets == lines{instance_name});
 }
+
+TEST_CASE("an instance that never resolved forgets its refresh schedule when its PTR expires",
+          "[monitor_reconciler]")
+{
+    reconcile_rig rig;
+    rig.watch(service_type);
+    rig.receive({make_ptr_record(service_type, instance_name, 5), make_srv(instance_name, "host.local.", 8080, 4500)});
+    CHECK(rig.refreshes == lines{instance_name + " 4500"});
+    CHECK(rig.forgets.empty());
+
+    rig.advance_and_sweep(6s);
+
+    CHECK(rig.forgets == lines{instance_name});
+    CHECK(rig.log.empty());
+}

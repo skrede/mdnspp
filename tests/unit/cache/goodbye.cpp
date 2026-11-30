@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+#include <cstdint>
+
 TEST_CASE("a goodbye never extends the remaining lifetime of a cached record", "[record_cache][goodbye]")
 {
     clock_guard cg;
@@ -89,7 +91,7 @@ TEST_CASE("a goodbye with the cache-flush bit flushes no other record of its key
     cache.insert(make_a_record("myhost.local.", "192.0.2.2", 0, dns_class::in, true), origin_a());
 
     CHECK_FALSE(flushed);
-    int untouched = 0;
+    int32_t untouched = 0;
     for (const auto &entry : cache.find("myhost.local.", dns_type::a))
     {
         if (std::get<record_a>(entry.record).address_string != "192.0.2.1")

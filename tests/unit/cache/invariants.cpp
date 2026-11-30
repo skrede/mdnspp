@@ -38,9 +38,9 @@ private:
     std::mt19937 m_rng;
     record_cache<clock_type> m_cache;
 
-    int draw(int low, int high)
+    int32_t draw(int32_t low, int32_t high)
     {
-        return std::uniform_int_distribution<int>(low, high)(m_rng);
+        return std::uniform_int_distribution<int32_t>(low, high)(m_rng);
     }
 
     endpoint pick_origin()
@@ -66,7 +66,7 @@ private:
 
     void step()
     {
-        int roll = draw(0, 99);
+        int32_t roll = draw(0, 99);
         if(roll < 55)
             insert_positive();
         else if(roll < 75)

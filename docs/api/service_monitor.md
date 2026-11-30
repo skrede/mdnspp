@@ -77,9 +77,9 @@ void async_start(monitor_completion_handler on_done = {});
 Begins receiving mDNS multicast traffic and, depending on the configured [`monitor_mode`](monitor_options.md#monitor_mode), issues automatic discovery queries for watched service types. Only records carried in response packets (QR=1) feed the cache; known-answer lists and probe proposals in query packets are ignored.
 
 - The `on_done` handler fires once with `std::error_code{}` when `stop()` is called — stopping is the monitor's natural completion. May be empty.
-- In `discover` mode: issues per-type PTR queries, each watch on its own exponential-backoff schedule per RFC 6762 §5.2 (a fire point for one watch never triggers a premature query for another), and schedules TTL refresh queries at 80/85/90/95% of each record's wire TTL (`mdns_options::ttl_refresh_thresholds`). Reconfirms an instance whose SRV record expired.
-- In `ttl_refresh` mode: refreshes cached records proactively and reconfirms an instance whose SRV record expired, but does not issue discovery queries.
-- In `observe` mode: passively accumulates records from overheard multicast traffic only. Nothing is transmitted, so it never reconfirms.
+- In `discover` mode: issues per-type PTR queries, each watch on its own exponential-backoff schedule per RFC 6762 §5.2 (a fire point for one watch never triggers a premature query for another), and schedules TTL refresh queries at 80/85/90/95% of each record's wire TTL (`mdns_options::ttl_refresh_thresholds`). Reconfirms an instance whose SRV record expired and asks for the records an instance is missing (see [Follow-up queries](#follow-up-queries)).
+- In `ttl_refresh` mode: refreshes cached records proactively, reconfirms an instance whose SRV record expired and asks for the records an instance is missing, but does not issue discovery queries.
+- In `observe` mode: passively accumulates records from overheard multicast traffic only. Nothing is transmitted, so it never reconfirms and sends no follow-up queries.
 
 `async_start` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running monitor is unaffected.
 
@@ -186,15 +186,16 @@ const socket_type& socket() const noexcept;
 void        tick_expired_for_test();
 timer_type& scheduler_timer_for_test() noexcept;
 std::size_t refresh_schedule_count_for_test() const noexcept;
+std::size_t follow_up_count_for_test() const noexcept;
 std::size_t tc_chain_count_for_test() const noexcept;
 void        fire_tc_chains_for_test();
 ```
 
-Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock_policy`); call them from the executor thread. `tick_expired_for_test()` evicts expired cache entries now, which fires the same loss and update callbacks as the periodic sweep. `scheduler_timer_for_test()` is the timer that drives the query schedule and the expiry sweep; it is armed for at most a second at a time, so the scheduler wakes at least once a second to sweep expired records. `refresh_schedule_count_for_test()` is the number of instances with a pending TTL-refresh schedule; `tc_chain_count_for_test()` the number of in-flight known-answer continuation chains (RFC 6762 §7.2). `fire_tc_chains_for_test()` fires every in-flight continuation timer once and is only instantiable with a timer that exposes `fire()`.
+Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock_policy`); call them from the executor thread. `tick_expired_for_test()` evicts expired cache entries now, which fires the same loss and update callbacks as the periodic sweep. `scheduler_timer_for_test()` is the timer that drives the query schedule and the expiry sweep; it is armed for at most a second at a time, so the scheduler wakes at least once a second to sweep expired records. `refresh_schedule_count_for_test()` is the number of instances with a pending TTL-refresh schedule; `follow_up_count_for_test()` the number of follow-up questions the monitor still keeps (at most 256); `tc_chain_count_for_test()` the number of in-flight known-answer continuation chains (RFC 6762 §7.2). `fire_tc_chains_for_test()` fires every in-flight continuation timer once and is only instantiable with a timer that exposes `fire()`.
 
 ### Error reporting
 
-Fire-and-forget send failures and fatal receive errors are reported through the `monitor_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site: `"receive"` (receive loop), `"query send"` (a PTR query, an instance query, whether explicit or a TTL refresh, or one of their known-answer continuation packets). Without a handler, these errors are silently ignored.
+Fire-and-forget send failures and fatal receive errors are reported through the `monitor_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site: `"receive"` (receive loop), `"query send"` (a PTR query, an instance query, whether explicit or a TTL refresh, a follow-up query, or one of their known-answer continuation packets). Without a handler, these errors are silently ignored.
 
 ## Expiry and reconfirm
 
@@ -211,6 +212,32 @@ The same happens when an eviction hold ends with the SRV record still missing; s
 - Ten seconds after the start, if no SRV record of the instance exists and the PTR is still cached, the PTR is removed from the cache (an `on_expired` supplied in `copts` receives it) and the monitor reports `on_lost(loss_reason::timeout)`. A responder that died without a goodbye is therefore lost about its SRV TTL plus ten seconds after its last refresh, not after its PTR TTL.
 - A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving the cache, or `unwatch()` ends the reconfirm. An SRV goodbye does not start one: it is reported as the SRV's removal and the instance waits for its PTR.
 - `observe` mode never transmits, so it never reconfirms; its `on_lost` waits for the PTR's expiry or goodbye.
+
+## Follow-up queries
+
+A responder may leave out the records that complete an instance. RFC 6763 §12 does not allow a client to depend on them:
+
+> Clients MUST be capable of functioning correctly with DNS servers (and Multicast DNS Responders) that fail to generate these additional records automatically, by issuing subsequent queries for any further record(s) they require.
+
+In `ttl_refresh` and `discover` mode the monitor asks for what is missing. After each response, for every instance that a PTR of a watched type names:
+
+- without an SRV record, it asks for the SRV record of the instance;
+- without a TXT record, it asks for the TXT record of the instance (every instance has one, RFC 6763 §6), including an instance that is otherwise complete;
+- with an SRV record whose target has no cached address, it asks for the A and AAAA records of the target, never of the instance name.
+
+The timing follows RFC 6762 §5.2:
+
+> Therefore, when retransmitting Multicast DNS queries to implement this kind of continuous monitoring, the interval between the first two queries MUST be at least one second, the intervals between successive queries MUST increase by at least a factor of two, and the querier MUST implement Known-Answer Suppression, as described below in Section 7.1.
+
+- The first question of an instance goes out after the first-query delay, a random time between `mdns_options::response_delay_min` and `response_delay_max` (20 to 120 ms by default). All questions that one response created share that delay.
+- The next questions follow one, two and four seconds later, so a question goes out at most four times, at about 0, 1, 3 and 7 seconds. The spacing is fixed and does not follow `mdns_options::initial_interval`. A later send can go out up to one sweep late.
+- Every question due at one moment is packed with the others into as few queries as `mdns_options::max_query_payload` allows, each question once even when several instances share it (the address questions of instances on one host). A query carries the cached records that answer its questions as known answers when more than `ka_suppression_fraction` of their TTL remains (RFC 6762 §7.1), continued in truncated packets as in RFC 6762 §7.2. A response with a hundred PTR records and nothing else therefore costs a handful of queries, not one per instance.
+- A question stops as soon as the record is cached or the instance stops being tracked (its PTR expired or received a goodbye, the type was unwatched). A question that was sent four times without an answer is given up silently: it fires no event and reports no error, the instance stays unlisted, and a later answer that completes it lists it as usual. A PTR that arrives again does not start the questions anew.
+- At most 256 questions are pending. When more instances need questions, the rest wait until a slot frees and are scheduled at the next response that touches their instance.
+- An instance that lost its SRV by expiry is asked for its SRV while the PTR reconfirm runs; a PTR answer without an SRV leaves it unlisted until the SRV arrives.
+- `observe` mode sends no follow-up queries.
+
+The monitor does not suppress a question because another host asked the same question a moment earlier (RFC 6762 §7.3, duplicate question suppression); it sends its own.
 
 ## Records the monitor caches
 

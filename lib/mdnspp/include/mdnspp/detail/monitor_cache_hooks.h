@@ -9,17 +9,25 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <optional>
 
 namespace mdnspp::detail {
 
-template <typename Reconciler, typename Reconfirm>
-move_only_function<void()> make_sweep_hook(Reconciler &reconciler, Reconfirm &reconfirm)
+template <typename Reconciler, typename Reconfirm, typename FollowUps>
+move_only_function<void()> make_sweep_hook(Reconciler &reconciler, Reconfirm &reconfirm, FollowUps &follow_ups)
 {
-    return [&reconciler, &reconfirm]
+    return [&reconciler, &reconfirm, &follow_ups]
     {
         reconciler.release_holds();
         reconfirm.on_sweep();
+        follow_ups.on_sweep();
     };
+}
+
+template <typename FollowUps>
+move_only_function<std::optional<typename FollowUps::time_point>()> make_due_hook(const FollowUps &follow_ups)
+{
+    return [&follow_ups] { return follow_ups.next_due(); };
 }
 
 template <typename Querier>

@@ -43,6 +43,15 @@ inline std::chrono::milliseconds initial_query_delay(std::mt19937 &rng, const md
     return std::chrono::milliseconds(dist(rng));
 }
 
+inline mdns_options fixed_query_spacing()
+{
+    mdns_options spacing;
+    spacing.initial_interval = std::chrono::seconds(1);
+    spacing.backoff_multiplier = 2.0;
+    spacing.max_interval = std::chrono::seconds(10);
+    return spacing;
+}
+
 }
 
 #endif

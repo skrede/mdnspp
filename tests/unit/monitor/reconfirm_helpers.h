@@ -3,6 +3,7 @@
 
 #include "fixture.h"
 
+#include "support/query_packets.h"
 #include "support/response_packets.h"
 
 #include "mdnspp/testing/mock_socket.h"
@@ -12,6 +13,7 @@
 #include <vector>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <algorithm>
 #include <string_view>
 
@@ -99,6 +101,19 @@ inline void start_expiring(monitor_fixture &f, std::string_view label = "Alpha")
     f.socket().clear_sent();
 }
 
+inline bool asks_ptr(const mdnspp::testing::sent_packet &packet)
+{
+    auto query = decode_query(packet.data);
+    return std::ranges::any_of(query.questions, [](const sent_question &q) { return q.type == mdnspp::dns_type::ptr; });
+}
+
+inline std::vector<mdnspp::testing::sent_packet> ptr_queries(monitor_fixture &f)
+{
+    std::vector<mdnspp::testing::sent_packet> packets;
+    std::ranges::copy_if(f.socket().sent_packets(), std::back_inserter(packets), asks_ptr);
+    return packets;
+}
+
 inline std::vector<test_clock::time_point> record_sends(monitor_fixture &f, milliseconds total)
 {
     std::vector<test_clock::time_point> times;
@@ -108,7 +123,10 @@ inline std::vector<test_clock::time_point> record_sends(monitor_fixture &f, mill
     {
         f.fire_after(std::max(f.timer().last_duration(), milliseconds{1}));
         for(; seen < f.socket().sent_packets().size(); ++seen)
-            times.push_back(test_clock::now());
+        {
+            if(asks_ptr(f.socket().sent_packets()[seen]))
+                times.push_back(test_clock::now());
+        }
     }
     return times;
 }

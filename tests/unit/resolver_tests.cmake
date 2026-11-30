@@ -13,3 +13,5 @@ make_subdir_test(resolver_validation_queries_test resolver/validation_queries.cp
 make_inproc_subdir_test(resolver_nic_validation_test resolver/nic_validation.cpp)
 make_subdir_test(resolver_instance_query_test resolver/instance_query.cpp)
 make_subdir_test(resolver_instance_packets_test resolver/instance_query_packets.cpp)
+make_subdir_test(resolver_follow_up_test resolver/follow_up.cpp)
+make_subdir_test(resolver_follow_up_caps_test resolver/follow_up_caps.cpp)

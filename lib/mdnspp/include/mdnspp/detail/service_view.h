@@ -22,6 +22,7 @@ namespace mdnspp::detail {
 struct derived_instance
 {
     bool ptr_present{false};
+    bool txt_present{false};
     std::optional<resolved_service> service{};
 };
 
@@ -124,6 +125,7 @@ derived_instance derive_instance(const dns_name &type, const dns_name &instance,
 {
     derived_instance derived;
     derived.ptr_present = ptr_names_instance(type, instance, find);
+    derived.txt_present = picked_txt(instance, find).has_value();
     derived.service = service_from(instance, find);
     return derived;
 }

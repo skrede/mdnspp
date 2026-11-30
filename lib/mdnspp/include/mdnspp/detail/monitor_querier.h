@@ -25,6 +25,7 @@
 #include <vector>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <system_error>
 
@@ -37,10 +38,12 @@ public:
     using executor_type = typename P::executor_type;
     using socket_type = typename P::socket_type;
     using timer_type = typename P::timer_type;
+    using time_point = typename Clock::time_point;
+    using due_callback = move_only_function<std::optional<time_point>()>;
 
     monitor_querier(executor_type ex, socket_type &socket, const endpoint &destination, record_cache<Clock> &cache,
                     monitor_options &opts, const mdns_options &mdns_opts, const std::atomic<bool> &stopped,
-                    const std::shared_ptr<bool> &alive, move_only_function<void()> sweep_cb)
+                    const std::shared_ptr<bool> &alive, move_only_function<void()> sweep_cb, due_callback due_cb)
         : m_rng(std::random_device{}())
         , m_timer(ex)
         , m_socket(socket)
@@ -53,6 +56,7 @@ public:
         , m_stopped(stopped)
         , m_alive(alive)
         , m_sweep_cb(std::move(sweep_cb))
+        , m_due_cb(std::move(due_cb))
     {
     }
 
@@ -87,8 +91,10 @@ public:
     void arm()
     {
         auto now = Clock::now();
-        auto delay = std::chrono::duration_cast<std::chrono::milliseconds>(
-            m_schedule.next_wakeup(m_opts.mode, now) - now);
+        auto wakeup = m_schedule.next_wakeup(m_opts.mode, now);
+        if(auto due = m_due_cb(); due && *due < wakeup)
+            wakeup = *due;
+        auto delay = std::chrono::duration_cast<std::chrono::milliseconds>(wakeup - now);
         if(delay.count() < 0)
             delay = std::chrono::milliseconds{0};
 
@@ -139,6 +145,7 @@ private:
     const std::atomic<bool> &m_stopped;
     const std::shared_ptr<bool> &m_alive;
     move_only_function<void()> m_sweep_cb;
+    due_callback m_due_cb;
 
     // Expired records are swept on every tick, in every mode.
     void on_tick()

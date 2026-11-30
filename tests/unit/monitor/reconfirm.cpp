@@ -70,7 +70,7 @@ TEST_CASE("a reconfirm query does not list the disputed PTR as a known answer", 
     run.sends = record_sends(f, seconds{6});
 
     REQUIRE_FALSE(f.socket().sent_packets().empty());
-    for(const auto &packet : f.socket().sent_packets())
+    for(const auto &packet : ptr_queries(f))
     {
         CHECK(answer_count(packet) == 1);
         CHECK(lists_instance(packet, "Beta"));

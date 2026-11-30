@@ -120,7 +120,7 @@ TEST_CASE("instances of one type under reconfirm share one query per tick", "[mo
     auto sends = record_sends(f, seconds{16});
 
     REQUIRE(sends.size() == 4);
-    for(const auto &packet : f.socket().sent_packets())
+    for(const auto &packet : ptr_queries(f))
     {
         CHECK(answer_count(packet) == 1);
         CHECK(lists_instance(packet, "Beta"));

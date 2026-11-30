@@ -55,9 +55,9 @@ Controls the query scheduling strategy used by `service_monitor`.
 
 | Value | Description |
 |-------|-------------|
-| `observe` | Passive only. Nothing is transmitted: no discovery queries, no refresh queries and no reconfirm queries. Records are accumulated solely from overheard multicast traffic and expire naturally at TTL, so `on_lost` waits for the PTR record's expiry or goodbye. `query_service_type()` and `query_service_instance()` still send their queries in this mode. |
-| `ttl_refresh` | No discovery queries, but cached records are proactively refreshed at 80/85/90/95% of their wire TTL (configurable via `mdns_options::ttl_refresh_thresholds`). Keeps known services alive without issuing new PTR queries. Reconfirms an instance whose SRV record expired (see [Reconfirm](#reconfirm)). Records expire if the remote stops responding. |
-| `discover` | Full RFC 6762 §5.2 continuous discovery (default). Per-type PTR queries with exponential backoff plus TTL refresh for known instances, and the same reconfirm as `ttl_refresh`. Explicit query functions layer additional manual queries on top of automatic scheduling. |
+| `observe` | Passive only. Nothing is transmitted: no discovery queries, no refresh queries, no reconfirm queries and no follow-up queries. Records are accumulated solely from overheard multicast traffic and expire naturally at TTL, so `on_lost` waits for the PTR record's expiry or goodbye. `query_service_type()` and `query_service_instance()` still send their queries in this mode. |
+| `ttl_refresh` | No discovery queries, but cached records are proactively refreshed at 80/85/90/95% of their wire TTL (configurable via `mdns_options::ttl_refresh_thresholds`). Keeps known services alive without issuing new PTR queries. Reconfirms an instance whose SRV record expired (see [Reconfirm](#reconfirm)) and asks for the SRV, TXT and address records an instance is missing (see [Follow-up queries](service_monitor.md#follow-up-queries)). Records expire if the remote stops responding. |
+| `discover` | Full RFC 6762 §5.2 continuous discovery (default). Per-type PTR queries with exponential backoff plus TTL refresh for known instances, and the same reconfirm and follow-up queries as `ttl_refresh`. Explicit query functions layer additional manual queries on top of automatic scheduling. |
 
 ### update_event
 

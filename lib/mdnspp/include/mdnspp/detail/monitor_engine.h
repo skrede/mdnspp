@@ -6,6 +6,7 @@
 #include "mdnspp/detail/monitor_querier.h"
 #include "mdnspp/detail/monitor_receiver.h"
 #include "mdnspp/detail/monitor_reconfirm.h"
+#include "mdnspp/detail/monitor_follow_ups.h"
 #include "mdnspp/detail/monitor_reconciler.h"
 #include "mdnspp/detail/monitor_cache_hooks.h"
 #include "mdnspp/detail/record_cache_access.h"
@@ -37,19 +38,9 @@ class monitor_engine : protected basic_mdns_peer_base<P>
 protected:
     monitor_engine(typename base::executor_type ex, monitor_options opts, policy_socket_options_t<P> sock_opts,
                    mdns_options mdns_opts, cache_options copts)
-        : base(ex, std::move(sock_opts), std::move(mdns_opts))
-        , m_opts(std::move(opts))
-        , m_on_done()
-        , m_cache_ec()
-        , m_cache(wrap_cache_options(std::move(copts), m_reconciler), m_cache_ec)
-        , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
-                    this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm))
-        , m_reconfirm(m_cache, m_querier.schedule(), m_opts, this->m_mdns_opts, make_send_hook(m_querier))
-        , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, refresh_hook(), forget_hook())
-        , m_receiver(m_cache, m_reconciler)
+        : monitor_engine(checked{}, ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts),
+                         std::move(copts), std::error_code{})
     {
-        install_pinned();
-        throw_on_error(validate());
     }
 
     monitor_engine(typename base::executor_type ex, monitor_options opts, policy_socket_options_t<P> sock_opts,
@@ -60,9 +51,12 @@ protected:
         , m_cache_ec()
         , m_cache(wrap_cache_options(std::move(copts), m_reconciler), m_cache_ec)
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
-                    this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm))
+                    this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm, m_follow_ups),
+                    make_due_hook(m_follow_ups))
         , m_reconfirm(m_cache, m_querier.schedule(), m_opts, this->m_mdns_opts, make_send_hook(m_querier))
-        , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, refresh_hook(), forget_hook())
+        , m_follow_ups(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier), wake_hook())
+        , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, m_follow_ups, refresh_hook(),
+                       forget_hook())
         , m_receiver(m_cache, m_reconciler)
     {
         install_pinned();
@@ -127,10 +121,23 @@ protected:
     record_cache<Clock> m_cache;
     monitor_querier<P, Clock> m_querier;
     monitor_reconfirm<Clock> m_reconfirm;
+    monitor_follow_ups<Clock> m_follow_ups;
     monitor_reconciler<Clock> m_reconciler;
     monitor_receiver<Clock> m_receiver;
 
 private:
+    struct checked
+    {
+    };
+
+    monitor_engine(checked, typename base::executor_type ex, monitor_options opts,
+                   policy_socket_options_t<P> sock_opts, mdns_options mdns_opts, cache_options copts,
+                   std::error_code ec)
+        : monitor_engine(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(copts), ec)
+    {
+        throw_on_error(ec);
+    }
+
     std::error_code validate() const noexcept
     {
         if(m_cache_ec)
@@ -150,6 +157,15 @@ private:
         return [this](const dns_name &instance, uint32_t wire_ttl)
         {
             if(m_querier.rebuild_refresh(instance, wire_ttl) && this->m_loop)
+                m_querier.arm();
+        };
+    }
+
+    typename monitor_follow_ups<Clock>::wake_callback wake_hook()
+    {
+        return [this]
+        {
+            if(this->m_loop)
                 m_querier.arm();
         };
     }

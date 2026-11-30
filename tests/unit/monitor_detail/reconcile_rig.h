@@ -9,6 +9,7 @@
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_reconfirm.h"
+#include "mdnspp/detail/monitor_follow_ups.h"
 #include "mdnspp/detail/monitor_reconciler.h"
 
 #include <array>
@@ -50,11 +51,13 @@ struct reconcile_rig
     std::vector<resolved_service> payloads;
     std::vector<std::size_t> visible_at_event;
     monitor_options opts;
+    monitor_options observing;
     record_cache<clock_type> cache;
     mdnspp::detail::monitor_schedule<clock_type> schedule;
     mdnspp::mdns_options mdns_opts;
     std::vector<std::vector<std::vector<std::byte>>> queries;
     mdnspp::detail::monitor_reconfirm<clock_type> reconfirm;
+    mdnspp::detail::monitor_follow_ups<clock_type> follow_ups;
     mdnspp::detail::monitor_reconciler<clock_type> rec;
 
     reconcile_rig()
@@ -65,13 +68,15 @@ struct reconcile_rig
         , payloads()
         , visible_at_event()
         , opts(make_options())
+        , observing(observe_options())
         , cache()
         , schedule()
         , mdns_opts()
         , queries()
         , reconfirm(cache, schedule, opts, mdns_opts,
                     [this](std::vector<std::vector<std::byte>> packets) { queries.push_back(std::move(packets)); })
-        , rec(cache, schedule, opts, reconfirm,
+        , follow_ups(cache, observing, mdns_opts, [](std::vector<std::vector<std::byte>>) {}, [] {})
+        , rec(cache, schedule, opts, reconfirm, follow_ups,
               [this](const dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },
               [this](const dns_name &name) { forgets.push_back(name.str()); })
     {
@@ -109,6 +114,13 @@ private:
         log.push_back(std::move(line));
         payloads.push_back(service);
         visible_at_event.push_back(rec.services().size());
+    }
+
+    static monitor_options observe_options()
+    {
+        monitor_options options;
+        options.mode = monitor_mode::observe;
+        return options;
     }
 
     monitor_options make_options()

@@ -30,7 +30,7 @@ class monitor_reconfirm_table
 public:
     monitor_reconfirm_table()
         : m_entries()
-        , m_spacing(fixed_spacing())
+        , m_spacing(fixed_query_spacing())
     {
     }
 
@@ -86,20 +86,11 @@ public:
 
 private:
     std::map<dns_name, entry> m_entries;
-    mdns_options m_spacing;
-
     // RFC 6762 section 10.4: "it MUST issue two or more queries for the resource record in dispute. If no response is
     // received within ten seconds, then, even though its TTL may indicate that it is not yet due to expire, that record
     // SHOULD be promptly flushed from the cache." The RFC is silent on spacing and the user's initial_interval could
     // push the second query past the deadline, so the spacing is fixed.
-    static mdns_options fixed_spacing()
-    {
-        mdns_options spacing;
-        spacing.initial_interval = std::chrono::seconds(1);
-        spacing.backoff_multiplier = 2.0;
-        spacing.max_interval = std::chrono::seconds(10);
-        return spacing;
-    }
+    mdns_options m_spacing;
 };
 
 }

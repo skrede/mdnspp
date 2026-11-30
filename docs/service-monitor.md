@@ -90,8 +90,8 @@ The `mode` field in `monitor_options` controls how the monitor issues queries.
 
 | Mode | Queries sent | Use case |
 |------|-------------|----------|
-| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries + reconfirm | Full RFC 6762 continuous discovery |
-| `ttl_refresh` | TTL refresh queries + reconfirm (no initial burst) | Keep known services alive; do not actively hunt for new ones |
+| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries + reconfirm + follow-up queries | Full RFC 6762 continuous discovery |
+| `ttl_refresh` | TTL refresh queries + reconfirm + follow-up queries (no initial burst) | Keep known services alive; do not actively hunt for new ones |
 | `observe` | None | Passive listener; rely entirely on overheard multicast traffic |
 
 In `observe` mode nothing is sent automatically; `query_service_type()` and

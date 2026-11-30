@@ -132,6 +132,12 @@ callback time.
 `on_evicted` fires when an insert drops a record to stay within the bound, and
 never reports an expiry (see below).
 
+A service monitor inserts every answer and additional record of every response
+into its cache, whatever its type or name, and derives its services from the
+cache; the bound below is what limits that. The `on_expired` and `on_evicted`
+callbacks passed in its `cache_options` therefore also see records of unrelated
+traffic. See [Service Monitor](service-monitor.md#cached-records).
+
 ### Insert semantics
 
 `insert(record, origin)` uses record identity (name + type + class + rdata)

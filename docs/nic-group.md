@@ -71,12 +71,22 @@ Events are delivered with per-interface semantics:
   `on_updated` only when the service united across both families changes (an
   address one family adds that the other already reported is no update). Every
   event carries the united service, whose addresses are those of both families.
+- The group forwards the difference between the united state before and after a
+  change, with the payload rule of the monitor: removals first (SRV, TXT, A,
+  AAAA), a `removed` event carries the superseded united state and an `added`
+  event the new united state. An address one family replaces therefore reaches
+  the group as `removed`, then `added`, and a changed SRV priority or weight is
+  an SRV change. The `priority` and `weight` of a service are those of the
+  anchor SRV record of the monitor that found it.
 - The group does not forward one family's SRV-removed update
   (`on_updated(removed, srv)` of a family's monitor, sent when its SRV record
   leaves while the PTR stays). The group callbacks report nothing for it, and an
-  SRV that returns unchanged is silent too. `on_lost` fires once the last family
-  has lost the PTR record, as for any other instance, and `services()` does not
-  list an instance while its SRV record is gone.
+  SRV that returns unchanged is silent too. The same holds when a family stops
+  listing an instance because its last address is gone or its SRV names a target
+  without an address: nothing is forwarded until the instance is lost or that
+  family lists it again. `on_lost` fires once the last family has lost the PTR
+  record, as for any other instance, and `services()` lists an instance of a
+  family only while that family lists it.
 - `on_record` fires per received packet, so on an interface with both families a
   record announced on both groups is reported once per family.
 - The group performs no cross-interface deduplication of events: the same
@@ -401,6 +411,10 @@ construct -> watch() -> start() -> [running] -> stop() -> [stopped]
 
 `watch()` and `unwatch()` are thread-safe and may be called from any thread after
 construction. They are forwarded to all current and future per-interface monitor instances.
+Each validates the service type first: a name that is not a valid DNS name, the empty name and
+the root name are rejected with `mdns_error::invalid_name` (the throwing overload throws
+`std::system_error`, the `std::error_code &` overload sets the code) and are neither stored
+nor forwarded. `basic_dynamic_nic_group` validates before and after `start()`.
 
 `nic_monitor_options::poll_interval` (default 5 s) controls the fallback polling rate
 used on platforms without a native backend.

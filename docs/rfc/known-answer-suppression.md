@@ -65,7 +65,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Rdata matching (§7.1) | A known answer suppresses only when its name, type, class AND rdata match the record the server would send; a stale SRV (old port) does not suppress the correct answer |
 | Implemented | Per-record-type suppression | PTR, SRV, A, AAAA, TXT suppressed independently |
 | Implemented | Full-response suppression when all records are suppressed | Response skipped if nothing remains to send |
-| Implemented | Client-side known-answer inclusion | The continuous service monitor appends cached records to its scheduled PTR queries; one-shot querier and discovery operations start with an empty cache and send no known answers |
+| Implemented | Client-side known-answer inclusion | The continuous service monitor appends cached records to its scheduled PTR queries and to its instance queries (TTL refresh, follow-ups, `query_service_instance()`); one-shot querier and discovery operations, including the follow-ups of a browse, send no known answers |
 | Implemented | Half-TTL threshold per record type | Record suppressed only when known TTL >= `ka_suppression_fraction` (default 0.5) of the per-type TTL the server would send |
 
 ## In-Depth
@@ -106,9 +106,20 @@ the monitor already has. Queries exceeding
 `mdns_options::max_query_payload` are split into TC continuation packets
 (see [tc-handling.md](tc-handling.md)).
 
+The monitor's instance queries ask for the SRV and TXT records of an instance
+and the A and AAAA records of its SRV target. Every question carries the cached
+records of its own name and type as known answers when more than
+`ka_suppression_fraction` of their TTL remains; a record awaiting a cache flush
+is never listed, and neither is the disputed PTR of a reconfirm. Questions that
+share a packet share its known-answer list, and a list that does not fit
+continues in truncated packets (RFC 6762 section 7.2; see
+[tc-handling.md](tc-handling.md)). The same applies to the follow-up queries the
+monitor sends for missing records and to `query_service_instance()`.
+
 One-shot operations (`querier`, `service_discovery`) hold no record cache
-when their single query is built, so their queries carry an empty Answer
-section — they never suppress any responder.
+when their queries are built, so their queries, including the follow-up
+queries of `async_browse`, carry an empty Answer section — they never suppress
+any responder.
 
 The known-answer list is not capped.
 

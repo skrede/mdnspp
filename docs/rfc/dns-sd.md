@@ -1,12 +1,14 @@
-# DNS-SD: Enumeration and Subtypes
+# DNS-SD: Enumeration, Subtypes and Resolution
 
 mdnspp supports DNS-Based Service Discovery (DNS-SD) features for discovering
-service types on the network and filtering discovery by subtype. These are
+service types on the network, filtering discovery by subtype, and resolving a
+service instance name to its host, port, addresses and TXT data. These are
 built on top of the standard mDNS query mechanism and require no extra
 infrastructure beyond standard mDNS.
 
 **RFC Reference:** RFC 6763 section 9 (service type enumeration), section 7.1
-(selective instance enumeration via subtypes)
+(selective instance enumeration via subtypes), sections 4.2 and 5 (resolving a
+service instance name), section 12 (clients work without additional records)
 
 ## Example
 
@@ -57,6 +59,33 @@ int main()
 }
 ```
 
+### Resolve a saved instance name
+
+```cpp
+#include <mdnspp/defaults.h>
+
+#include <iostream>
+
+int main()
+{
+    mdnspp::context ctx;
+
+    mdnspp::monitor_options opts{
+        .on_found = [](const mdnspp::resolved_service &svc)
+        {
+            std::cout << svc.instance_name.str() << " at " << svc.hostname.str()
+                      << ":" << svc.port << std::endl;
+        },
+    };
+
+    mdnspp::service_monitor mon{ctx, std::move(opts)};
+    mon.async_start();
+    mon.query_service_instance("MyPrinter._http._tcp.local.");
+
+    ctx.run();
+}
+```
+
 See also: [examples/service_discovery/](../../examples/service_discovery/)
 
 ## Compliance Status
@@ -67,6 +96,11 @@ See also: [examples/service_discovery/](../../examples/service_discovery/)
 | Implemented | Subtype queries (section 7.1) | `async_discover_subtype()` constructs `_sub._service._tcp.local.` queries |
 | Implemented | Server-side meta-query response | `respond_to_meta_queries` in `service_options` (default: `true`) |
 | Implemented | Subtype PTR records in announcements | Opt-in via `announce_subtypes` in `service_options` |
+| Implemented | Resolving an instance name (section 5) | One derivation shared by `service_monitor`, `aggregate()` and `async_browse`: SRV anchor by priority and weight, addresses of the anchor target, one TXT record; the same records give the same result in every order |
+| Implemented | Resolving a saved instance name (sections 4.2 and 5) | `query_service_instance()` asks for the SRV and TXT records of the name and needs no PTR |
+| Implemented | Clients work without additional records (section 12) | Follow-up queries in the monitor (`discover` and `ttl_refresh`) and in `async_browse` for the SRV, TXT and address records a responder left out |
+| Library choice | Listing an instance named only by an SRV record | `aggregate()` and `async_browse` list it; the monitor lists an instance only with an SRV and an address. Not an RFC requirement |
+| Library choice | Follow-up send count and cap | A question is sent at most four times and at most 256 questions are pending. The spacing (first-query delay, then 1 s, 2 s and 4 s) follows the intervals of RFC 6762 section 5.2; the counts do not come from an RFC |
 | Implemented | Configurable per-record TTL | `service_options` per-type TTLs (`ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`); defaults follow RFC 6762 §10 (4500 s; 120 s for host-name-containing records) |
 
 ## In-Depth
@@ -120,6 +154,99 @@ mdnspp::service_info info{
 
 These fields are part of `service_options`. See
 [service_options](../api/service_options.md) for the full struct reference.
+
+### Resolution (sections 4.2 and 5)
+
+Browsing yields instance names. Resolving turns a name into the data a client
+needs to connect (RFC 6763 section 5):
+
+> When a client needs to contact a particular service, identified by a Service Instance Name, previously discovered via Service Instance Enumeration (browsing), it queries for the SRV and TXT records of that name.  The SRV record for a service gives the port number and target host name where the service may be found.  The TXT record gives additional information about the service, as described in Section 6, "Data Syntax for DNS-SD TXT Records".
+
+A name found by browsing may be kept and resolved later (section 4.2):
+
+> Once the user has selected the desired named instance, the Service Instance Name may then be used immediately, or saved away in some persistent user-preference data structure for future use, depending on what is appropriate for the application in question.
+
+`service_monitor::query_service_instance()` does that for a saved name, without a
+PTR record. It sends one query asking for the SRV and TXT records of the name and,
+once an SRV record is cached, the A and AAAA records of its target (address
+records are owned by the target, not by the instance name). The instance is
+tracked under the service type taken from the labels after its first label,
+listed once its SRV record and an address of the target are cached, and followed
+up like a browsed one. Until a PTR record names the instance its SRV record
+stands in for the PTR: an SRV goodbye or expiry ends it, after an SRV reconfirm
+in `discover` and `ttl_refresh` mode. A name nobody answers is given up silently
+after its follow-up questions. See
+[service_monitor](../api/service_monitor.md#query_service_instance).
+
+### One derivation for every resolver
+
+`service_monitor`, `aggregate()` and `async_browse` derive a service from a set
+of cached or collected records with the same rules, so the same records give
+the same service in every order of arrival:
+
+- The anchor SRV record decides the host and port: the lowest priority, then the
+  highest weight, then the lowest target, then the lowest port. The service
+  reports the anchor's `priority` and `weight`; it does not pick among equal
+  priorities at random.
+- The addresses are those of the anchor SRV record's target only.
+- One TXT record is used whole. Of several variants the one first in content
+  order is picked and variants are never merged (section 6.8); inside it keys
+  compare ASCII case-insensitively and the first occurrence of a key wins (see
+  [TXT records](txt-records.md)).
+- A record with a TTL of zero is a goodbye (RFC 6762 section 10.1). Inside one
+  packet or one result a goodbye wins over its record wherever it sits.
+
+The section 5 sentence on priority and weight, which the anchor rule follows:
+
+> In the event that more than one SRV is returned, clients MUST correctly interpret the priority and weight fields -- i.e., lower-numbered priority servers should be used in preference to higher-numbered priority servers, and servers with equal priority should be selected randomly in proportion to their relative weights.  However, in the overwhelmingly common case, a single advertised DNS-SD service instance is described by exactly one SRV record, and in this common case the priority and weight fields of the SRV record SHOULD both be set to zero.
+
+The anchor is a deterministic choice of one SRV record. Selecting among equal
+weights randomly, and trying the other SRV records when the anchor fails to
+connect, is left to the caller, who connects.
+
+### Partial and complete instances
+
+`aggregate()` and `async_browse` return partial instances: an instance named by a
+PTR record, or owned by an SRV record, is listed with whatever its records
+supply. A partial instance has an empty `hostname`, port 0 and no addresses when
+no SRV record is known. Listing an instance from its SRV record alone, without a
+PTR, is a library choice for hand-collected records. RFC 6763 does not ask for it.
+A PTR goodbye that names the instance suppresses that listing.
+
+`service_monitor` lists an instance only while it is complete: an SRV record and
+at least one address of that SRV record's target. An instance that loses either
+leaves `services()` with the `removed` events of that change and returns with one
+`on_updated(added, srv)`. That, too, is a library choice: a listed service is
+always one a client can connect to.
+
+### Clients work without additional records (section 12)
+
+A responder should include the SRV, TXT and address records of an instance next
+to its PTR record, and need not:
+
+> Clients MUST be capable of functioning correctly with DNS servers (and Multicast DNS Responders) that fail to generate these additional records automatically, by issuing subsequent queries for any further record(s) they require.  The additional-record generation rules in this section are RECOMMENDED for improving network efficiency, but are not required for correctness.
+
+Both resolvers that listen to the network ask for what is missing:
+
+- `service_monitor` in `discover` and `ttl_refresh` mode asks for the SRV and TXT
+  records of an instance a PTR record names, and for the A and AAAA records of an
+  SRV target without a cached address. `observe` mode sends nothing.
+- `async_browse` asks the same questions for the instances of the browsed type.
+  `async_discover` and `async_enumerate_types` return what arrives and ask
+  nothing further.
+
+The pacing follows RFC 6762 section 5.2: the first question waits the random
+first-query delay, then follow-ups go out 1 s, 2 s and 4 s later. A question is
+sent four times at most and at most 256 questions are pending; questions due
+together share a packet. The send count, the cap and the batching are library
+choices, not RFC requirements. The monitor's follow-up queries carry cached
+records as known answers (RFC 6762 section 7.1); those of a browse carry none. See
+[service_monitor](../api/service_monitor.md#follow-up-queries) and
+[service_discovery](../api/service_discovery.md#async_browse).
+
+Records are not authenticated (section 12: "it is the client's responsibility to
+determine whether or not to trust them"): any host on the link can answer a
+question, and the cache of a monitor is bounded.
 
 ## See Also
 

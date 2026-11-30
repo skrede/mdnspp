@@ -78,7 +78,9 @@ See also: [examples/service_monitor/](../../examples/service_monitor/)
 | Implemented | Randomized first-query delay (20–120 ms) | Per RFC 6762 section 5.2, drawn from `[response_delay_min, response_delay_max]` |
 | Implemented | TTL refresh queries at 80/85/90/95% | With 2% random jitter per threshold |
 | Implemented | Configurable backoff parameters | `initial_interval`, `max_interval`, `backoff_multiplier` |
-| Implemented | Client-side known-answer continuation (TC bit on queries) | Scheduled PTR queries carry cached known answers, split across TC continuations when needed; see [tc-handling.md](tc-handling.md) |
+| Implemented | Client-side known-answer continuation (TC bit on queries) | Scheduled PTR queries, instance queries (TTL refresh, follow-ups, `query_service_instance()`) carry cached known answers, split across TC continuations when needed; see [tc-handling.md](tc-handling.md) |
+| Implemented | Follow-up queries for missing records | `discover` and `ttl_refresh` mode: SRV and TXT of an instance a PTR names, A and AAAA of an SRV target without an address; first-query delay, then 1 s, 2 s and 4 s, at most four sends per question |
+| Library choice | Follow-up send count and pending cap | Four sends per question and 256 pending questions; the spacing follows the section 5.2 intervals, the counts are not RFC values |
 
 ## In-Depth
 
@@ -130,10 +132,41 @@ Only jitter larger than the spacing of two thresholds can put a fire point befor
 its predecessor; such a point is sent at the same wakeup as that predecessor.
 
 When a fire time is reached, the monitor sends one query for the instance's
-SRV and TXT records and the A and AAAA records of its SRV target. If a fresh SRV record arrives before all
+SRV and TXT records and the A and AAAA records of its SRV target (never the
+A and AAAA records of the instance name, which owns none), with the cached
+records above `ka_suppression_fraction` of their TTL as known answers. A query
+whose known answers exceed `max_query_payload` continues in truncated packets
+(RFC 6762 section 7.2; see [tc-handling.md](tc-handling.md)), and the same
+query serves `query_service_instance()`. If a fresh SRV record arrives before all
 thresholds fire, the remaining refresh schedule is replaced by a new one
 computed from the arrival time. A schedule whose fire points are all spent is
 dropped until the next SRV record arrives.
+
+### Follow-up queries
+
+A responder may answer a PTR query without the SRV, TXT and address records of
+the instance, and RFC 6763 section 12 makes the client responsible for asking.
+In `discover` and `ttl_refresh` mode the monitor keeps one question per missing
+record: the SRV and the TXT of an instance a PTR record names, and the A and
+AAAA of an SRV target without a cached address. A question is sent after the
+first-query delay (a random time in `[response_delay_min, response_delay_max]`),
+then 1 s, 2 s and 4 s later, so at about 0, 1, 3 and 7 seconds, and then given
+up silently. The spacing is fixed and does not follow `initial_interval`; it
+keeps the section 5.2 rule that the first two queries are at least a second apart
+and the intervals at least double. Questions due at one moment share
+multi-question packets (RFC 6762 section 5.3), each question once even when
+several instances need it, and a question stops when its record is cached or
+the instance ends. At most 256 questions are pending, and `observe` mode sends
+none. `query_service_instance()` of a name no PTR names is followed up in the
+same way; if its questions give up with no SRV record cached, the monitor stops
+tracking the name.
+
+An instance tracked without a PTR whose SRV record expires is reconfirmed by SRV
+queries at 0, 1, 3 and 7 seconds with a ten-second deadline (RFC 6762
+section 10.4), and the follow-up questions do not ask the same SRV question
+meanwhile. `async_browse` paces its follow-ups the same way (see
+[service_discovery](../api/service_discovery.md#async_browse)). The monitor does
+not suppress a question because another host just asked it (RFC 6762 section 7.3).
 
 ### Implementation references
 

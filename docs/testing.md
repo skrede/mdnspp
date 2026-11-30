@@ -74,6 +74,27 @@ Unit tests cover:
   reconciler; tests/unit/discovery/: discovery_*_test;
   tests/unit/service_aggregation/: service_aggregation_test,
   service_aggregation_correlation_test)
+- Resolver behavior: the `resolver_*_test` family in tests/unit/resolver/, registered
+  by tests/unit/resolver_tests.cmake. It pins that the monitor, `aggregate()` and
+  browse derive the same service from the same records. Parity permutations run
+  every arrival order of a record set through the monitor and `aggregate()`
+  (resolver_parity_test, resolver_parity_goodbye_test, resolver_aggregate_order_test,
+  resolver_aggregate_goodbye_test); the cache-all rule and watch-time derivation
+  (resolver_cache_all_test); the anchor SRV, priority and weight
+  (resolver_priority_weight_test), retargets and the visibility rule
+  (resolver_retarget_test), and the event payloads (resolver_payloads_test); TXT
+  derivation and the overrunning string (resolver_txt_test, resolver_txt_overrun_test);
+  the content of instance and refresh queries with known answers and truncated
+  continuations (resolver_instance_query_test, resolver_instance_packets_test);
+  follow-up queries, their timing and their caps (resolver_follow_up_test,
+  resolver_follow_up_caps_test); explicit instance tracking with its loss,
+  reconfirm and silent give-up (resolver_interest_test, resolver_interest_loss_test,
+  resolver_interest_reconfirm_test, resolver_interest_give_up_test); the bound on
+  per-instance state after every way an instance ends (resolver_state_bound_test);
+  name validation in the monitor, the groups and discovery (resolver_validation_test,
+  resolver_validation_queries_test, resolver_nic_validation_test); and browse
+  follow-ups, scope and bounds (resolver_browse_follow_up_test,
+  resolver_browse_scope_test, resolver_browse_bounds_test)
 - Observer raw packet delivery (tests/unit/observer/: observer_*_test)
 - Querier query construction and result delivery (tests/unit/querier/:
   querier_*_test; query_backoff_test)

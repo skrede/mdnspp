@@ -51,9 +51,11 @@ are implemented and which remain pending.
 
 | RFC Section | Feature | Status | Documentation |
 |-------------|---------|--------|---------------|
+| 5 | Resolve SRV and TXT of an instance name; SRV priority and weight | `[x]` | [dns-sd.md](dns-sd.md#resolution-sections-42-and-5): one derivation for the monitor, `aggregate()` and browse; the anchor SRV is chosen by priority and weight, selection among equal weights is left to the caller |
 | 6 | TXT record key-value pairs: case-insensitive keys, the first occurrence of a key wins, one TXT record per instance, an overrunning string drops its record | `[x]` | [txt-records.md](txt-records.md) |
-| 7.1 | Subtype queries | `[x]` | [dns-sd.md](dns-sd.md) |
+| 7.1 | Subtype queries | `[x]` | [dns-sd.md](dns-sd.md#subtype-queries-section-71) |
 | 9 | Service type enumeration | `[x]` | [dns-sd.md](dns-sd.md) |
+| 12 | Work without additional records: follow-up queries | `[x]` | [dns-sd.md](dns-sd.md#clients-work-without-additional-records-section-12): the monitor (`discover`, `ttl_refresh`) and browse ask for the SRV, TXT and address records a responder left out |
 | — | Configurable per-record TTL | `[x]` | [service_options](../api/service_options.md) per-type TTLs (ptr_ttl, srv_ttl, txt_ttl, a_ttl, aaaa_ttl) |
 
 ## See Also
@@ -66,4 +68,4 @@ are implemented and which remain pending.
 - [Goodbye Packets](goodbye.md)
 - [Known-Answer Suppression](known-answer-suppression.md)
 - [Traffic Reduction](traffic-reduction.md)
-- [DNS-SD: Enumeration and Subtypes](dns-sd.md)
+- [DNS-SD: Enumeration, Subtypes and Resolution](dns-sd.md)

@@ -3,10 +3,12 @@
 
 #include "cache/helpers.h"
 
+#include "mdnspp/mdns_options.h"
 #include "mdnspp/monitor_options.h"
 
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_schedule.h"
+#include "mdnspp/detail/monitor_reconfirm.h"
 #include "mdnspp/detail/monitor_reconciler.h"
 
 #include <array>
@@ -50,6 +52,9 @@ struct reconcile_rig
     monitor_options opts;
     record_cache<clock_type> cache;
     mdnspp::detail::monitor_schedule<clock_type> schedule;
+    mdnspp::mdns_options mdns_opts;
+    std::vector<std::vector<std::vector<std::byte>>> queries;
+    mdnspp::detail::monitor_reconfirm<clock_type> reconfirm;
     mdnspp::detail::monitor_reconciler<clock_type> rec;
 
     reconcile_rig()
@@ -62,7 +67,11 @@ struct reconcile_rig
         , opts(make_options())
         , cache()
         , schedule()
-        , rec(cache, schedule, opts,
+        , mdns_opts()
+        , queries()
+        , reconfirm(cache, schedule, opts, mdns_opts,
+                    [this](std::vector<std::vector<std::byte>> packets) { queries.push_back(std::move(packets)); })
+        , rec(cache, schedule, opts, reconfirm,
               [this](const dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },
               [this](const dns_name &name) { forgets.push_back(name.str()); })
     {

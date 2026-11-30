@@ -23,6 +23,9 @@ struct instance_touch
     dns_name instance;
     std::optional<loss_reason> ptr_loss{};
     std::optional<uint32_t> srv_refresh_ttl{};
+    bool srv_expired{false};
+    bool srv_goodbye{false};
+    bool ptr_answered{false};
 };
 
 class touched_instances
@@ -72,7 +75,7 @@ void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, 
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
         if constexpr(std::is_same_v<record, record_ptr>)
-            touched.touch(r.ptr_name);
+            touched.touch(r.ptr_name).ptr_answered |= r.ttl > 0;
         else if constexpr(std::is_same_v<record, record_srv>)
         {
             auto &touch = touched.touch(r.name);
@@ -93,6 +96,13 @@ inline void touch_lost_ptr(touched_instances &touched, const record_ptr &ptr, bo
     touch.ptr_loss = (goodbye || already_goodbye) ? loss_reason::goodbye : loss_reason::timeout;
 }
 
+inline void touch_lost_srv(touched_instances &touched, const record_srv &srv, bool goodbye)
+{
+    auto &touch = touched.touch(srv.name);
+    touch.srv_expired = true;
+    touch.srv_goodbye |= goodbye;
+}
+
 template <typename Clock>
 void touch_expired(touched_instances &touched, const cache_entry &entry, const monitor_lookup<Clock> &lookup)
 {
@@ -100,7 +110,9 @@ void touch_expired(touched_instances &touched, const cache_entry &entry, const m
         using record = std::remove_cvref_t<decltype(r)>;
         if constexpr(std::is_same_v<record, record_ptr>)
             touch_lost_ptr(touched, r, entry.goodbye);
-        else if constexpr(std::is_same_v<record, record_srv> || std::is_same_v<record, record_txt>)
+        else if constexpr(std::is_same_v<record, record_srv>)
+            touch_lost_srv(touched, r, entry.goodbye);
+        else if constexpr(std::is_same_v<record, record_txt>)
             touched.touch(r.name);
         else
             touch_targeting(touched, r.name, lookup);

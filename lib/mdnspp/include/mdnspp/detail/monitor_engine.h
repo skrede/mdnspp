@@ -5,6 +5,7 @@
 #include "mdnspp/detail/recv_loop.h"
 #include "mdnspp/detail/monitor_querier.h"
 #include "mdnspp/detail/monitor_receiver.h"
+#include "mdnspp/detail/monitor_reconfirm.h"
 #include "mdnspp/detail/monitor_reconciler.h"
 #include "mdnspp/detail/monitor_cache_hooks.h"
 #include "mdnspp/detail/record_cache_access.h"
@@ -42,8 +43,9 @@ protected:
         , m_cache_ec()
         , m_cache(wrap_cache_options(std::move(copts), m_reconciler), m_cache_ec)
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
-                    this->m_alive, [this] { m_reconciler.release_holds(); })
-        , m_reconciler(m_cache, m_querier.schedule(), m_opts, refresh_hook(), forget_hook())
+                    this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm))
+        , m_reconfirm(m_cache, m_querier.schedule(), m_opts, this->m_mdns_opts, make_send_hook(m_querier))
+        , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, refresh_hook(), forget_hook())
         , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
     {
         install_pinned();
@@ -58,8 +60,9 @@ protected:
         , m_cache_ec()
         , m_cache(wrap_cache_options(std::move(copts), m_reconciler), m_cache_ec)
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
-                    this->m_alive, [this] { m_reconciler.release_holds(); })
-        , m_reconciler(m_cache, m_querier.schedule(), m_opts, refresh_hook(), forget_hook())
+                    this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm))
+        , m_reconfirm(m_cache, m_querier.schedule(), m_opts, this->m_mdns_opts, make_send_hook(m_querier))
+        , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, refresh_hook(), forget_hook())
         , m_receiver(m_cache, m_querier.schedule(), m_reconciler)
     {
         install_pinned();
@@ -121,6 +124,7 @@ protected:
     std::error_code m_cache_ec;
     record_cache<Clock> m_cache;
     monitor_querier<P, Clock> m_querier;
+    monitor_reconfirm<Clock> m_reconfirm;
     monitor_reconciler<Clock> m_reconciler;
     monitor_receiver<Clock> m_receiver;
 

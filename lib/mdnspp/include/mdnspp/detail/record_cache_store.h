@@ -64,6 +64,20 @@ public:
         }
     }
 
+    std::vector<cache_entry> remove(const record_name_type &key, const mdns_record_variant &rec, TimePoint now)
+    {
+        auto [it, end] = m_entries.equal_range(key);
+        for (; it != end; ++it)
+        {
+            if (!record_identity_equal(it->second.record, rec))
+                continue;
+            std::vector<cache_entry> removed{to_cache_entry(it->second, now)};
+            erase_slot(it);
+            return removed;
+        }
+        return {};
+    }
+
     std::vector<cache_entry> take_expired(TimePoint now)
     {
         std::vector<cache_entry> expired;

@@ -11,6 +11,7 @@
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_published.h"
+#include "mdnspp/detail/monitor_reconfirm.h"
 #include "mdnspp/detail/monitor_transitions.h"
 
 #include "mdnspp/dns_name.h"
@@ -34,8 +35,10 @@ public:
     using forget_callback = move_only_function<void(const dns_name &)>;
 
     monitor_reconciler(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
-                       monitor_options &opts, refresh_callback refresh_cb, forget_callback forget_cb)
+                       monitor_options &opts, monitor_reconfirm<Clock> &reconfirm, refresh_callback refresh_cb,
+                       forget_callback forget_cb)
         : m_opts(opts)
+        , m_reconfirm(reconfirm)
         , m_refresh_cb(std::move(refresh_cb))
         , m_forget_cb(std::move(forget_cb))
         , m_lookup(cache, schedule)
@@ -66,6 +69,7 @@ public:
     void drop_type(const dns_name &type)
     {
         std::vector<monitor_event> events;
+        m_reconfirm.drop_type(type);
         for(const auto &instance : m_lookup.instances_under(type))
             m_forget_cb(instance);
         for(const auto &instance : m_published.instances_of(type))
@@ -88,6 +92,7 @@ public:
 
 private:
     monitor_options &m_opts;
+    monitor_reconfirm<Clock> &m_reconfirm;
     refresh_callback m_refresh_cb;
     forget_callback m_forget_cb;
     monitor_lookup<Clock> m_lookup;
@@ -123,6 +128,7 @@ private:
         if(!type)
             return;
         auto derived = derive(*type, touch.instance);
+        bool was_visible = visible(touch.instance);
         track_refresh(touch, derived);
         if(!derived.ptr_present)
             lose(touch, events);
@@ -130,6 +136,13 @@ private:
             update_published(m_published, touch.instance, derived, events);
         else
             publish_if_resolved(m_published, touch.instance, *type, derived, events);
+        m_reconfirm.after_reconcile(touch, *type, derived, was_visible);
+    }
+
+    bool visible(const dns_name &instance) const
+    {
+        const auto *entry = m_published.find(instance);
+        return entry && entry->visible;
     }
 
     void track_refresh(const instance_touch &touch, const derived_instance &derived)

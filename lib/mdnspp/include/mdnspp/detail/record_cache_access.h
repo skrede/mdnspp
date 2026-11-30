@@ -6,6 +6,7 @@
 #include "mdnspp/detail/record_cache_evict.h"
 
 #include "mdnspp/dns_name.h"
+#include "mdnspp/cache_entry.h"
 #include "mdnspp/record_cache.h"
 
 #include <mutex>
@@ -31,6 +32,20 @@ struct record_cache_access
             result.push_back(to_cached_record(it->second, now));
 
         return result;
+    }
+
+    static std::vector<cache_entry> remove(record_cache<Clock> &cache, const mdns_record_variant &record)
+    {
+        std::unique_lock lock(cache.m_mutex);
+        auto removed = cache.m_store.remove(extract_name_type(record), record, Clock::now());
+        lock.unlock();
+
+        if (!removed.empty() && cache.m_options.on_expired)
+        {
+            auto callback_copy = removed;
+            cache.m_options.on_expired(std::move(callback_copy));
+        }
+        return removed;
     }
 
     static void set_pinned(record_cache<Clock> &cache, pinned_predicate pinned)

@@ -7,6 +7,7 @@
 #include "mdnspp/detail/dns_query_tc.h"
 
 #include "mdnspp/records.h"
+#include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
 #include "mdnspp/mdns_options.h"
 
@@ -15,6 +16,8 @@
 #include <vector>
 #include <cstddef>
 #include <cstdint>
+#include <variant>
+#include <algorithm>
 #include <string_view>
 
 namespace mdnspp::detail {
@@ -35,10 +38,20 @@ inline std::vector<mdns_record_variant> select_known_answers(const std::vector<c
     return known_answers;
 }
 
-inline std::vector<std::vector<std::byte>> build_ptr_query(std::string_view service_type,
-                                                           const std::vector<cache_entry> &cached_ptrs,
-                                                           const mdns_options &opts)
+// A PTR under reconfirmation is left out: advertising it as a known answer would suppress the answer being awaited
+// (RFC 6762 section 7.1).
+inline bool names_disputed(const cache_entry &entry, const std::vector<dns_name> &disputed)
 {
+    const auto *ptr = std::get_if<record_ptr>(&entry.record);
+    return ptr && std::ranges::find(disputed, ptr->ptr_name) != disputed.end();
+}
+
+inline std::vector<std::vector<std::byte>> build_ptr_query(std::string_view service_type,
+                                                           std::vector<cache_entry> cached_ptrs,
+                                                           const mdns_options &opts,
+                                                           const std::vector<dns_name> &disputed = {})
+{
+    std::erase_if(cached_ptrs, [&](const cache_entry &entry) { return names_disputed(entry, disputed); });
     auto known_answers = select_known_answers(cached_ptrs, opts.ka_suppression_fraction);
     return build_dns_query_tc(service_type, dns_type::ptr, known_answers, opts.max_query_payload);
 }

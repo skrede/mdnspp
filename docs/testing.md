@@ -54,8 +54,10 @@ Unit tests cover:
   server_tiebreak_test, server_query_match_test,
   server_question_section_test; tests/unit/server/: server_*_test, among them
   server_probe_mode_test for the probe questions of grouped and standalone servers)
-- Cache operations: TTL expiry, refresh, goodbye processing (tests/unit/cache/:
-  cache_*_test; ttl_refresh_test)
+- Cache operations: TTL expiry, refresh, goodbye retention, cache-flush marking
+  from any sender, the size caps and capacity eviction, and invariants over
+  seeded random operation sequences and every insertion order of a flush burst
+  (tests/unit/cache/: cache_*_test; ttl_refresh_test)
 - Known-answer suppression and record ownership (tests/unit/server_detail/:
   server_known_answer_test, server_record_match_test)
 - Truncated-query handling of the service server (server_query_tc_test, and the
@@ -65,7 +67,11 @@ Unit tests cover:
   server_answer_response_test; duplicate_answer_suppression_test)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
-  monitor_*_test; tests/unit/discovery/: discovery_*_test;
+  monitor_*_test, covering PTR-based loss, SRV removal and return, flush
+  replacement, packet-order permutations, the one-second expiry sweep,
+  eviction holds and reconfirm; the detail-tier monitor_*_test targets under
+  tests/unit/monitor_detail/ cover the instance derivation, the diff and the
+  reconciler; tests/unit/discovery/: discovery_*_test;
   tests/unit/service_aggregation/: service_aggregation_test,
   service_aggregation_correlation_test)
 - Observer raw packet delivery (tests/unit/observer/: observer_*_test)
@@ -250,7 +256,7 @@ and `inproc_executor<test_clock>` so tests can advance simulated time with
   steps; with the default `service_options` that is 2000 ms. Pass the server's
   `service_options` when they are not the defaults.
 
-Beyond the ten core scenarios below, dedicated suites cover legacy unicast
+Beyond the core scenarios below, dedicated suites cover legacy unicast
 responses (`inproc_legacy_unicast/`, using
 `inproc_socket_options::port_override` to simulate a non-5353 source port),
 per-record-type TTLs (`inproc_bus/per_type_ttl.cpp`), receive-side TTL
@@ -259,7 +265,7 @@ enforcement (`inproc_bus/recv_ttl.cpp`, with unknown-TTL handling in
 (`inproc_bus/tc_delay.cpp`), and automatic address resolution from the bound
 interface (`inproc_bus/auto_address.cpp`).
 
-The ten core scenarios:
+The core scenarios:
 
 | Scenario | Files |
 |----------|-------|
@@ -273,6 +279,7 @@ The ten core scenarios:
 | Query backoff convergence — exponential backoff on repeated queries | `inproc_bus/routing_backoff.cpp` |
 | Multiple service types — type-specific monitors see only their type | `inproc_bus/routing.cpp` |
 | Goodbye with delayed expiry — `on_lost` does not fire before grace period | `inproc_bus/discovery.cpp` |
+| Crash detection through reconfirm — a server stopped without goodbye is lost after its SRV TTL plus the ten-second reconfirm, in `ttl_refresh` and `discover` mode | `inproc_rfc/reconfirm.cpp` |
 
 These tests run as part of the standard unit test suite and require no
 additional build flags.

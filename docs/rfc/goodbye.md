@@ -1,9 +1,10 @@
 # Goodbye Packets
 
 mdnspp sends goodbye packets when a service server shuts down, telling
-network caches to flush the server's records immediately. Without goodbye
-packets, peers would hold stale records until their TTL expires — up to
-4500 seconds by default.
+network caches that the server's records are about to become invalid. A
+receiving cache shortens those records to a second and then drops them.
+Without goodbye packets, peers would hold stale records until their TTL
+expires — up to 4500 seconds by default.
 
 **RFC Reference:** RFC 6762 section 10.1
 
@@ -57,7 +58,9 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Goodbye packet (TTL=0) on shutdown | Sent when `send_goodbye = true` (default) |
 | Implemented | Goodbye sent from live or announcing state only | No goodbye during probe phase — nothing to retract |
 | Implemented | Best-effort send on the executor | Prebuilt in `stop()`, sent from the posted teardown; single multicast UDP packet |
-| Implemented | Cache-side goodbye handling | `record_cache` retains TTL=0 records for `goodbye_grace` (default 1 s) before eviction |
+| Implemented | Cache-side goodbye handling | `record_cache` shortens a cached record to at most `goodbye_grace` (default 1 s), never lengthens it, creates nothing and never flushes |
+| Implemented | Goodbye flag on the cached entry | `cache_entry::goodbye` is true from the goodbye until a positive record of the same identity clears it |
+| Implemented | Monitor loss follows the PTR goodbye | `service_monitor` reports `on_lost(goodbye)` once the PTR's grace has passed; an SRV goodbye alone is an SRV-removed update |
 
 ## In-Depth
 
@@ -68,7 +71,8 @@ When `stop()` is called on a `service_server` (or the destructor runs) and the
 records with TTL set to 0. This is a single multicast UDP packet sent to the
 configured multicast group before the receive loop is torn down.
 
-A TTL of 0 tells mDNS caches on the network to flush the associated records.
+A TTL of 0 tells mDNS caches on the network that the associated records are
+about to become invalid, so they drop them a second later.
 Without goodbye packets, other hosts would continue to cache stale records
 until their original TTL expires (4500 seconds by default).
 
@@ -80,13 +84,29 @@ through `service_options::on_error` when set. The goodbye is sent from the
 `live` or `announcing` state only; if the server is still probing when
 `stop()` is called, no goodbye is sent (there was nothing to retract).
 
-### Cache-side TTL=0 handling
+### Cache-side TTL 0 handling
 
-`record_cache` follows RFC 6762 section 10.1 by retaining TTL=0 (goodbye)
-records for `cache_options::goodbye_grace` (default 1 second) before
-eviction. This hold gives the application time to observe the goodbye before
-the entry disappears. The effective TTL for storage purposes is forced to
-`goodbye_grace` when the wire TTL is 0.
+RFC 6762 §10.1 says what a receiver does with a goodbye:
+
+> Queriers receiving a Multicast DNS response with a TTL of zero SHOULD NOT immediately delete the record from the cache, but instead record a TTL of 1 and then delete the record one second later.  In the case of multiple Multicast DNS responders on the network described in Section 6.6 above, if one of the responders shuts down and incorrectly sends goodbye packets for its records, it gives the other cooperating responders one second to send out their own response to "rescue" the records before they expire and are deleted.
+
+`record_cache` follows it. A record with TTL 0 is matched by name, type, class and rdata, from any origin (the RFC names those four and no sender), and then:
+
+- It **only shortens**. The cached record's remaining lifetime becomes the smaller of what is left and `cache_options::goodbye_grace`. One second is the RFC value; any other value is a departure. A goodbye never lengthens a lifetime, and a second goodbye never lengthens the first.
+- It **creates nothing**. A goodbye for a record that is not cached, or for other rdata, changes nothing.
+- It **never flushes**. A goodbye with the cache-flush bit set does not touch other records of its name, type and class; see [cache-flush.md](cache-flush.md).
+- A positive record of the same identity **rescues** the record: it is a refresh that restores the full TTL and clears the goodbye.
+- The entry reports `cache_entry::goodbye == true` and keeps its original `wire_ttl`, so a reader can tell a record that is going away from one that merely has little time left.
+
+The second's purpose is the RFC's: a rescue window for cooperating responders. It is not a period for the application to observe the goodbye.
+
+### Monitor loss
+
+A `service_monitor` reports the end of an instance when its PTR record leaves the cache. A PTR goodbye shortens the cached PTR; when its grace has passed and the sweep removes it, the monitor fires `on_lost(loss_reason::goodbye)`. A goodbye for the SRV record alone does not end the instance: it is reported as `on_updated(removed, srv)`, and the instance waits for its PTR. RFC 6762 §8.4 explains why a unique record's goodbye is optional while a shared record's is not:
+
+> In the case of shared records, a host MUST send a "goodbye" announcement with RR TTL zero (see Section 10.1, "Goodbye Packets") for the old rdata, to cause it to be deleted from peer caches, before announcing the new rdata.  In the case of unique records, a host SHOULD omit the "goodbye" announcement, since the cache-flush bit on the newly announced records will cause old rdata to be flushed from peer caches anyway.
+
+See [monitor_options](../api/monitor_options.md#event-contract) for the event contract.
 
 ### Configuration
 

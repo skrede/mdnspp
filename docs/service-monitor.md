@@ -7,8 +7,9 @@ services appear, change, or disappear, and maintains a live snapshot of all
 currently-resolved services.
 
 The monitor handles RFC 6762-compliant exponential backoff querying, TTL
-refresh, and goodbye/timeout loss detection automatically. No polling or
-manual re-querying is required.
+refresh, and loss detection (PTR goodbye, PTR expiry and reconfirm of a
+vanished SRV record) automatically. No polling or manual re-querying is
+required.
 
 ## Primer
 
@@ -58,9 +59,15 @@ always delivers a fully usable `resolved_service`.
 added, an existing address was removed, TXT entries changed, or the hostname
 or port changed. It receives the updated `resolved_service`, an `update_event`
 discriminator (`added` or `removed`), and the `dns_type` of the changed record.
+When an SRV record vanishes while the PTR stays, that is an
+`on_updated(removed, srv)`, not a loss; when it returns, an
+`on_updated(added, srv)`, not a second `on_found`. Within one change every
+`removed` event comes before any `added` event.
 
-`on_lost` fires when the service is no longer reachable. It delivers the
-last-known `resolved_service` and a `loss_reason` explaining why.
+`on_lost` fires when the instance's PTR record leaves the cache (it expired
+or its goodbye ran out), when a reconfirm of a vanished SRV record goes
+unanswered, or on `unwatch()`. It delivers the last-known `resolved_service`
+and a `loss_reason` explaining why.
 
 ### Difference from service_discovery
 
@@ -80,11 +87,12 @@ The `mode` field in `monitor_options` controls how the monitor issues queries.
 
 | Mode | Queries sent | Use case |
 |------|-------------|----------|
-| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries | Full RFC 6762 continuous discovery |
-| `ttl_refresh` | TTL refresh queries only (no initial burst) | Keep known services alive; do not actively hunt for new ones |
+| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries + reconfirm | Full RFC 6762 continuous discovery |
+| `ttl_refresh` | TTL refresh queries + reconfirm (no initial burst) | Keep known services alive; do not actively hunt for new ones |
 | `observe` | None | Passive listener; rely entirely on overheard multicast traffic |
 
-In `observe` mode, `query_service_type()` is the only way to send a query.
+In `observe` mode nothing is sent automatically; `query_service_type()` and
+`query_service_instance()` are the only ways to send a query.
 
 ```cpp
 mdnspp::monitor_options opts{
@@ -106,8 +114,9 @@ mon.watch("_ssh._tcp.local.");
 
 `unwatch(service_type)` deregisters a service type. All currently-tracked
 services of that type are immediately reported as lost via `on_lost` with
-`loss_reason::unwatched`, then their cache entries and backoff state are
-purged.
+`loss_reason::unwatched`, and the type's backoff, refresh, eviction-hold and
+reconfirm state is dropped. Cached records are not purged; they expire as
+usual.
 
 ```cpp
 mon.unwatch("_http._tcp.local.");
@@ -140,7 +149,49 @@ Each `resolved_service` in the snapshot has `wire_ttl` (the original TTL from
 the wire) and `ttl_remaining` (time until the SRV record expires) populated.
 
 The snapshot is safe to read from any thread without holding any lock &mdash; it
-uses a mutex-guarded `shared_ptr` swap internally.
+uses a mutex-guarded `shared_ptr` swap internally. It is updated before the
+callbacks of a change run, so a callback that calls `services()` sees the
+state its event describes. An instance whose SRV record is gone is not listed
+until the SRV returns.
+
+### State derived from the cache
+
+The monitor keeps no list of instances of its own. Its `record_cache` holds the
+records, and each service is derived from the cache again at every event: an
+instance exists while its PTR is cached, is published once it also has an SRV
+record and at least one address, stays listed until its SRV record is gone,
+and its fields come from the cached records. That is
+why a cache-flush replacement is visible at once (an SRV, TXT or address
+record that supersedes older ones replaces them as soon as the packet is
+processed, reported as `removed` then `added`), why the records of one packet
+give the same result in any order, and why a flush, a replacement or an
+eviction never reports a false loss. When several SRV records are cached for
+one instance, the lowest priority wins, then the highest weight, then the
+lowest target, then the lowest port.
+
+### Expiry sweep and reconfirm
+
+Expired records are removed by a sweep that runs at least once a second, so a
+loss or an SRV removal is reported at most about a second after the record's
+deadline. A responder that disappears without a goodbye keeps its PTR cached
+for the PTR's whole TTL, so in `ttl_refresh` and `discover` mode the monitor
+reconfirms (RFC 6762 section 10.4): when the SRV record of a published
+instance expires by TTL while its PTR is still cached, PTR queries go out when
+the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with
+`loss_reason::timeout` ten seconds after the start unless a PTR answer, a
+returning SRV record, the PTR leaving or `unwatch()` ends it. The disputed PTR
+is not listed as a known answer. `observe` mode sends no automatic queries, so it never
+reconfirms and waits for the PTR's expiry or goodbye. See
+[service_monitor](api/service_monitor.md#expiry-and-reconfirm).
+
+### Cache bound
+
+The monitor's cache is bounded (`cache_options::max_entries` 4096 and
+`max_entries_per_origin` 1024 by default). When it is full, the records of
+published instances are evicted last, and an eviction becomes no event before
+the evicted record's own deadline: the instance stays listed with its last-known
+state until then, and a re-announcement keeps it. See
+[service_monitor](api/service_monitor.md#cache-bound).
 
 ### Query scheduling
 
@@ -187,10 +238,10 @@ mon.query_service_instance("MyServer._http._tcp.local.");
 The monitor enforces a strict filter to avoid wasted work:
 
 - PTR records are accepted only if the record name is in the watched set.
-- SRV and TXT records are accepted only if the instance name is currently
-  partial or live.
-- A and AAAA records are accepted only if the hostname was seen in an
-  accepted SRV record.
+- SRV and TXT records are accepted only if the instance has a cached PTR
+  under a watched type, or is already published.
+- A and AAAA records are accepted only if a cached SRV record of such an
+  instance targets the host.
 
 Traffic for unrelated service types and unknown hosts is silently discarded.
 
@@ -198,16 +249,16 @@ Traffic for unrelated service types and unknown hosts is silently discarded.
 
 | Value | Meaning |
 |-------|---------|
-| `timeout` | SRV TTL expired without a refresh; service presumed gone |
-| `goodbye` | A goodbye packet (TTL=0 SRV) was received; 1-second grace period then lost |
+| `timeout` | The PTR record's TTL expired without a refresh, or the reconfirm after an SRV expiry went unanswered; service presumed gone |
+| `goodbye` | A goodbye packet (TTL 0) for the PTR record was received; the PTR's one-second grace passed. A goodbye for the SRV alone is an `on_updated`, not a loss |
 | `unwatched` | `unwatch()` was called for the service type |
 
 ### update_event enum
 
 | Value | Meaning |
 |-------|---------|
-| `added` | A record was added or an existing field changed (new address, TXT change, etc.) |
-| `removed` | A record was removed (address expired while service is still live) |
+| `added` | A record was added or an existing field changed (new address, TXT change, a returning SRV record, etc.) |
+| `removed` | A record was removed while the instance is still published (address expired, SRV record vanished while the PTR stays) |
 
 ## See Also
 

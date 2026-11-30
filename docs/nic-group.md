@@ -71,6 +71,12 @@ Events are delivered with per-interface semantics:
   `on_updated` only when the service united across both families changes (an
   address one family adds that the other already reported is no update). Every
   event carries the united service, whose addresses are those of both families.
+- The group does not forward one family's SRV-removed update
+  (`on_updated(removed, srv)` of a family's monitor, sent when its SRV record
+  leaves while the PTR stays). The group callbacks report nothing for it, and an
+  SRV that returns unchanged is silent too. `on_lost` fires once the last family
+  has lost the PTR record, as for any other instance, and `services()` does not
+  list an instance while its SRV record is gone.
 - `on_record` fires per received packet, so on an interface with both families a
   record announced on both groups is reported once per family.
 - The group performs no cross-interface deduplication of events: the same

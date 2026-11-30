@@ -36,9 +36,10 @@ are implemented and which remain pending.
 | 8.3 | Announcing (configurable burst) | `[x]` | [probing.md](probing.md) |
 | 9 | Post-probe conflict detection (re-probe/rename while live) | `[x]` | [probing.md](probing.md) |
 | 10 | Record TTL defaults (4500 s; 120 s for host-name-containing records) | `[x]` | [service_options](../api/service_options.md) |
-| 10.1 | Goodbye packets (TTL=0) | `[x]` | [goodbye.md](goodbye.md) |
-| 10.2 | Cache-flush bit (young-record exemption) | `[x]` | [cache-flush.md](cache-flush.md) |
+| 10.1 | Goodbye packets (TTL=0): sent on shutdown; a received goodbye only shortens a cached record, to one second | `[x]` | [goodbye.md](goodbye.md) |
+| 10.2 | Cache-flush bit: any sender, records received more than one second ago, fixed one-second deadline | `[x]` | [cache-flush.md](cache-flush.md) |
 | 10.2 | Cache-flush scope: name, rrtype and rrclass | `[x]` | [record-cache.md](../record-cache.md): records of another class are not flushed |
+| 10.4 | Reconfirm: two or more queries, flush after ten seconds without an answer | `[x]` | [service_monitor](../api/service_monitor.md#expiry-and-reconfirm): started when a published instance's SRV expires by TTL while its PTR stays (`ttl_refresh` and `discover`) |
 | 10.5 | Passive Observation Of Failures (POOF) | `[ ]` | Not implemented |
 | 11 | Multicast TTL 255 | `[x]` | [socket-options.md](../socket-options.md) |
 | 11 | Receive-side IP TTL check on responses (hardening, no RFC rule; section 11 has only the send-side SHOULD) | `[x]` | [receive-ttl.md](receive-ttl.md) -- [recv_metadata](../api/recv_metadata.md) |

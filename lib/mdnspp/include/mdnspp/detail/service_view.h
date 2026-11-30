@@ -14,6 +14,7 @@
 #include <variant>
 #include <optional>
 #include <algorithm>
+#include <functional>
 
 namespace mdnspp::detail {
 
@@ -23,6 +24,16 @@ struct derived_instance
     std::optional<resolved_service> service{};
 };
 
+// RFC 6762 section 10.2: a record marked for a cache flush is already invalid, but it only leaves the cache a
+// second later. It is ignored while an unmarked record of its name and type is cached; when every record is marked
+// none replaced it, so all are kept.
+inline void drop_superseded(std::vector<cached_record> &found)
+{
+    auto pending = [](const cached_record &cached) { return cached.flush_pending; };
+    if (std::ranges::any_of(found, std::not_fn(pending)))
+        std::erase_if(found, pending);
+}
+
 template <typename Record, typename Find>
 std::vector<cached_record> records_of(const dns_name &name, dns_type type, Find &find)
 {
@@ -30,6 +41,7 @@ std::vector<cached_record> records_of(const dns_name &name, dns_type type, Find 
     std::erase_if(found, [](const cached_record &cached) {
         return !std::holds_alternative<Record>(cached.entry.record);
     });
+    drop_superseded(found);
     return found;
 }
 

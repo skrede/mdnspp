@@ -108,6 +108,8 @@ public:
                                 completion_handler on_done,
                                 response_mode mode = response_mode::multicast)
     {
+        if(this->template reject<mdns_record_variant>(detail::validate_dns_name(service_type, 1), on_done))
+            return;
         auto query_name = std::string(subtype_label) + "._sub." + std::string(service_type);
         async_discover(query_name, std::move(on_done), mode);
     }

@@ -210,6 +210,8 @@ Behavior is controlled by `nic_group_options::dedup`:
 #### watch
 
 ```cpp
+void watch(std::string_view service_type, std::error_code &ec)
+    requires ((detail::peer_traits<Peers, P>::provides_services || ...));
 void watch(std::string_view service_type)
     requires ((detail::peer_traits<Peers, P>::provides_services || ...));
 ```
@@ -218,19 +220,27 @@ Registers interest in a service type across all current and future per-interface
 `basic_service_monitor` instances. Only available when `basic_service_monitor` is in
 the `Peers` pack. Thread-safe.
 
+The name is validated before any state changes. An invalid, empty or root name sets `ec` to
+`mdns_error::invalid_name` (the throwing overload throws `std::system_error` with that code) and is
+neither stored, forwarded to an existing monitor nor replayed into a monitor built later; a valid name clears `ec`.
+
 | Parameter | Description |
 |-----------|-------------|
 | `service_type` | Fully-qualified DNS-SD service type, e.g. `"_http._tcp.local."` |
+| `ec` | Set to `mdns_error::invalid_name` for a rejected name, cleared otherwise |
 
 #### unwatch
 
 ```cpp
+void unwatch(std::string_view service_type, std::error_code &ec)
+    requires ((detail::peer_traits<Peers, P>::provides_services || ...));
 void unwatch(std::string_view service_type)
     requires ((detail::peer_traits<Peers, P>::provides_services || ...));
 ```
 
 Deregisters interest in a service type across all per-interface `basic_service_monitor`
 instances. Only available when `basic_service_monitor` is in the `Peers` pack. Thread-safe.
+A name `watch()` would reject is rejected the same way, with `mdns_error::invalid_name`.
 
 ---
 
@@ -386,12 +396,16 @@ Stops the underlying group. Idempotent.
 
 ```cpp
 std::vector<resolved_service> services() const;
+void watch(std::string_view service_type, std::error_code &ec);
 void watch(std::string_view service_type);
+void unwatch(std::string_view service_type, std::error_code &ec);
 void unwatch(std::string_view service_type);
 ```
 
 Forwarded to the underlying group. `services()` and `watch()`/`unwatch()` return empty
 or have no effect if the group has no monitor peer or if `start()` has not been called.
+`watch()` and `unwatch()` validate the name first, whether or not the group is built: an invalid,
+empty or root name is reported through `ec` or `std::system_error` as `mdns_error::invalid_name`.
 
 ---
 

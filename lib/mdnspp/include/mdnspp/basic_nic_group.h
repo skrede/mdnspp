@@ -18,17 +18,16 @@
 #include "mdnspp/detail/nic_group_family.h"
 #include "mdnspp/detail/nic_group_builder.h"
 #include "mdnspp/detail/nic_group_collect.h"
+#include "mdnspp/detail/nic_group_watches.h"
 #include "mdnspp/detail/interface_addresses.h"
 
 #include <mutex>
 #include <atomic>
 #include <memory>
-#include <string>
 #include <vector>
 #include <utility>
 #include <string_view>
 #include <system_error>
-#include <unordered_set>
 
 namespace mdnspp {
 
@@ -97,26 +96,28 @@ public:
         return detail::collect_services(m_slots, m_grp_opts.dedup);
     }
 
+    void watch(std::string_view service_type, std::error_code &ec)
+        requires ((detail::peer_traits<Peers, P>::provides_services || ...))
+    {
+        ec = m_watches.add(service_type, m_slots, m_mutex);
+    }
+
     void watch(std::string_view service_type)
         requires ((detail::peer_traits<Peers, P>::provides_services || ...))
     {
-        std::lock_guard lock(m_mutex);
-        m_watch_set.emplace(service_type);
-        m_slots.for_each_monitor([service_type](auto &inst)
-        {
-            inst.watch(service_type);
-        });
+        detail::throw_on_error(m_watches.add(service_type, m_slots, m_mutex));
+    }
+
+    void unwatch(std::string_view service_type, std::error_code &ec)
+        requires ((detail::peer_traits<Peers, P>::provides_services || ...))
+    {
+        ec = m_watches.remove(service_type, m_slots, m_mutex);
     }
 
     void unwatch(std::string_view service_type)
         requires ((detail::peer_traits<Peers, P>::provides_services || ...))
     {
-        std::lock_guard lock(m_mutex);
-        m_watch_set.erase(std::string(service_type));
-        m_slots.for_each_monitor([service_type](auto &inst)
-        {
-            inst.unwatch(service_type);
-        });
+        detail::throw_on_error(m_watches.remove(service_type, m_slots, m_mutex));
     }
 
 private:
@@ -127,7 +128,7 @@ private:
     std::shared_ptr<detail::sibling_records> m_siblings;
     detail::nic_group_builder<P, Peers...> m_builder;
     detail::nic_group_slots<P, Peers...> m_slots;
-    std::unordered_set<std::string> m_watch_set;
+    detail::nic_group_watches m_watches;
     mutable std::mutex m_mutex;
 
     void watch_nic_changes(std::weak_ptr<bool> weak)
@@ -176,7 +177,7 @@ private:
             return false;
         }
         typename detail::nic_group_slots<P, Peers...>::instance_tuple instances;
-        if(!m_builder.build(instances, {nic, family, sock_opts, unions}, m_watch_set))
+        if(!m_builder.build(instances, {nic, family, sock_opts, unions}, m_watches.names()))
             return false;
         m_slots.add(nic, family, std::move(instances));
         return true;

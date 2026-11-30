@@ -4,6 +4,7 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/recv_loop.h"
+#include "mdnspp/detail/name_validation.h"
 #include "mdnspp/detail/discovery_packets.h"
 #include "mdnspp/detail/discovery_operation.h"
 #include "mdnspp/detail/basic_mdns_peer_base.h"
@@ -13,7 +14,6 @@
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/endpoint.h"
-#include "mdnspp/mdns_error.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/query_options.h"
 #include "mdnspp/callback_types.h"
@@ -65,8 +65,8 @@ protected:
     std::error_code query_misuse(std::string_view service_type) const
     {
         auto misuse = this->start_misuse(m_operation.active());
-        if(!misuse && !dns_name::parse(service_type).has_value())
-            misuse = make_error_code(mdns_error::invalid_name);
+        if(!misuse)
+            misuse = validate_dns_name(service_type, 1);
         return misuse;
     }
 

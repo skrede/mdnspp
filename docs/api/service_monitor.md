@@ -96,6 +96,7 @@ Idempotent. Cancels all timers and the receive loop. Fires `on_done` with `std::
 ### watch
 
 ```cpp
+void watch(std::string_view service_type, std::error_code &ec);
 void watch(std::string_view service_type);
 ```
 
@@ -103,25 +104,32 @@ Registers interest in a service type (e.g., `"_http._tcp.local."`). In `discover
 
 The first PTR query of a watch waits a random delay in [`mdns_options::response_delay_min`, `response_delay_max`] (20--120 ms by default, RFC 6762 §5.2). The delay is measured from `async_start()` for a watch whose posted registration ran before it, otherwise from the moment the registration runs.
 
+The name is validated synchronously (see [Request validation](#request-validation)). The error-code overload sets `ec` to `mdns_error::invalid_name` and posts nothing for a rejected name, and clears `ec` otherwise; the throwing overload wraps it and throws `std::system_error` carrying `mdns_error::invalid_name`.
+
 **Thread-safety:** May be called from any thread. Posts the registration to the executor thread via a weak-pointer guard. Safe to call before `async_start()`.
 
 | Parameter | Description |
 |-----------|-------------|
 | `service_type` | Fully-qualified DNS-SD service type (e.g. `"_http._tcp.local."`) |
+| `ec` | Set to `mdns_error::invalid_name` for an invalid, empty or root name, cleared otherwise |
 
 ### unwatch
 
 ```cpp
+void unwatch(std::string_view service_type, std::error_code &ec);
 void unwatch(std::string_view service_type);
 ```
 
 Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unwatched)` for every published service of this type and drops the type's backoff and refresh schedules, its eviction holds and its reconfirms. Cached records are not purged; they expire as usual, and records of the type that arrive afterwards fire nothing.
+
+The name is validated like the one of `watch()`; a rejected name posts nothing and is reported through `ec` or `std::system_error`. Names compare ASCII case-insensitively, so unwatching a case variant of a watched type removes the watch.
 
 **Thread-safety:** May be called from any thread. Posts to the executor thread.
 
 | Parameter | Description |
 |-----------|-------------|
 | `service_type` | Same fully-qualified type string passed to `watch()` |
+| `ec` | Set to `mdns_error::invalid_name` for an invalid, empty or root name, cleared otherwise |
 
 ### services
 
@@ -138,6 +146,7 @@ The returned [`resolved_service`](resolved_service.md) values include `wire_ttl`
 ### query_service_type
 
 ```cpp
+void query_service_type(std::string_view service_type, std::error_code &ec);
 void query_service_type(std::string_view service_type);
 ```
 
@@ -148,12 +157,17 @@ Sends an immediate PTR query for a service type, bypassing backoff. Available in
 ### query_service_instance
 
 ```cpp
+void query_service_instance(std::string_view instance_name, std::error_code &ec);
 void query_service_instance(std::string_view instance_name);
 ```
 
 Sends one immediate multi-question query carrying SRV, TXT, A, and AAAA questions for a specific service instance (RFC 6762 §5 question aggregation — four questions, one packet). Useful when an instance is known by name but its address records have not yet been received. The same four-question packet is used internally for TTL refresh of resolved instances, so TXT records are refreshed alongside SRV and addresses.
 
 **Thread-safety:** May be called from any thread. Posts to the executor thread.
+
+### Request validation
+
+`watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` validate their name before anything is posted. A name is rejected with `mdns_error::invalid_name` when it fails RFC 1035 §5.1 presentation parsing (a bad escape, an empty label, a label over 63 octets, a name over 255 octets), and the empty name and the root name (`"."`) are always rejected. `query_service_instance()` also rejects a name with fewer than two labels, because the service type is taken from the labels after the instance label. An escaped dot (`\.`) stays inside its label and UTF-8 bytes are accepted. The error-code overloads set `ec` and return without posting; the throwing overloads wrap them and throw `std::system_error`. The `dns_name` constructors are unchanged and stay implicit; the validation lives in these entry points.
 
 ### Accessors
 

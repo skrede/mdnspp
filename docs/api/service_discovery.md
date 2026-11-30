@@ -80,7 +80,7 @@ void async_discover(std::string_view service_type, completion_handler on_done,
 
 Sends a PTR query for `service_type` to the mDNS multicast group and collects **raw DNS records** until the silence timeout expires. The `on_done` handler receives all accumulated records (PTR, SRV, A, AAAA, TXT) as a flat vector. The query carries no known answers: a one-shot discovery starts with an empty result buffer, so its Answer section is always empty. Only records carried in response packets (QR=1) are collected — known-answer lists and probe proposals in query packets are ignored. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query; multicast (QM) queries are delayed by a random 20–120 ms interval per section 5.2.
 
-An invalid `service_type` (failing RFC 1035 §5.1 name validation) is rejected up front: the handler completes with `mdns_error::invalid_name` and no query is sent.
+An invalid `service_type` (failing RFC 1035 §5.1 name validation) is rejected up front: the handler completes with `mdns_error::invalid_name` and no query is sent. The empty name and the root name (`"."`) are rejected the same way.
 
 Use this when you need access to individual DNS records. To get fully-resolved services instead, use `async_browse`.
 
@@ -92,7 +92,7 @@ void async_browse(std::string_view service_type,
                   response_mode mode = response_mode::multicast);
 ```
 
-Higher-level alternative to `async_discover`. Sends the same PTR query, but internally calls [`aggregate()`](resolved_service.md) on the collected records at the silence timeout, delivering fully-resolved [`resolved_service`](resolved_service.md) values with hostname, port, addresses, and TXT entries already correlated by the rules of `aggregate()`: a goodbye (TTL 0) seen during the browse removes its instance, and the services are sorted by instance name. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query. Invalid service types are rejected up front with `mdns_error::invalid_name`.
+Higher-level alternative to `async_discover`. Sends the same PTR query, but internally calls [`aggregate()`](resolved_service.md) on the collected records at the silence timeout, delivering fully-resolved [`resolved_service`](resolved_service.md) values with hostname, port, addresses, and TXT entries already correlated by the rules of `aggregate()`: a goodbye (TTL 0) seen during the browse removes its instance, and the services are sorted by instance name. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query. Invalid service types, including the empty name and the root name, are rejected up front with `mdns_error::invalid_name`.
 
 ### One operation per instance
 
@@ -136,7 +136,7 @@ void async_discover_subtype(std::string_view service_type,
                             response_mode mode = response_mode::multicast);
 ```
 
-Subtype-filtered discovery (RFC 6763 section 7.1). Constructs the subtype query name `_subtype._sub._service._tcp.local.` and delegates to `async_discover`. The `on_done` handler receives raw DNS records matching the subtype.
+Subtype-filtered discovery (RFC 6763 section 7.1). Constructs the subtype query name `_subtype._sub._service._tcp.local.` and delegates to `async_discover`. The `on_done` handler receives raw DNS records matching the subtype. An invalid, empty or root `service_type` completes the handler with `mdns_error::invalid_name` and sends no query.
 
 ```cpp
 mdnspp::context ctx;

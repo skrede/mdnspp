@@ -58,7 +58,7 @@ The category name is `"mdns"`; `ec.message()` yields a human-readable string
 | `probe_conflict` | RFC 6762 §8/§9 conflict resolution failed permanently; delivered to `basic_service_server`'s `on_ready` handler. |
 | `invalid_ipv4_address` | `service_info::address_ipv4` could not be encoded. |
 | `invalid_ipv6_address` | `service_info::address_ipv6` could not be encoded. |
-| `invalid_name` | A DNS name failed RFC 1035 §5.1 presentation-format validation (bad escape, empty label, label over 63 octets, name over 255 octets). Returned by `dns_name::parse()`, `parse_service_type_checked()`, `service_info::make()`, and the name-taking `async_*` initiating functions. |
+| `invalid_name` | A DNS name failed RFC 1035 §5.1 presentation-format validation (bad escape, empty label, label over 63 octets, name over 255 octets). The empty name and the root name are also rejected where a service or instance name is required. Returned by `dns_name::parse()`, `parse_service_type_checked()`, `service_info::make()`, and the name-taking `async_*` initiating functions, and set on `ec` or thrown as `std::system_error` by `watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` of the monitor and `watch()` and `unwatch()` of both group types. |
 | `invalid_argument` | A non-name argument failed validation. Returned by `service_info::make()` for `port == 0` — the `expected`-returning counterpart of the `std::errc::invalid_argument` used by constructors and initiating functions. |
 
 ## std::error_code conventions
@@ -74,7 +74,8 @@ The library uses generic `std::errc` values for lifecycle conditions and
 | One-shot misuse: second start while running | `std::errc::operation_in_progress` | Every `async_*` initiating function; the running operation is unaffected. |
 | One-shot misuse: start after `stop()` | `std::errc::invalid_argument` | Every `async_*` initiating function. |
 | Invalid options at construction | `std::errc::invalid_argument` | Thrown as `std::system_error` from the throwing constructors; set on `ec` in the non-throwing overloads. Validated fields include positive intervals/TTLs, `probe_count >= 1`, fraction ranges in (0, 1), and non-empty valid service names. |
-| Invalid DNS name passed to an initiating function | `mdns_error::invalid_name` | `async_query`, `async_discover`, `async_browse` reject the name up front and complete the handler with this code. |
+| Invalid DNS name passed to an initiating function | `mdns_error::invalid_name` | `async_query`, `async_discover`, `async_browse`, `async_discover_subtype` reject the name up front and complete the handler with this code. |
+| Invalid service or instance name passed to a request function | `mdns_error::invalid_name` | `watch`, `unwatch`, `query_service_type`, `query_service_instance` of the monitor and `watch`, `unwatch` of both group types validate synchronously: the error-code overload sets `ec` and posts nothing, the throwing overload throws `std::system_error`. |
 | Permanent probe conflict | `mdns_error::probe_conflict` | Server `on_ready`; `on_done` then fires with `std::error_code{}` after teardown. |
 
 ## Where errors surface

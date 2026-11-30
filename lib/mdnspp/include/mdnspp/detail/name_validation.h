@@ -1,0 +1,24 @@
+#ifndef HPP_GUARD_MDNSPP_DETAIL_NAME_VALIDATION_H
+#define HPP_GUARD_MDNSPP_DETAIL_NAME_VALIDATION_H
+
+#include "mdnspp/detail/dns_name_text.h"
+
+#include "mdnspp/mdns_error.h"
+
+#include <cstddef>
+#include <string_view>
+#include <system_error>
+
+namespace mdnspp::detail {
+
+inline std::error_code validate_dns_name(std::string_view name, std::size_t min_labels)
+{
+    auto labels = parse_presentation_labels(name);
+    if(!labels || labels->size() < min_labels)
+        return make_error_code(mdns_error::invalid_name);
+    return {};
+}
+
+}
+
+#endif

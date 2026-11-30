@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_DYNAMIC_NIC_GROUP_H
 
 #include "mdnspp/detail/peer_traits.h"
+#include "mdnspp/detail/name_validation.h"
 #include "mdnspp/detail/nic_group_model.h"
 
 #include "mdnspp/policy.h"
@@ -90,16 +91,32 @@ public:
         return {};
     }
 
+    void watch(std::string_view service_type, std::error_code &ec)
+    {
+        ec = detail::validate_dns_name(service_type, 1);
+        if(!ec && m_impl)
+            m_impl->watch(service_type);
+    }
+
     void watch(std::string_view service_type)
     {
-        if(m_impl)
-            m_impl->watch(service_type);
+        std::error_code ec;
+        watch(service_type, ec);
+        detail::throw_on_error(ec);
+    }
+
+    void unwatch(std::string_view service_type, std::error_code &ec)
+    {
+        ec = detail::validate_dns_name(service_type, 1);
+        if(!ec && m_impl)
+            m_impl->unwatch(service_type);
     }
 
     void unwatch(std::string_view service_type)
     {
-        if(m_impl)
-            m_impl->unwatch(service_type);
+        std::error_code ec;
+        unwatch(service_type, ec);
+        detail::throw_on_error(ec);
     }
 
 private:

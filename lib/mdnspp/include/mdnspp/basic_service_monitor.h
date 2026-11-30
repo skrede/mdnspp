@@ -15,27 +15,29 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_wire.h"
 #include "mdnspp/detail/policy_clock.h"
-#include "mdnspp/detail/monitor_engine.h"
+#include "mdnspp/detail/monitor_requests.h"
 
-#include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
-#include <string_view>
 #include <system_error>
 
 namespace mdnspp {
 
 template <policy_like P, typename Clock = detail::policy_clock_t<P>>
-class basic_service_monitor : detail::monitor_engine<P, Clock>
+class basic_service_monitor : detail::monitor_requests<P, Clock>
 {
-    using base = detail::monitor_engine<P, Clock>;
+    using base = detail::monitor_requests<P, Clock>;
 
 public:
     using typename base::executor_type;
     using typename base::socket_type;
     using typename base::timer_type;
     using base::socket;
+    using base::watch;
+    using base::unwatch;
+    using base::query_service_type;
+    using base::query_service_instance;
 
     basic_service_monitor(const basic_service_monitor &) = delete;
     basic_service_monitor &operator=(const basic_service_monitor &) = delete;
@@ -94,41 +96,9 @@ public:
         });
     }
 
-    void watch(std::string_view service_type)
-    {
-        this->post_guarded([this, svc = std::string(service_type)]() mutable
-        {
-            this->do_watch(std::move(svc));
-        });
-    }
-
-    void unwatch(std::string_view service_type)
-    {
-        this->post_guarded([this, svc = std::string(service_type)]() mutable
-        {
-            this->do_unwatch(std::move(svc));
-        });
-    }
-
     std::vector<resolved_service> services() const
     {
         return this->m_reconciler.services();
-    }
-
-    void query_service_type(std::string_view service_type)
-    {
-        this->post_guarded([this, svc = std::string(service_type)]()
-        {
-            this->m_querier.send_ptr_query(svc);
-        });
-    }
-
-    void query_service_instance(std::string_view instance_name)
-    {
-        this->post_guarded([this, inst = std::string(instance_name)]()
-        {
-            this->m_querier.send_instance_queries(inst);
-        });
     }
 
     void tick_expired_for_test()

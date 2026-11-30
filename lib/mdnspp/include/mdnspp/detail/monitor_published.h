@@ -19,6 +19,7 @@ struct published_instance
     dns_name service_type;
     resolved_service last_known;
     bool visible{false};
+    dns_name target;
 };
 
 class monitor_published
@@ -39,8 +40,8 @@ public:
     void publish(const dns_name &instance, published_instance entry)
     {
         if(const auto *previous = find(instance))
-            release_host(previous->last_known.hostname);
-        ++m_hosts[entry.last_known.hostname];
+            release_host(previous->target);
+        acquire_host(entry.target);
         m_instances.insert_or_assign(instance, std::move(entry));
     }
 
@@ -49,16 +50,19 @@ public:
         auto it = m_instances.find(instance);
         if(it == m_instances.end())
             return;
-        release_host(it->second.last_known.hostname);
-        ++m_hosts[service.hostname];
+        move_target(it->second, service.hostname);
         it->second.last_known = std::move(service);
         it->second.visible = true;
     }
 
-    void hide(const dns_name &instance)
+    // The listed state stays as the loss payload; only the pinned target follows the anchor SRV.
+    void hide(const dns_name &instance, const dns_name &target)
     {
-        if(auto it = m_instances.find(instance); it != m_instances.end())
-            it->second.visible = false;
+        auto it = m_instances.find(instance);
+        if(it == m_instances.end())
+            return;
+        move_target(it->second, target);
+        it->second.visible = false;
     }
 
     std::optional<published_instance> erase(const dns_name &instance)
@@ -66,7 +70,7 @@ public:
         auto it = m_instances.find(instance);
         if(it == m_instances.end())
             return std::nullopt;
-        release_host(it->second.last_known.hostname);
+        release_host(it->second.target);
         std::optional<published_instance> erased{std::move(it->second)};
         m_instances.erase(it);
         return erased;
@@ -104,6 +108,19 @@ public:
 private:
     std::map<dns_name, published_instance> m_instances;
     std::map<dns_name, std::size_t> m_hosts;
+
+    void acquire_host(const dns_name &host)
+    {
+        if(!host.empty())
+            ++m_hosts[host];
+    }
+
+    void move_target(published_instance &entry, const dns_name &target)
+    {
+        release_host(entry.target);
+        acquire_host(target);
+        entry.target = target;
+    }
 
     void release_host(const dns_name &host)
     {

@@ -109,9 +109,16 @@ A host that replaces its SRV, TXT or address records therefore announces the new
 
 The cache ignores the bit on a PTR record, so a cache-flush announcement can never end an instance.
 
-### SRV removal and return
+### Visibility
 
-When the SRV record of a published instance leaves (it expired, or its goodbye ran out) while the PTR stays, `on_updated(last_known, update_event::removed, dns_type::srv)` fires with the state being removed, and the instance leaves `services()`. The instance stays published without being listed. When an SRV record returns, `on_updated(state, update_event::added, dns_type::srv)` fires with the new state and the instance is listed again; `on_found` does not fire a second time. When no address record of the SRV target is cached at that moment, the state carries no address, and the address follows as `on_updated(state, update_event::added, dns_type::a)` (or `aaaa`) once it is cached. Only `on_found` guarantees an address.
+An instance is listed only while it is complete: its PTR record is cached, it has an SRV record, and at least one address record of that SRV's target is cached. `on_found` fires when an instance first becomes complete and guarantees an address.
+
+- When the SRV record of a listed instance leaves (it expired, or its goodbye ran out) while the PTR stays, `on_updated(last_known, update_event::removed, dns_type::srv)` fires with the state being removed and the instance leaves `services()`.
+- When the SRV record stays but no address record of its target is cached any more (the last address expired, or the SRV now names a target without an address), the `removed` events of that change fire with the superseded state, for example `removed` for the old SRV and for each old address on a retarget, and the instance leaves `services()`.
+- A hidden instance is withheld: an SRV that returns, or a retarget to a host without an address, lists nothing and fires nothing, and neither does any other change while the instance stays incomplete. It is not listed until an address of its target is cached.
+- When the instance is complete again, `on_updated(state, update_event::added, dns_type::srv)` fires once with the new state, which carries every record of the instance, and the instance is listed again. `on_found` does not fire a second time. The address does not follow as a separate event.
+
+A retarget replaces the addresses: only the addresses of the new target are listed, and the address records of the old target are no longer kept against eviction.
 
 ### Order and payload
 

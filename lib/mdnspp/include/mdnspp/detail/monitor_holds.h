@@ -45,15 +45,16 @@ public:
 
     bool held(const dns_name &instance) const { return m_entries.contains(instance); }
 
-    // A hold bridges only what the eviction took, so it ends once every evicted record is cached again or the PTR
-    // has left by expiry.
+    // A hold bridges only what the eviction took, so it ends once every evicted record is cached again, the PTR has
+    // left by expiry, or a goodbye arrived for a PTR that is no longer cached.
     bool lift(const instance_touch &touch, const monitor_lookup<Clock> &lookup)
     {
         auto it = m_entries.find(touch.instance);
         if(it == m_entries.end())
             return false;
         auto cached = [&](const mdns_record_variant &record) { return lookup.contains(record); };
-        if(!touch.ptr_loss && !std::ranges::all_of(it->second.records, cached))
+        bool ptr_gone = touch.ptr_loss || (touch.ptr_goodbye && !lookup.type_of(touch.instance));
+        if(!ptr_gone && !std::ranges::all_of(it->second.records, cached))
             return false;
         m_entries.erase(it);
         return true;
@@ -113,7 +114,7 @@ private:
         std::vector<dns_name> instances;
         for(const auto &[instance, entry] : published.entries())
         {
-            if(entry.last_known.hostname == host)
+            if(entry.target == host)
                 instances.push_back(instance);
         }
         return instances;

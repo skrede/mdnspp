@@ -26,6 +26,9 @@ struct instance_touch
     bool srv_expired{false};
     bool srv_goodbye{false};
     bool ptr_answered{false};
+    bool ptr_goodbye{false};
+
+    loss_reason loss() const { return ptr_loss.value_or(ptr_goodbye ? loss_reason::goodbye : loss_reason::timeout); }
 };
 
 class touched_instances
@@ -70,13 +73,20 @@ void touch_targeting(touched_instances &touched, const dns_name &host, const mon
         touched.touch(instance);
 }
 
+inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr)
+{
+    auto &touch = touched.touch(ptr.ptr_name);
+    touch.ptr_answered |= ptr.ttl > 0;
+    touch.ptr_goodbye |= ptr.ttl == 0;
+}
+
 template <typename Clock>
 void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, const monitor_lookup<Clock> &lookup)
 {
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
         if constexpr(std::is_same_v<record, record_ptr>)
-            touched.touch(r.ptr_name).ptr_answered |= r.ttl > 0;
+            touch_inserted_ptr(touched, r);
         else if constexpr(std::is_same_v<record, record_srv>)
         {
             auto &touch = touched.touch(r.name);

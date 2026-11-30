@@ -159,7 +159,7 @@ private:
     void lose(const instance_touch &touch, std::vector<monitor_event> &events)
     {
         if(auto gone = m_published.erase(touch.instance))
-            queue_lost(events, std::move(gone->last_known), touch.ptr_loss.value_or(loss_reason::timeout));
+            queue_lost(events, std::move(gone->last_known), touch.loss());
     }
 };
 

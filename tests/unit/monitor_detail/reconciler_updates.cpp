@@ -152,7 +152,7 @@ TEST_CASE("the refresh schedule is forgotten when the SRV is gone or the PTR is 
     CHECK(rig.forgets == lines{instance_name, instance_name});
 }
 
-TEST_CASE("an SRV that returns before an address lists the instance without one, the address follows as added",
+TEST_CASE("an SRV that returns before an address stays withheld until the address arrives",
           "[monitor_reconciler_updates]")
 {
     reconcile_rig rig;
@@ -160,14 +160,14 @@ TEST_CASE("an SRV that returns before an address lists the instance without one,
     rig.receive({make_ptr_record(service_type, instance_name, 4500), make_srv(instance_name, "host.local.", 8080, 2),
                  make_a_record("host.local.", "192.0.2.10", 2)});
     rig.advance_and_sweep(2s);
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv"});
 
     rig.receive({make_srv(instance_name, "host.local.", 9090)});
-    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated added srv"});
-    CHECK(rig.payloads[2].port == 9090);
-    CHECK(rig.payloads[2].ipv4_addresses.empty());
-    CHECK(rig.rec.services().size() == 1);
+    CHECK(rig.log == lines{found_line(), "updated removed srv"});
+    CHECK(rig.rec.services().empty());
 
     rig.receive({make_a_record("host.local.", "192.0.2.10")});
-    CHECK(rig.log.back() == "updated added a");
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated added srv"});
+    CHECK(rig.payloads[2].port == 9090);
     CHECK(rig.rec.services()[0].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
 }

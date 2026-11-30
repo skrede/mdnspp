@@ -65,6 +65,21 @@ TEST_CASE("a PTR goodbye while an evicted SRV holds the instance is reported at 
     check_single_loss(log.lost, std::string(instance) + ".", mdnspp::loss_reason::goodbye);
 }
 
+TEST_CASE("a goodbye for an evicted PTR ends the held instance at once as a goodbye", "[monitor][eviction]")
+{
+    evict_log log;
+    monitor_fixture f{observing(log), no_refresh_options(), capped_cache(log)};
+    establish(f);
+    evict_the_ptr_with(f, 4500);
+    REQUIRE(log.evicted == 1);
+
+    f.inject(response_packet({ptr_record(type, instance, 0)}));
+    f.run_scheduler_for(seconds{2});
+
+    check_single_loss(log.lost, std::string(instance) + ".", mdnspp::loss_reason::goodbye);
+    CHECK(f.mon.services().empty());
+}
+
 TEST_CASE("an evicted address that is announced again ends the hold", "[monitor][eviction]")
 {
     evict_log log;

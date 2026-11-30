@@ -129,7 +129,7 @@ Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unw
 std::vector<resolved_service> services() const;
 ```
 
-Returns a snapshot of all currently-resolved services. Thread-safe via a mutex-guarded `shared_ptr` copy (the lock is held only long enough to copy the pointer). Always returns a consistent, immutable vector. Empty before any services are discovered. An instance whose SRV record left while its PTR stayed is not listed until the SRV returns, and it can be listed again before an address record of its target is cached, with empty address lists. The snapshot is updated before the callbacks of a change run, so a callback sees the state its event describes (see the [event contract](monitor_options.md#event-contract)).
+Returns a snapshot of all currently-resolved services. Thread-safe via a mutex-guarded `shared_ptr` copy (the lock is held only long enough to copy the pointer). Always returns a consistent, immutable vector. Empty before any services are discovered. An instance is listed only while it has an SRV record and at least one address record of that SRV's target; one whose SRV record left, whose last address left or whose SRV now names a target without an address is not listed until it is complete again (see [Visibility](monitor_options.md#visibility)). The snapshot is updated before the callbacks of a change run, so a callback sees the state its event describes (see the [event contract](monitor_options.md#event-contract)).
 
 The returned [`resolved_service`](resolved_service.md) values include `wire_ttl` and `ttl_remaining` populated from the SRV record's cached entry, reflecting how much TTL remains at the time `services()` is called.
 
@@ -200,13 +200,13 @@ The monitor's cache is bounded by `cache_options::max_entries` and `max_entries_
 
 The monitor keeps the records of published instances longest. Eviction takes the records of other instances first: it spares the PTR, SRV and TXT records of a published instance and the address records of every host a published instance uses, and takes one of them only when every record of the origin chosen for eviction is of that kind.
 
-An eviction never becomes an event by itself. The instance that used the evicted record stays published and listed with its last-known state, and fires nothing, until the first of these:
+An eviction never becomes an event by itself. The instance that used the evicted records stays published and listed with its last-known state, and fires nothing, until the first of these:
 
-- the evicted record is cached again, which an announcement of the same record from any sender does (name, type, class and data equal); changes that follow are then reported as they happen;
-- the instance's PTR record leaves the cache by expiry, after a goodbye or after an unanswered reconfirm, which gives `on_lost` at once with that reason;
-- the first sweep after the evicted record's own deadline, which derives the instance from the cache again and reports what is missing as its expiry would have been. An SRV record that is still missing is reported as removed and, in `ttl_refresh` and `discover` mode, starts a reconfirm (see [Expiry and reconfirm](#expiry-and-reconfirm)); `observe` mode transmits nothing.
+- every evicted record of the instance is cached again, which an announcement of the same record from any sender does (name, type, class and data equal); changes that follow are then reported as they happen;
+- the instance's PTR record leaves the cache by expiry, after a goodbye or after an unanswered reconfirm, which gives `on_lost` at once with that reason, or a goodbye arrives for a PTR record that was itself evicted, which gives `on_lost(goodbye)` at once;
+- the first sweep after the latest deadline of the evicted records, which derives the instance from the cache again and reports what is missing as its expiry would have been. An SRV record that is still missing is reported as removed and, in `ttl_refresh` and `discover` mode, starts a reconfirm (see [Expiry and reconfirm](#expiry-and-reconfirm)); `observe` mode transmits nothing.
 
-Two cases wait for that sweep. A record that replaces the evicted one with other data, for example an SRV record with another port, does not end the hold and is reported at the deadline. A goodbye for the evicted record itself finds no cached record and changes nothing, so the instance is lost at the deadline with `timeout`. `unwatch()` drops the holds of its type.
+A record that replaces an evicted one with other data, for example an SRV record with another port, does not end the hold and is reported at the deadline. A goodbye for an evicted SRV, TXT or address record finds no cached record and changes nothing; at the deadline the missing record is reported as its removal (an evicted SRV is also reconfirmed in `ttl_refresh` and `discover` mode, and the instance is lost only if the reconfirm goes unanswered). `unwatch()` drops the holds of its type.
 
 ## Lifecycle
 

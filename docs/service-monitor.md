@@ -154,16 +154,17 @@ the wire) and `ttl_remaining` (time until the SRV record expires) populated.
 The snapshot is safe to read from any thread without holding any lock &mdash; it
 uses a mutex-guarded `shared_ptr` swap internally. It is updated before the
 callbacks of a change run, so a callback that calls `services()` sees the
-state its event describes. An instance whose SRV record is gone is not listed
-until the SRV returns, and it can then be listed with no address until an
-address record of its target is cached.
+state its event describes. An instance is listed only while it has an SRV
+record and at least one address record of that SRV's target; when its SRV or
+its last address is gone, or its SRV names a target without an address, it is
+not listed until it is complete again.
 
 ### State derived from the cache
 
 The monitor keeps no list of instances of its own. Its `record_cache` holds the
 records, and each service is derived from the cache again at every event: an
 instance exists while its PTR is cached, is published once it also has an SRV
-record and at least one address, stays listed until its SRV record is gone,
+record and at least one address of the SRV's target, stays listed while both remain,
 and its fields come from the cached records. That is
 why a cache-flush replacement is visible at once (an SRV, TXT or address
 record that supersedes older ones replaces them as soon as the packet is
@@ -194,10 +195,11 @@ The monitor's cache is bounded (`cache_options::max_entries` 4096 and
 `max_entries_per_origin` 1024 by default). When it is full, the records of
 published instances are evicted last, and an eviction becomes no event by itself:
 the instance stays listed with its last-known state until the evicted record is
-announced again, its PTR leaves the cache, or the first sweep after the evicted
-record's own deadline. A missing SRV record is then reconfirmed in
+announced again, its PTR leaves the cache, a goodbye arrives for a PTR that was
+evicted (an immediate `goodbye` loss), or the first sweep after the latest
+deadline of the evicted records. A missing SRV record is then reconfirmed in
 `ttl_refresh` and `discover` mode. A replacement with other data and a goodbye
-for the evicted record itself wait for the deadline; see
+for an evicted SRV, TXT or address record wait for the deadline; see
 [service_monitor](api/service_monitor.md#cache-bound).
 
 ### Query scheduling

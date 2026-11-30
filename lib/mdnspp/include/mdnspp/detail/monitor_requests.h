@@ -6,6 +6,7 @@
 #include "mdnspp/detail/basic_mdns_peer_base.h"
 
 #include "mdnspp/policy.h"
+#include "mdnspp/dns_name.h"
 
 #include <string>
 #include <utility>
@@ -79,9 +80,9 @@ public:
         ec = validate_dns_name(instance_name, 2);
         if(ec)
             return;
-        this->post_guarded([this, inst = std::string(instance_name)]()
+        this->post_guarded([this, inst = dns_name(instance_name)]()
         {
-            this->m_querier.send_instance_queries(inst);
+            this->m_querier.send_instance_query(inst);
         });
     }
 

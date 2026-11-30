@@ -215,8 +215,9 @@ increasing schedule per RFC 6762 section 5.2:
 
 In `discover` and `ttl_refresh` modes, each newly-resolved service's SRV
 record TTL is tracked. Refresh queries are sent at 80%, 85%, 90%, and 95% of
-the wire TTL to prevent expiry; each one asks for SRV, TXT, A and AAAA in a
-single message. Thresholds and jitter are controlled by
+the wire TTL to prevent expiry; each one asks for the SRV and TXT of the
+instance and the A and AAAA of its SRV target, with the cached records above
+half their TTL as known answers. Thresholds and jitter are controlled by
 `mdns_options::ttl_refresh_thresholds` and `mdns_options::refresh_jitter_pct`.
 
 See [mDNS Options](mdns-options.md) for tuning details.
@@ -229,8 +230,10 @@ Two methods bypass backoff entirely and send queries immediately:
 Available in all modes; in `discover` mode it supplements automatic queries.
 
 `query_service_instance(instance_name)` sends one query for a specific
-instance asking for SRV, TXT, A and AAAA in one message. Useful when you know
-the instance name but want fresher records before the next scheduled refresh.
+instance asking for its SRV and TXT and, once an SRV is cached, the A and AAAA
+of the SRV target, with known answers. It is sent in every mode. Useful when
+you know the instance name but want fresher records before the next scheduled
+refresh.
 
 Both are thread-safe (post to executor thread).
 

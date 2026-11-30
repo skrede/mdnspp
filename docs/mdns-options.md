@@ -133,7 +133,8 @@ fails with `std::errc::invalid_argument` otherwise.
 The service monitor keeps one schedule per tracked service instance and
 rebuilds it on every SRV record with a positive TTL that arrives for the
 instance, so a received SRV record resets the refresh clock. Each fire point
-sends one query for the instance's SRV, TXT, A and AAAA records.
+sends one query for the instance's SRV and TXT records and the A and AAAA
+records of its SRV target.
 
 Risk of changing: Fewer thresholds means fewer retries before expiry --
 acceptable on stable networks but risky on unreliable links. Earlier thresholds

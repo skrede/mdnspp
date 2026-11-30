@@ -130,7 +130,7 @@ Only jitter larger than the spacing of two thresholds can put a fire point befor
 its predecessor; such a point is sent at the same wakeup as that predecessor.
 
 When a fire time is reached, the monitor sends one query for the instance's
-SRV, TXT, A and AAAA records. If a fresh SRV record arrives before all
+SRV and TXT records and the A and AAAA records of its SRV target. If a fresh SRV record arrives before all
 thresholds fire, the remaining refresh schedule is replaced by a new one
 computed from the arrival time. A schedule whose fire points are all spent is
 dropped until the next SRV record arrives.

@@ -4,9 +4,11 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/query_backoff.h"
+#include "mdnspp/detail/dns_query_multi.h"
 #include "mdnspp/detail/monitor_queries.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_tc_chains.h"
+#include "mdnspp/detail/record_cache_access.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/dns_name.h"
@@ -113,12 +115,15 @@ public:
             m_chains.send(std::move(packets));
     }
 
-    void send_instance_queries(std::string_view inst_name)
+    void send_instance_query(const dns_name &instance)
     {
-        auto packet = build_instance_query(inst_name);
-        if(packet.empty())
-            return;
-        send(packet, "instance query send");
+        auto find = [this](const dns_name &name, dns_type type) {
+            return record_cache_access<Clock>::lookup(m_cache, name, type);
+        };
+        auto packets = build_multi_query(instance_questions(instance, find, m_mdns_opts.ka_suppression_fraction),
+                                         m_mdns_opts.max_query_payload);
+        if(!packets.empty())
+            m_chains.send(std::move(packets));
     }
 
 private:
@@ -146,7 +151,7 @@ private:
         for(const auto &type : m_schedule.take_due_watches(m_opts.mode, now, m_mdns_opts))
             send_ptr_query(type);
         for(const auto &instance : m_schedule.take_due_refreshes(m_opts.mode, now))
-            send_instance_queries(instance.str());
+            send_instance_query(instance);
         arm();
     }
 

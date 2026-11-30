@@ -1,5 +1,7 @@
 #include "fixture.h"
 
+#include "support/query_packets.h"
+
 #include "mdnspp/testing/mock_socket.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -73,7 +75,7 @@ TEST_CASE("query_service_type: sends PTR query immediately in any mode",
     REQUIRE_FALSE(f.socket().sent_packets().empty());
 }
 
-TEST_CASE("query_service_instance: sends one multi-question SRV/TXT/A/AAAA query",
+TEST_CASE("query_service_instance asks SRV and TXT of the instance when no SRV is cached",
           "[monitor]")
 {
     monitor_fixture f{mode_options(mdnspp::monitor_mode::observe), no_refresh_options()};
@@ -83,15 +85,14 @@ TEST_CASE("query_service_instance: sends one multi-question SRV/TXT/A/AAAA query
     f.mon.query_service_instance("MyInstance._http._tcp.local");
     f.ex.drain_posted();
 
-    // RFC 6762 section 5: one aggregated packet with four questions
     REQUIRE(f.socket().sent_packets().size() == 1);
-    const auto &data = f.socket().sent_packets()[0].data;
-    REQUIRE(data.size() >= 12);
-    CHECK((static_cast<uint8_t>(data[2]) & 0x80) == 0); // QR = 0
-    CHECK(static_cast<uint8_t>(data[4]) == 0x00); // QDCOUNT == 4 (SRV, TXT, A, AAAA)
-    CHECK(static_cast<uint8_t>(data[5]) == 0x04);
-    CHECK(static_cast<uint8_t>(data[6]) == 0x00); // ANCOUNT == 0
-    CHECK(static_cast<uint8_t>(data[7]) == 0x00);
+    auto query = mdnspp::test_support::decode_query(f.socket().sent_packets()[0].data);
+    REQUIRE(query.questions.size() == 2);
+    CHECK(query.questions[0].name == mdnspp::dns_name{"MyInstance._http._tcp.local"});
+    CHECK(query.questions[0].type == mdnspp::dns_type::srv);
+    CHECK(query.questions[1].name == mdnspp::dns_name{"MyInstance._http._tcp.local"});
+    CHECK(query.questions[1].type == mdnspp::dns_type::txt);
+    CHECK(query.answers == 0);
 }
 
 TEST_CASE("scheduler: concurrent TC continuation chains for two watches do not cancel each other",

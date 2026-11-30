@@ -161,7 +161,11 @@ void query_service_instance(std::string_view instance_name, std::error_code &ec)
 void query_service_instance(std::string_view instance_name);
 ```
 
-Sends one immediate multi-question query carrying SRV, TXT, A, and AAAA questions for a specific service instance (RFC 6762 §5 question aggregation — four questions, one packet). Useful when an instance is known by name but its address records have not yet been received. The same four-question packet is used internally for TTL refresh of resolved instances, so TXT records are refreshed alongside SRV and addresses.
+Sends one immediate query for a specific service instance, in every `monitor_mode` (`observe` included). It asks for the SRV and TXT records of the instance. Once an SRV record of the instance is cached it also asks for A and AAAA of the cached SRV target, because the address records are owned by the target, not by the instance name. Several questions share a packet as long as `mdns_options::max_query_payload` allows (RFC 6762 §5.3); a query too large for one packet continues in further packets.
+
+Every question carries the cached records of its name and type as known answers (RFC 6762 §7.1) when their remaining TTL exceeds `mdns_options::ka_suppression_fraction` of their wire TTL; a record awaiting a cache flush is never listed. Known answers that do not fit are sent in follow-up packets, the previous one marked truncated (RFC 6762 §7.2). The same query is used internally for the TTL refresh of resolved instances, so TXT records are refreshed alongside SRV and addresses.
+
+Useful when an instance is known by name but its records have not yet been received.
 
 **Thread-safety:** May be called from any thread. Posts to the executor thread.
 
@@ -190,7 +194,7 @@ Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock
 
 ### Error reporting
 
-Fire-and-forget send failures and fatal receive errors are reported through the `monitor_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site: `"receive"` (receive loop), `"query send"` (a PTR query or one of its known-answer continuation packets) or `"instance query send"` (the SRV/TXT/A/AAAA instance query, also used for TTL refresh). Without a handler, these errors are silently ignored.
+Fire-and-forget send failures and fatal receive errors are reported through the `monitor_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site: `"receive"` (receive loop), `"query send"` (a PTR query, an instance query, whether explicit or a TTL refresh, or one of their known-answer continuation packets). Without a handler, these errors are silently ignored.
 
 ## Expiry and reconfirm
 

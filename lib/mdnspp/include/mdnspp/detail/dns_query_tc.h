@@ -53,7 +53,26 @@ inline void start_continuation(std::vector<std::vector<std::byte>> &packets, std
     ancount = 0;
 }
 
-// Known answers split across TC continuation packets (RFC 6762 section 7.2); the last packet has no TC bit.
+// The known answers follow the questions of current, continued across packets with the TC bit (RFC 6762 section 7.2);
+// the last packet has no TC bit.
+inline void append_known_answer_packets(std::vector<std::vector<std::byte>> &packets, std::vector<std::byte> current,
+                                        std::span<const mdns_record_variant> known_answers, std::size_t max_payload)
+{
+    auto answers = encode_known_answers(known_answers);
+    uint16_t current_ancount = 0;
+    for(const auto &[start, end] : answers.bounds)
+    {
+        if(start == end)
+            continue;
+        if(needs_continuation(current, current_ancount, end - start, max_payload))
+            start_continuation(packets, current, current_ancount);
+        current.insert(current.end(), answers.bytes.data() + start, answers.bytes.data() + end);
+        ++current_ancount;
+    }
+    set_ancount(current, current_ancount);
+    packets.push_back(std::move(current));
+}
+
 inline std::vector<std::vector<std::byte>>
 build_dns_query_tc(std::string_view name, dns_type qtype,
                    std::span<const mdns_record_variant> known_answers,
@@ -61,22 +80,9 @@ build_dns_query_tc(std::string_view name, dns_type qtype,
                    response_mode mode = response_mode::multicast)
 {
     std::vector<std::vector<std::byte>> result;
-    auto current_pkt = build_dns_query(name, qtype, mode);
-    if(current_pkt.empty())
-        return result;
-    auto answers = encode_known_answers(known_answers);
-    uint16_t current_ancount = 0;
-    for(const auto &[start, end] : answers.bounds)
-    {
-        if(start == end)
-            continue;
-        if(needs_continuation(current_pkt, current_ancount, end - start, max_payload))
-            start_continuation(result, current_pkt, current_ancount);
-        current_pkt.insert(current_pkt.end(), answers.bytes.data() + start, answers.bytes.data() + end);
-        ++current_ancount;
-    }
-    set_ancount(current_pkt, current_ancount);
-    result.push_back(std::move(current_pkt));
+    auto question = build_dns_query(name, qtype, mode);
+    if(!question.empty())
+        append_known_answer_packets(result, std::move(question), known_answers, max_payload);
     return result;
 }
 

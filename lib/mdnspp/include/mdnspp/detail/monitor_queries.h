@@ -1,21 +1,21 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_QUERIES_H
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_QUERIES_H
 
-#include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
-#include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/dns_query_tc.h"
+#include "mdnspp/detail/service_view.h"
+#include "mdnspp/detail/dns_query_multi.h"
+#include "mdnspp/detail/record_cache_slot.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
 #include "mdnspp/mdns_options.h"
 
-#include <array>
 #include <chrono>
 #include <vector>
 #include <cstddef>
-#include <cstdint>
+#include <utility>
 #include <variant>
 #include <algorithm>
 #include <string_view>
@@ -56,25 +56,39 @@ inline std::vector<std::vector<std::byte>> build_ptr_query(std::string_view serv
     return build_dns_query_tc(service_type, dns_type::ptr, known_answers, opts.max_query_payload);
 }
 
-// Refreshing an instance queries SRV, TXT (which would otherwise silently expire) and both address
-// types (RFC 6762 section 5.2), aggregated into one multi-question message (section 5). Empty when
-// the name does not encode.
-inline std::vector<std::byte> build_instance_query(std::string_view inst_name)
+template <typename Find>
+std::vector<mdns_record_variant> known_answers_of(const dns_name &name, dns_type type, Find &find, double fraction)
 {
-    auto encoded_name = encode_dns_name(inst_name);
-    if(!encoded_name.has_value())
-        return {};
-    const auto &encoded = *encoded_name;
+    std::vector<cache_entry> settled;
+    for(auto &cached : find(name, type))
+    {
+        if(!cached.flush_pending)
+            settled.push_back(std::move(cached.entry));
+    }
+    return select_known_answers(settled, fraction);
+}
 
-    static constexpr std::array<dns_type, 4> qtypes{dns_type::srv, dns_type::txt,
-                                                    dns_type::a, dns_type::aaaa};
+template <typename Find>
+void add_question(std::vector<query_question> &questions, const dns_name &name, dns_type type, Find &find,
+                  double fraction)
+{
+    questions.push_back({name, type, known_answers_of(name, type, find, fraction)});
+}
 
-    std::vector<std::byte> packet;
-    packet.reserve(12 + (encoded.size() + 4) * qtypes.size());
-    append_query_header(packet, static_cast<uint16_t>(qtypes.size()), 0);
-    for(dns_type qtype : qtypes)
-        append_question(packet, encoded, qtype, 0x0001);
-    return packet;
+// The address records belong to the SRV target, not to the instance name, so they are asked only once an SRV is cached.
+template <typename Find>
+std::vector<query_question> instance_questions(const dns_name &instance, Find &find, double fraction)
+{
+    std::vector<query_question> questions;
+    add_question(questions, instance, dns_type::srv, find, fraction);
+    add_question(questions, instance, dns_type::txt, find, fraction);
+    auto srvs = records_of<record_srv>(instance, dns_type::srv, find);
+    if(srvs.empty())
+        return questions;
+    const auto &anchor = std::get<record_srv>(std::ranges::min_element(srvs, srv_precedes)->entry.record);
+    add_question(questions, anchor.srv_name, dns_type::a, find, fraction);
+    add_question(questions, anchor.srv_name, dns_type::aaaa, find, fraction);
+    return questions;
 }
 
 }

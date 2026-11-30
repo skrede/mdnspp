@@ -229,11 +229,12 @@ Two methods bypass backoff entirely and send queries immediately:
 `query_service_type(service_type)` sends a PTR query for the given type.
 Available in all modes; in `discover` mode it supplements automatic queries.
 
-`query_service_instance(instance_name)` sends one query for a specific
-instance asking for its SRV and TXT and, once an SRV is cached, the A and AAAA
-of the SRV target, with known answers. It is sent in every mode. Useful when
-you know the instance name but want fresher records before the next scheduled
-refresh.
+`query_service_instance(instance_name)` resolves a specific instance without a
+PTR: it sends one query asking for its SRV and TXT and, once an SRV is cached,
+the A and AAAA of the SRV target, with known answers, in every mode. The
+instance is tracked under the type taken from its name, listed once its SRV and
+an address of its target are cached, and followed up in `discover` and
+`ttl_refresh` mode like a browsed one. `unwatch` of its type ends the tracking.
 
 Both are thread-safe (post to executor thread).
 

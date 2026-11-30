@@ -115,6 +115,8 @@ public:
 
     std::size_t follow_up_count_for_test() const noexcept { return this->m_follow_ups.size(); }
 
+    std::size_t interest_count_for_test() const noexcept { return this->m_interest.size(); }
+
     std::size_t tc_chain_count_for_test() const noexcept { return this->m_querier.chains().size(); }
 
     void fire_tc_chains_for_test()

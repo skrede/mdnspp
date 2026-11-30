@@ -80,9 +80,9 @@ public:
         ec = validate_dns_name(instance_name, 2);
         if(ec)
             return;
-        this->post_guarded([this, inst = dns_name(instance_name)]()
+        this->post_guarded([this, inst = std::string(instance_name)]() mutable
         {
-            this->m_querier.send_instance_query(inst);
+            this->do_query_instance(std::move(inst));
         });
     }
 

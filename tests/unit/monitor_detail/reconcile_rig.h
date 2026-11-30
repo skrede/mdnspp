@@ -7,6 +7,7 @@
 #include "mdnspp/monitor_options.h"
 
 #include "mdnspp/detail/monitor_touched.h"
+#include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_reconfirm.h"
 #include "mdnspp/detail/monitor_follow_ups.h"
@@ -56,6 +57,7 @@ struct reconcile_rig
     mdnspp::detail::monitor_schedule<clock_type> schedule;
     mdnspp::mdns_options mdns_opts;
     std::vector<std::vector<std::vector<std::byte>>> queries;
+    mdnspp::detail::monitor_interest interest;
     mdnspp::detail::monitor_reconfirm<clock_type> reconfirm;
     mdnspp::detail::monitor_follow_ups<clock_type> follow_ups;
     mdnspp::detail::monitor_reconciler<clock_type> rec;
@@ -73,10 +75,11 @@ struct reconcile_rig
         , schedule()
         , mdns_opts()
         , queries()
-        , reconfirm(cache, schedule, opts, mdns_opts,
+        , interest()
+        , reconfirm(cache, opts, mdns_opts,
                     [this](std::vector<std::vector<std::byte>> packets) { queries.push_back(std::move(packets)); })
         , follow_ups(cache, observing, mdns_opts, [](std::vector<std::vector<std::byte>>) {}, [] {})
-        , rec(cache, schedule, opts, reconfirm, follow_ups,
+        , rec(cache, schedule, opts, interest, reconfirm, follow_ups,
               [this](const dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },
               [this](const dns_name &name) { forgets.push_back(name.str()); })
     {

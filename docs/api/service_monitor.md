@@ -120,7 +120,7 @@ void unwatch(std::string_view service_type, std::error_code &ec);
 void unwatch(std::string_view service_type);
 ```
 
-Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unwatched)` for every published service of this type and drops the type's backoff and refresh schedules, its eviction holds and its reconfirms. Cached records are not purged; they expire as usual, and records of the type that arrive afterwards fire nothing.
+Deregisters interest in a service type. Fires `on_lost(service, loss_reason::unwatched)` for every published service of this type, including one tracked through `query_service_instance()`, and drops the type's backoff and refresh schedules, its eviction holds, its reconfirms and its instance tracking. A type that was never watched is accepted as well, for the instances that `query_service_instance()` tracks under it. Cached records are not purged; they expire as usual, and records of the type that arrive afterwards fire nothing.
 
 The name is validated like the one of `watch()`; a rejected name posts nothing and is reported through `ec` or `std::system_error`. Names compare ASCII case-insensitively, so unwatching a case variant of a watched type removes the watch.
 
@@ -161,11 +161,19 @@ void query_service_instance(std::string_view instance_name, std::error_code &ec)
 void query_service_instance(std::string_view instance_name);
 ```
 
-Sends one immediate query for a specific service instance, in every `monitor_mode` (`observe` included). It asks for the SRV and TXT records of the instance. Once an SRV record of the instance is cached it also asks for A and AAAA of the cached SRV target, because the address records are owned by the target, not by the instance name. Several questions share a packet as long as `mdns_options::max_query_payload` allows (RFC 6762 §5.3); a query too large for one packet continues in further packets.
+Resolves a specific service instance by name. The call tracks the instance under the service type taken from the labels after its first label, so an escaped dot (`\.`) stays inside the instance label. The type need not be watched. RFC 6763 describes resolving a saved name this way:
 
-Every question carries the cached records of its name and type as known answers (RFC 6762 §7.1) when their remaining TTL exceeds `mdns_options::ka_suppression_fraction` of their wire TTL; a record awaiting a cache flush is never listed. Known answers that do not fit are sent in follow-up packets, the previous one marked truncated (RFC 6762 §7.2). The same query is used internally for the TTL refresh of resolved instances, so TXT records are refreshed alongside SRV and addresses.
+> Once the user has selected the desired named instance, the Service Instance Name may then be used immediately, or saved away in some persistent user-preference data structure for future use, depending on what is appropriate for the application in question.
 
-Useful when an instance is known by name but its records have not yet been received.
+> When a client needs to contact a particular service, identified by a Service Instance Name, previously discovered via Service Instance Enumeration (browsing), it queries for the SRV and TXT records of that name.  The SRV record for a service gives the port number and target host name where the service may be found.  The TXT record gives additional information about the service, as described in Section 6, "Data Syntax for DNS-SD TXT Records".
+
+- The instance is resolved without a PTR. Once an SRV record of the instance and an address record of its target are cached it is listed in `services()` and `on_found` fires, as for a browsed instance; `on_updated` and `on_lost` follow the same rules (see the [event contract](monitor_options.md#event-contract)). An instance that is already complete in the cache when the call runs is found at once, without waiting for a packet.
+- One query goes out in every `monitor_mode`, `observe` included. It asks for the SRV and TXT records of the instance. Once an SRV record of the instance is cached it also asks for A and AAAA of the cached SRV target, because the address records are owned by the target, not by the instance name. Several questions share a packet as long as `mdns_options::max_query_payload` allows (RFC 6762 §5.3); a query too large for one packet continues in further packets.
+- Every question carries the cached records of its name and type as known answers (RFC 6762 §7.1) when their remaining TTL exceeds `mdns_options::ka_suppression_fraction` of their wire TTL; a record awaiting a cache flush is never listed. Known answers that do not fit are sent in follow-up packets, the previous one marked truncated (RFC 6762 §7.2). The same query is used internally for the TTL refresh of resolved instances, so TXT records are refreshed alongside SRV and addresses.
+- In `discover` and `ttl_refresh` mode an instance that is still missing records is followed up like a browsed one (see [Follow-up queries](#follow-up-queries)). In `observe` mode nothing is sent after the first query; an answer that is overheard still lists the instance.
+- Until a PTR names the instance, its SRV record stands in for the PTR. The instance is lost with `goodbye` when its SRV record received a goodbye, with `timeout` when it expired, at once in `observe` mode. Once a PTR names the instance the PTR rules apply: a PTR that arrives later fires no second `on_found`, and the PTR's goodbye or expiry ends the instance even while the SRV record is cached.
+- The tracking ends with the instance (it is lost) or when `unwatch()` is called for its type, which fires `on_lost(unwatched)` for a listed instance. `unwatch()` also clears tracking of a type that was never watched. Calling the function again for a tracked instance sends the query again and keeps one tracking entry.
+- Records are unauthenticated: without a PTR the SRV record is the only evidence, so a forged SRV record or goodbye can list or end such an instance, as a forged PTR can for a browsed one.
 
 **Thread-safety:** May be called from any thread. Posts to the executor thread.
 
@@ -187,11 +195,12 @@ void        tick_expired_for_test();
 timer_type& scheduler_timer_for_test() noexcept;
 std::size_t refresh_schedule_count_for_test() const noexcept;
 std::size_t follow_up_count_for_test() const noexcept;
+std::size_t interest_count_for_test() const noexcept;
 std::size_t tc_chain_count_for_test() const noexcept;
 void        fire_tc_chains_for_test();
 ```
 
-Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock_policy`); call them from the executor thread. `tick_expired_for_test()` evicts expired cache entries now, which fires the same loss and update callbacks as the periodic sweep. `scheduler_timer_for_test()` is the timer that drives the query schedule and the expiry sweep; it is armed for at most a second at a time, so the scheduler wakes at least once a second to sweep expired records. `refresh_schedule_count_for_test()` is the number of instances with a pending TTL-refresh schedule; `follow_up_count_for_test()` the number of follow-up questions the monitor still keeps (at most 256); `tc_chain_count_for_test()` the number of in-flight known-answer continuation chains (RFC 6762 §7.2). `fire_tc_chains_for_test()` fires every in-flight continuation timer once and is only instantiable with a timer that exposes `fire()`.
+Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock_policy`); call them from the executor thread. `tick_expired_for_test()` evicts expired cache entries now, which fires the same loss and update callbacks as the periodic sweep. `scheduler_timer_for_test()` is the timer that drives the query schedule and the expiry sweep; it is armed for at most a second at a time, so the scheduler wakes at least once a second to sweep expired records. `refresh_schedule_count_for_test()` is the number of instances with a pending TTL-refresh schedule; `follow_up_count_for_test()` the number of follow-up questions the monitor still keeps (at most 256); `interest_count_for_test()` the number of instances tracked through `query_service_instance()`; `tc_chain_count_for_test()` the number of in-flight known-answer continuation chains (RFC 6762 §7.2). `fire_tc_chains_for_test()` fires every in-flight continuation timer once and is only instantiable with a timer that exposes `fire()`.
 
 ### Error reporting
 

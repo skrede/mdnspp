@@ -22,9 +22,9 @@ struct monitor_options {
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `on_found` | `move_only_function<void(const resolved_service &)>` | `{}` | Fires once per fully-resolved service instance (PTR + SRV + at least one address record). Partial records are accumulated silently; the callback always receives a usable `resolved_service`. It does not fire again for an instance whose SRV left and returned while its PTR stayed (that is `on_updated`); it fires again after `on_lost` once the instance resolves anew. |
+| `on_found` | `move_only_function<void(const resolved_service &)>` | `{}` | Fires once per fully-resolved service instance (PTR + SRV + at least one address record). Partial records are accumulated silently; the callback always receives a usable `resolved_service`. It does not fire again for an instance whose SRV left and returned while its PTR stayed (that is `on_updated`); it fires again after `on_lost` once the instance resolves anew. An instance named by `query_service_instance()` needs no PTR: its SRV and an address of its target are enough. |
 | `on_updated` | `move_only_function<void(const resolved_service &, update_event, dns_type)>` | `{}` | Fires when a record change alters an already-published service, including an SRV that leaves (`removed`, `dns_type::srv`) and returns (`added`, `dns_type::srv`) while the PTR stays. Delivers the service state (the superseded state for `removed`, the new state for `added`), the direction of change (`update_event`), and the record type that changed (`dns_type`). Does not fire on TTL refreshes with identical rdata. See [Event contract](#event-contract) for order and payload. |
-| `on_lost` | `move_only_function<void(const resolved_service &, loss_reason)>` | `{}` | Fires once per PTR lifetime when the instance's PTR record leaves the cache (it expired, or its goodbye ran out) or when its type is unwatched. A vanished SRV, TXT or address record never fires it. Delivers the last-known `resolved_service` and the reason for loss. |
+| `on_lost` | `move_only_function<void(const resolved_service &, loss_reason)>` | `{}` | Fires once per PTR lifetime when the instance's PTR record leaves the cache (it expired, or its goodbye ran out) or when its type is unwatched. A vanished SRV, TXT or address record never fires it, except for an instance that no PTR names (see [An instance no PTR names](#an-instance-no-ptr-names)). Delivers the last-known `resolved_service` and the reason for loss. |
 | `on_error` | `error_handler` (`move_only_function<void(std::error_code, std::string_view)>`) | `{}` | Optional handler invoked on fire-and-forget send failures and fatal receive errors. |
 | `mode` | `monitor_mode` | `monitor_mode::discover` | Controls whether and how the monitor issues automatic mDNS queries. |
 
@@ -97,7 +97,7 @@ Reason code delivered to `on_lost` callbacks.
 
 ### Loss follows the PTR
 
-An instance is lost when its PTR record leaves the cache, and only then. `on_lost` fires once per PTR lifetime, with `goodbye` when the PTR expired after a goodbye, `timeout` when it expired by TTL or when a reconfirm went unanswered, and `unwatched` from `unwatch()`. An SRV, TXT or address record that expires, receives a goodbye or is replaced never fires `on_lost`.
+An instance that a PTR names is lost when its PTR record leaves the cache, and only then (an instance no PTR names follows [its SRV record](#an-instance-no-ptr-names)). `on_lost` fires once per PTR lifetime, with `goodbye` when the PTR expired after a goodbye, `timeout` when it expired by TTL or when a reconfirm went unanswered, and `unwatched` from `unwatch()`. An SRV, TXT or address record that expires, receives a goodbye or is replaced never fires `on_lost`.
 
 The PTR record is a shared record: any number of responders may publish a PTR under one service type, and a goodbye is how one of them withdraws it. RFC 6762 §8.4 separates that from unique records:
 
@@ -108,6 +108,10 @@ A host that replaces its SRV, TXT or address records therefore announces the new
 > The cache-flush bit MUST NOT ever be set in any shared resource record.  To do so would cause all the other shared versions of this resource record with different rdata from different responders to be immediately deleted from all the caches on the network.
 
 The cache ignores the bit on a PTR record, so a cache-flush announcement can never end an instance.
+
+### An instance no PTR names
+
+An instance tracked through `query_service_instance()` is lost by its SRV record while no PTR names it: `on_lost(goodbye)` when the SRV record received a goodbye and the grace period ran out, `on_lost(timeout)` when it expired by TTL. In `observe` mode the expiry is reported at once; in `discover` and `ttl_refresh` mode an SRV expiry is reported the same way, without a reconfirm. Once a PTR names the instance the rules of [Loss follows the PTR](#loss-follows-the-ptr) apply unchanged: `on_found` does not fire a second time, and the PTR's goodbye or expiry ends the instance even while its SRV record is cached. `on_found` and `on_lost` stay paired. An instance that was never listed is not reported lost; its tracking waits until `unwatch()` of its type.
 
 ### Visibility
 

@@ -4,7 +4,6 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/service_view.h"
-#include "mdnspp/detail/monitor_lookup.h"
 #include "mdnspp/detail/monitor_queries.h"
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_schedule.h"
@@ -30,13 +29,12 @@ class monitor_reconfirm
 public:
     using send_callback = move_only_function<void(std::vector<std::vector<std::byte>>)>;
 
-    monitor_reconfirm(record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
-                      const monitor_options &opts, const mdns_options &mdns_opts, send_callback send_cb)
+    monitor_reconfirm(record_cache<Clock> &cache, const monitor_options &opts, const mdns_options &mdns_opts,
+                      send_callback send_cb)
         : m_cache(cache)
         , m_opts(opts)
         , m_mdns_opts(mdns_opts)
         , m_send_cb(std::move(send_cb))
-        , m_lookup(cache, schedule)
         , m_table()
     {
     }
@@ -66,7 +64,6 @@ private:
     const monitor_options &m_opts;
     const mdns_options &m_mdns_opts;
     send_callback m_send_cb;
-    monitor_lookup<Clock> m_lookup;
     monitor_reconfirm_table<Clock> m_table;
 
     bool starts(const instance_touch &touch, const derived_instance &derived, bool was_visible) const
@@ -85,9 +82,9 @@ private:
     // The cache is read again because the record may have come back while the reconfirm ran.
     void flush_unanswered(const dns_name &instance, const dns_name &type)
     {
-        if(!m_lookup.records(instance, dns_type::srv).empty())
+        if(!record_cache_access<Clock>::lookup(m_cache, instance, dns_type::srv).empty())
             return;
-        for(const auto &cached : m_lookup.records(type, dns_type::ptr))
+        for(const auto &cached : record_cache_access<Clock>::lookup(m_cache, type, dns_type::ptr))
         {
             const auto *ptr = std::get_if<record_ptr>(&cached.entry.record);
             if(ptr && ptr->ptr_name == instance)

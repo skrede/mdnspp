@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/record_identity.h"
+#include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/record_cache_slot.h"
 #include "mdnspp/detail/record_cache_access.h"
@@ -25,9 +26,11 @@ template <typename Clock>
 class monitor_lookup
 {
 public:
-    monitor_lookup(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule)
+    monitor_lookup(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
+                   const monitor_interest &interest)
         : m_cache(cache)
         , m_schedule(schedule)
+        , m_interest(interest)
     {
     }
 
@@ -74,12 +77,15 @@ public:
             for(const auto &instance : instances_under(type))
                 add_targets(index, instance);
         }
+        for(const auto &instance : m_interest.instances())
+            add_targets(index, instance);
         return index;
     }
 
 private:
     const record_cache<Clock> &m_cache;
     const monitor_schedule<Clock> &m_schedule;
+    const monitor_interest &m_interest;
 
     void add_targets(host_instances &index, const dns_name &instance) const
     {

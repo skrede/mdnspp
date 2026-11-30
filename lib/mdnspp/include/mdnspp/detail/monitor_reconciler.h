@@ -2,18 +2,19 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_RECONCILER_H
 
 #include "mdnspp/detail/compat.h"
-#include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/service_view.h"
 #include "mdnspp/detail/monitor_holds.h"
 #include "mdnspp/detail/monitor_events.h"
 #include "mdnspp/detail/monitor_lookup.h"
 #include "mdnspp/detail/locked_snapshot.h"
 #include "mdnspp/detail/monitor_touched.h"
+#include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_published.h"
 #include "mdnspp/detail/monitor_reconfirm.h"
 #include "mdnspp/detail/monitor_follow_ups.h"
 #include "mdnspp/detail/monitor_transitions.h"
+#include "mdnspp/detail/monitor_instance_view.h"
 
 #include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
@@ -24,7 +25,6 @@
 #include <vector>
 #include <cstdint>
 #include <utility>
-#include <optional>
 
 namespace mdnspp::detail {
 
@@ -36,15 +36,17 @@ public:
     using forget_callback = move_only_function<void(const dns_name &)>;
 
     monitor_reconciler(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
-                       monitor_options &opts, monitor_reconfirm<Clock> &reconfirm,
+                       monitor_options &opts, monitor_interest &interest, monitor_reconfirm<Clock> &reconfirm,
                        monitor_follow_ups<Clock> &follow_ups, refresh_callback refresh_cb, forget_callback forget_cb)
         : m_opts(opts)
+        , m_interest(interest)
         , m_reconfirm(reconfirm)
         , m_follow_ups(follow_ups)
         , m_refresh_cb(std::move(refresh_cb))
         , m_forget_cb(std::move(forget_cb))
-        , m_lookup(cache, schedule)
+        , m_lookup(cache, schedule, interest)
         , m_published()
+        , m_view(m_lookup, m_published, interest)
         , m_holds()
         , m_snapshot()
     {
@@ -73,6 +75,14 @@ public:
             reconcile(touched);
     }
 
+    void adopt_instance(const dns_name &instance, const dns_name &type)
+    {
+        m_interest.add(instance, type);
+        touched_instances touched;
+        touched.touch(instance);
+        reconcile(touched);
+    }
+
     void evicted(const std::vector<cache_entry> &gone) { m_holds.hold_evicted(gone, m_published, Clock::now()); }
 
     void release_holds()
@@ -86,6 +96,7 @@ public:
         std::vector<monitor_event> events;
         m_reconfirm.drop_type(type);
         m_follow_ups.drop_type(type);
+        m_interest.erase_type(type);
         for(const auto &instance : m_lookup.instances_under(type))
             m_forget_cb(instance);
         for(const auto &instance : m_published.instances_of(type))
@@ -106,12 +117,14 @@ public:
 
 private:
     monitor_options &m_opts;
+    monitor_interest &m_interest;
     monitor_reconfirm<Clock> &m_reconfirm;
     monitor_follow_ups<Clock> &m_follow_ups;
     refresh_callback m_refresh_cb;
     forget_callback m_forget_cb;
     monitor_lookup<Clock> m_lookup;
     monitor_published m_published;
+    monitor_instance_view<Clock> m_view;
     monitor_holds<Clock> m_holds;
     locked_snapshot<resolved_service> m_snapshot;
 
@@ -121,44 +134,31 @@ private:
         fire_events(std::move(events), m_opts);
     }
 
-    std::optional<dns_name> type_for(const dns_name &instance) const
-    {
-        if(const auto *entry = m_published.find(instance))
-            return entry->service_type;
-        return m_lookup.type_of(instance);
-    }
-
-    derived_instance derive(const dns_name &type, const dns_name &instance) const
-    {
-        return derive_instance(type, instance, [this](const dns_name &name, dns_type rtype) {
-            return m_lookup.records(name, rtype);
-        });
-    }
-
     void reconcile_instance(const instance_touch &touch, std::vector<monitor_event> &events,
                             typename Clock::time_point now)
     {
         if(m_holds.held(touch.instance) && !m_holds.lift(touch, m_lookup))
             return;
-        auto type = type_for(touch.instance);
+        auto type = m_view.type_for(touch.instance);
         if(!type)
         {
             m_forget_cb(touch.instance);
             m_follow_ups.forget(touch.instance);
             return;
         }
-        auto derived = derive(*type, touch.instance);
-        const auto *shown = m_published.find(touch.instance);
-        bool was_visible = shown && shown->visible;
+        auto derived = m_view.derive(*type, touch.instance);
+        bool was_visible = m_view.visible(touch.instance);
         track_refresh(touch, derived);
-        if(!derived.ptr_present)
+        if(derived.ptr_present)
+            m_interest.note_ptr(touch.instance);
+        if(!m_view.anchored(touch.instance, derived))
             lose(touch, events);
         else if(m_published.find(touch.instance))
             update_published(m_published, touch.instance, derived, events);
         else
             publish_if_resolved(m_published, touch.instance, *type, derived, events);
         m_reconfirm.after_reconcile(touch, *type, derived, was_visible);
-        m_follow_ups.after_reconcile(touch.instance, *type, derived, now);
+        m_follow_ups.after_reconcile(touch.instance, *type, derived, m_view.tracked(touch.instance, derived), now);
     }
 
     void track_refresh(const instance_touch &touch, const derived_instance &derived)
@@ -171,8 +171,11 @@ private:
 
     void lose(const instance_touch &touch, std::vector<monitor_event> &events)
     {
-        if(auto gone = m_published.erase(touch.instance))
-            queue_lost(events, std::move(gone->last_known), touch.loss());
+        auto gone = m_published.erase(touch.instance);
+        if(!gone)
+            return;
+        queue_lost(events, std::move(gone->last_known), m_view.loss_of(touch));
+        m_interest.erase(touch.instance);
     }
 };
 

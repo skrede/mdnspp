@@ -4,6 +4,7 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/recv_loop.h"
 #include "mdnspp/detail/monitor_querier.h"
+#include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_receiver.h"
 #include "mdnspp/detail/monitor_reconfirm.h"
 #include "mdnspp/detail/monitor_follow_ups.h"
@@ -53,9 +54,10 @@ protected:
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
                     this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm, m_follow_ups),
                     make_due_hook(m_follow_ups))
-        , m_reconfirm(m_cache, m_querier.schedule(), m_opts, this->m_mdns_opts, make_send_hook(m_querier))
+        , m_reconfirm(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier))
         , m_follow_ups(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier), wake_hook())
-        , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_reconfirm, m_follow_ups, refresh_hook(),
+        , m_interest()
+        , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_interest, m_reconfirm, m_follow_ups, refresh_hook(),
                        forget_hook())
         , m_receiver(m_cache, m_reconciler)
     {
@@ -106,11 +108,17 @@ protected:
             m_querier.arm();
     }
 
+    void do_query_instance(std::string name)
+    {
+        dns_name instance(std::move(name));
+        m_querier.send_instance_query(instance);
+        if(auto type = service_type_of(instance))
+            m_reconciler.adopt_instance(instance, *type);
+    }
+
     void do_unwatch(std::string svc_type)
     {
         dns_name type(std::move(svc_type));
-        if(!m_querier.schedule().watching(type))
-            return;
         m_reconciler.drop_type(type);
         m_querier.unwatch(type);
     }
@@ -122,6 +130,7 @@ protected:
     monitor_querier<P, Clock> m_querier;
     monitor_reconfirm<Clock> m_reconfirm;
     monitor_follow_ups<Clock> m_follow_ups;
+    monitor_interest m_interest;
     monitor_reconciler<Clock> m_reconciler;
     monitor_receiver<Clock> m_receiver;
 

@@ -47,11 +47,11 @@ public:
     }
 
     void after_reconcile(const dns_name &instance, const dns_name &type, const derived_instance &derived,
-                         time_point now)
+                         bool tracked, time_point now)
     {
         if(!monitor_schedule<Clock>::refreshes(m_opts.mode))
             return;
-        auto needs = derived.ptr_present ? follow_up_needs(instance, derived) : std::vector<question_key>{};
+        auto needs = tracked ? follow_up_needs(instance, derived) : std::vector<question_key>{};
         if(needs.empty())
         {
             forget(instance);

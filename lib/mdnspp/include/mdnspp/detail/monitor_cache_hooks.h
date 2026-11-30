@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/compat.h"
 
+#include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
 #include "mdnspp/cache_options.h"
 
@@ -28,6 +29,12 @@ template <typename FollowUps>
 move_only_function<std::optional<typename FollowUps::time_point>()> make_due_hook(const FollowUps &follow_ups)
 {
     return [&follow_ups] { return follow_ups.next_due(); };
+}
+
+template <typename Reconciler>
+move_only_function<void(const dns_name &)> make_failed_hook(Reconciler &reconciler)
+{
+    return [&reconciler](const dns_name &instance) { reconciler.lose_unconfirmed(instance); };
 }
 
 template <typename Querier>

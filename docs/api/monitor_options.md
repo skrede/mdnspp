@@ -111,7 +111,7 @@ The cache ignores the bit on a PTR record, so a cache-flush announcement can nev
 
 ### An instance no PTR names
 
-An instance tracked through `query_service_instance()` is lost by its SRV record while no PTR names it: `on_lost(goodbye)` when the SRV record received a goodbye and the grace period ran out, `on_lost(timeout)` when it expired by TTL. In `observe` mode the expiry is reported at once; in `discover` and `ttl_refresh` mode an SRV expiry is reported the same way, without a reconfirm. Once a PTR names the instance the rules of [Loss follows the PTR](#loss-follows-the-ptr) apply unchanged: `on_found` does not fire a second time, and the PTR's goodbye or expiry ends the instance even while its SRV record is cached. `on_found` and `on_lost` stay paired. An instance that was never listed is not reported lost; its tracking waits until `unwatch()` of its type.
+An instance tracked through `query_service_instance()` is lost by its SRV record while no PTR names it: `on_lost(goodbye)` when the SRV record received a goodbye and the grace period ran out, `on_lost(timeout)` when it expired by TTL. In `observe` mode the expiry is reported at once. In `discover` and `ttl_refresh` mode an SRV expiry is first reconfirmed (see [Reconfirm](#reconfirm)): `on_updated(removed, srv)` reports it, SRV queries for the instance name go out, and `on_lost(timeout)` follows ten seconds later when no SRV record answered. Once a PTR names the instance the rules of [Loss follows the PTR](#loss-follows-the-ptr) apply unchanged: `on_found` does not fire a second time, and the PTR's goodbye or expiry ends the instance even while its SRV record is cached. `on_found` and `on_lost` stay paired. An instance that was never listed is not reported lost; its tracking waits until `unwatch()` of its type.
 
 ### Visibility
 
@@ -144,7 +144,11 @@ Expired records are removed by a sweep that runs at least once a second, so a lo
 
 ### Reconfirm
 
-In `ttl_refresh` and `discover` mode, an SRV record that expires by TTL while the PTR stays starts a reconfirm of that instance: PTR queries for its service type go out when the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with `timeout` after ten seconds without an answer. A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving or `unwatch()` ends the reconfirm. An SRV goodbye does not start one. `observe` mode transmits nothing, so it never reconfirms. See [service_monitor](service_monitor.md#expiry-and-reconfirm).
+RFC 6762 §10.4 describes the reconfirm:
+
+> When the cache receives this hint that it should reconfirm some record, it MUST issue two or more queries for the resource record in dispute.  If no response is received within ten seconds, then, even though its TTL may indicate that it is not yet due to expire, that record SHOULD be promptly flushed from the cache.
+
+In `ttl_refresh` and `discover` mode, an SRV record that expires by TTL while the PTR stays starts a reconfirm of that instance: PTR queries for its service type go out when the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with `timeout` after ten seconds without an answer. A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving or `unwatch()` ends the reconfirm. An SRV goodbye does not start one. An instance that no PTR names (see [An instance no PTR names](#an-instance-no-ptr-names)) is reconfirmed the same way by SRV queries for its instance name when its SRV record expires by TTL; an SRV answer lists it again with `on_updated(added, srv)` and ten seconds without one lose it with `timeout`. `observe` mode transmits nothing, so it never reconfirms. See [service_monitor](service_monitor.md#expiry-and-reconfirm).
 
 ## Usage Example
 

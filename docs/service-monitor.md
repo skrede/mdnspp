@@ -185,7 +185,10 @@ instance expires by TTL while its PTR is still cached, PTR queries go out when
 the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with
 `loss_reason::timeout` ten seconds after the start unless a PTR answer, a
 returning SRV record, the PTR leaving or `unwatch()` ends it. The disputed PTR
-is not listed as a known answer. `observe` mode sends no automatic queries, so it never
+is not listed as a known answer. An instance no PTR names, tracked through
+`query_service_instance()`, is reconfirmed by SRV queries for its instance name
+the same way when its SRV record expires, and is lost with `timeout` after ten
+seconds without an SRV answer. `observe` mode sends no automatic queries, so it never
 reconfirms and waits for the PTR's expiry or goodbye. See
 [service_monitor](api/service_monitor.md#expiry-and-reconfirm).
 

@@ -77,7 +77,8 @@ struct reconcile_rig
         , queries()
         , interest()
         , reconfirm(cache, opts, mdns_opts,
-                    [this](std::vector<std::vector<std::byte>> packets) { queries.push_back(std::move(packets)); })
+                    [this](std::vector<std::vector<std::byte>> packets) { queries.push_back(std::move(packets)); },
+                    [this](const dns_name &instance) { rec.lose_unconfirmed(instance); })
         , follow_ups(cache, observing, mdns_opts, [](std::vector<std::vector<std::byte>>) {}, [] {})
         , rec(cache, schedule, opts, interest, reconfirm, follow_ups,
               [this](const dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },

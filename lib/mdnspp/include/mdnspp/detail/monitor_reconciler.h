@@ -7,6 +7,7 @@
 #include "mdnspp/detail/monitor_events.h"
 #include "mdnspp/detail/monitor_lookup.h"
 #include "mdnspp/detail/locked_snapshot.h"
+#include "mdnspp/detail/monitor_endings.h"
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_schedule.h"
@@ -83,6 +84,13 @@ public:
         reconcile(touched);
     }
 
+    void lose_unconfirmed(const dns_name &instance)
+    {
+        std::vector<monitor_event> events;
+        detail::lose_unconfirmed(m_published, m_interest, m_follow_ups, m_forget_cb, events, instance);
+        commit(std::move(events));
+    }
+
     void evicted(const std::vector<cache_entry> &gone) { m_holds.hold_evicted(gone, m_published, Clock::now()); }
 
     void release_holds()
@@ -151,14 +159,15 @@ private:
         track_refresh(touch, derived);
         if(derived.ptr_present)
             m_interest.note_ptr(touch.instance);
-        if(!m_view.anchored(touch.instance, derived))
+        m_reconfirm.after_reconcile(touch, *type, derived, was_visible, m_view.interest_only(touch.instance));
+        if(!m_view.anchored(touch.instance, derived) && !m_reconfirm.pending(touch.instance))
             lose(touch, events);
         else if(m_published.find(touch.instance))
             update_published(m_published, touch.instance, derived, events);
         else
             publish_if_resolved(m_published, touch.instance, *type, derived, events);
-        m_reconfirm.after_reconcile(touch, *type, derived, was_visible);
-        m_follow_ups.after_reconcile(touch.instance, *type, derived, m_view.tracked(touch.instance, derived), now);
+        m_follow_ups.after_reconcile(touch.instance, *type, derived, m_view.tracked(touch.instance, derived),
+                                     m_reconfirm.pending(touch.instance), now);
     }
 
     void track_refresh(const instance_touch &touch, const derived_instance &derived)

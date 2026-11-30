@@ -62,11 +62,12 @@ public:
     void drop_type(const dns_name &type)
     {
         std::vector<monitor_event> events;
+        for(const auto &instance : m_lookup.instances_under(type))
+            m_forget_cb(instance);
         for(const auto &instance : m_published.instances_of(type))
         {
             if(auto gone = m_published.erase(instance))
                 queue_lost(events, std::move(gone->last_known), loss_reason::unwatched);
-            m_forget_cb(instance);
         }
         commit(std::move(events));
     }

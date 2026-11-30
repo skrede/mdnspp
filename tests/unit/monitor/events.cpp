@@ -88,10 +88,13 @@ TEST_CASE("on_lost fires with timeout when SRV record expires", "[monitor]")
     check_single_loss(lost, "Expiring._http._tcp.local.", mdnspp::loss_reason::timeout);
 }
 
-TEST_CASE("on_lost fires with goodbye when SRV goodbye packet received", "[monitor]")
+TEST_CASE("an SRV goodbye reports the SRV removed and keeps the instance until its PTR leaves", "[monitor]")
 {
     loss_log lost{};
-    monitor_fixture f{loss_options(lost)};
+    update_log updated{};
+    mdnspp::monitor_options opts = update_options(updated);
+    opts.on_lost = loss_options(lost).on_lost;
+    monitor_fixture f{std::move(opts)};
     f.watch_and_start({"_http._tcp.local"});
     f.inject(make_ptr_packet("_http._tcp.local", "GoodbyeSvc._http._tcp.local", "goodbyesvc.local", "10.5.5.5"));
 
@@ -99,7 +102,11 @@ TEST_CASE("on_lost fires with goodbye when SRV goodbye packet received", "[monit
     // Past the 1 s goodbye grace period of RFC 6762 section 10.1.
     f.tick_expired_after(std::chrono::seconds(2));
 
-    check_single_loss(lost, "GoodbyeSvc._http._tcp.local.", mdnspp::loss_reason::goodbye);
+    CHECK(lost.names.empty());
+    REQUIRE(updated.count == 1);
+    CHECK(updated.last_event == mdnspp::update_event::removed);
+    CHECK(updated.last_rtype == mdnspp::dns_type::srv);
+    CHECK(f.mon.services().empty());
 }
 
 TEST_CASE("a cache on_expired runs after the loss handling with the expired entries", "[monitor]")

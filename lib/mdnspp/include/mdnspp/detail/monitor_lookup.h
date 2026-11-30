@@ -32,6 +32,17 @@ public:
         return record_cache_access<Clock>::lookup(m_cache, name, type);
     }
 
+    std::vector<dns_name> instances_under(const dns_name &type) const
+    {
+        std::vector<dns_name> instances;
+        for(const auto &cached : records(type, dns_type::ptr))
+        {
+            if(const auto *ptr = std::get_if<record_ptr>(&cached.entry.record))
+                instances.push_back(ptr->ptr_name);
+        }
+        return instances;
+    }
+
     std::optional<dns_name> type_of(const dns_name &instance) const
     {
         for(const auto &type : m_schedule.watched_types())
@@ -60,17 +71,6 @@ public:
 private:
     const record_cache<Clock> &m_cache;
     const monitor_schedule<Clock> &m_schedule;
-
-    std::vector<dns_name> instances_under(const dns_name &type) const
-    {
-        std::vector<dns_name> instances;
-        for(const auto &cached : records(type, dns_type::ptr))
-        {
-            if(const auto *ptr = std::get_if<record_ptr>(&cached.entry.record))
-                instances.push_back(ptr->ptr_name);
-        }
-        return instances;
-    }
 
     bool targets(const dns_name &instance, const dns_name &host) const
     {

@@ -112,7 +112,7 @@ public:
 
     std::vector<resolved_service> services() const
     {
-        return this->m_receiver.services();
+        return this->m_reconciler.services();
     }
 
     void query_service_type(std::string_view service_type)

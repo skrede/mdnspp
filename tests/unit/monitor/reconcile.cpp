@@ -5,10 +5,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <ranges>
 #include <vector>
 #include <cstddef>
 #include <utility>
 #include <optional>
+#include <algorithm>
 #include <functional>
 
 namespace {
@@ -99,11 +101,15 @@ TEST_CASE("an SRV that expires while its PTR stays is reported removed, not lost
     f.run_scheduler_for(seconds{3});
 
     CHECK(log.losses.empty());
-    REQUIRE(log.events.size() == 1);
-    CHECK(log.events[0] == mdnspp::update_event::removed);
-    CHECK(log.rtypes[0] == mdnspp::dns_type::srv);
-    CHECK(log.payloads[0].port == 8080);
-    CHECK(log.payloads[0].ipv4_addresses == std::vector<std::string>{"10.0.0.1"});
+    REQUIRE(log.events.size() == 3);
+    CHECK(log.events == std::vector<mdnspp::update_event>(3, mdnspp::update_event::removed));
+    CHECK(log.rtypes == std::vector<mdnspp::dns_type>{mdnspp::dns_type::srv, mdnspp::dns_type::txt,
+                                                      mdnspp::dns_type::a});
+    for(const auto &payload : log.payloads)
+    {
+        CHECK(payload.port == 8080);
+        CHECK(payload.ipv4_addresses == std::vector<std::string>{"10.0.0.1"});
+    }
     CHECK(f.mon.services().empty());
 }
 
@@ -118,9 +124,11 @@ TEST_CASE("a returning SRV is reported added and the instance reappears", "[moni
     f.inject(response_packet({srv_record(instance, host, 8080, 4500)}));
 
     CHECK(log.found == 1);
-    REQUIRE(log.events.size() == 2);
-    CHECK(log.events[1] == mdnspp::update_event::added);
-    CHECK(log.rtypes[1] == mdnspp::dns_type::srv);
+    REQUIRE(log.events.size() == 6);
+    CHECK(std::ranges::all_of(log.events | std::views::drop(3),
+                              [](mdnspp::update_event event) { return event == mdnspp::update_event::added; }));
+    CHECK(std::vector<mdnspp::dns_type>(log.rtypes.begin() + 3, log.rtypes.end()) ==
+          std::vector<mdnspp::dns_type>{mdnspp::dns_type::srv, mdnspp::dns_type::txt, mdnspp::dns_type::a});
     CHECK(f.mon.services().size() == 1);
 }
 

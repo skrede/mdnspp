@@ -1,8 +1,8 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_TRANSITIONS_H
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_TRANSITIONS_H
 
-#include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/service_view.h"
+#include "mdnspp/detail/instance_diff.h"
 #include "mdnspp/detail/monitor_events.h"
 #include "mdnspp/detail/monitor_published.h"
 
@@ -32,24 +32,29 @@ inline void publish_if_resolved(monitor_published &published, const dns_name &in
     queue_found(events, *derived.service);
 }
 
-inline void queue_removals(std::vector<monitor_event> &events, const resolved_service &before,
-                           const resolved_service &after)
+inline void queue_changes(std::vector<monitor_event> &events, const resolved_service &before,
+                          const resolved_service &after, update_event kind)
 {
     for(const auto &change : diff_instance(before, after))
     {
-        if(change.event == update_event::removed)
-            queue_updated(events, before, change.event, change.type);
+        if(change.event == kind)
+            queue_updated(events, kind == update_event::removed ? before : after, change.event, change.type);
     }
+}
+
+inline resolved_service bare_instance(const dns_name &instance)
+{
+    resolved_service bare;
+    bare.instance_name = instance;
+    return bare;
 }
 
 inline void hide_instance(monitor_published &published, const dns_name &instance, const derived_instance &derived,
                           std::vector<monitor_event> &events)
 {
     const auto *entry = published.find(instance);
-    if(entry->visible && !derived.service)
-        queue_updated(events, entry->last_known, update_event::removed, dns_type::srv);
-    else if(entry->visible)
-        queue_removals(events, entry->last_known, *derived.service);
+    if(entry->visible)
+        queue_changes(events, entry->last_known, bare_instance(instance), update_event::removed);
     published.hide(instance, derived.service ? derived.service->hostname : dns_name{});
 }
 
@@ -64,7 +69,7 @@ inline void update_published(monitor_published &published, const dns_name &insta
         if(entry->visible)
             queue_diff(events, entry->last_known, *derived.service);
         else
-            queue_updated(events, *derived.service, update_event::added, dns_type::srv);
+            queue_changes(events, bare_instance(instance), *derived.service, update_event::added);
         published.show(instance, *derived.service);
     }
 }

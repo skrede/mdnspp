@@ -89,7 +89,8 @@ TEST_CASE("on_lost fires with timeout when SRV record expires", "[monitor]")
     check_single_loss(lost, "Expiring._http._tcp.local.", mdnspp::loss_reason::timeout);
 }
 
-TEST_CASE("an SRV goodbye reports the SRV removed and keeps the instance until its PTR leaves", "[monitor]")
+TEST_CASE("an SRV goodbye reports every record type removed and keeps the instance until its PTR leaves",
+          "[monitor]")
 {
     loss_log lost{};
     update_log updated{};
@@ -104,9 +105,9 @@ TEST_CASE("an SRV goodbye reports the SRV removed and keeps the instance until i
     f.tick_expired_after(std::chrono::seconds(2));
 
     CHECK(lost.names.empty());
-    REQUIRE(updated.count == 1);
+    REQUIRE(updated.count == 2);
     CHECK(updated.last_event == mdnspp::update_event::removed);
-    CHECK(updated.last_rtype == mdnspp::dns_type::srv);
+    CHECK(updated.last_rtype == mdnspp::dns_type::a);
     CHECK(f.mon.services().empty());
 }
 

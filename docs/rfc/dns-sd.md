@@ -215,8 +215,8 @@ A PTR goodbye that names the instance suppresses that listing.
 
 `service_monitor` lists an instance only while it is complete: an SRV record and
 at least one address of that SRV record's target. An instance that loses either
-leaves `services()` with the `removed` events of that change and returns with one
-`on_updated(added, srv)`. That, too, is a library choice: a listed service is
+leaves `services()` with `removed` events for every record type it had and returns
+with `added` events for every record type it has. That, too, is a library choice: a listed service is
 always one a client can connect to.
 
 ### Clients work without additional records (section 12)

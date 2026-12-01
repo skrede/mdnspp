@@ -88,10 +88,10 @@ monitor callbacks: removals come first, in SRV, TXT, A, AAAA order, a `removed` 
 the superseded united state, and an `added` event the new united state. A replaced address
 in one family therefore reaches the group as `removed`, then `added`. The `priority` and
 `weight` of a service are those of the anchor SRV of the monitor that found it and are
-passed through unchanged. The group does not forward one family's SRV-removed update
-(`on_updated(removed, srv)` of a family's monitor, sent when its SRV record leaves while the
-PTR stays): the group callbacks report nothing for it, and an SRV that returns unchanged is
-silent too. The loss is reported by `on_lost` once the last family has lost the PTR record,
+passed through unchanged. The group does not forward one family's hide events
+(`on_updated(removed, type)` of a family's monitor for every record type of an instance whose
+SRV record leaves while the PTR stays): the group callbacks report nothing for them, and the
+`added` events of an instance that returns unchanged are silent too. The loss is reported by `on_lost` once the last family has lost the PTR record,
 as for any other instance. The same holds when a family stops listing an instance because
 its last address is gone or its SRV names a target without an address: nothing is forwarded
 until the instance is lost or that family lists it again. `services()` is the merged snapshot

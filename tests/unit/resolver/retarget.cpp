@@ -81,17 +81,19 @@ TEST_CASE("a retargeted SRV whose target has no address leaves services() until 
 
     retarget(rig, {});
 
-    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated removed a"});
+    const lines hidden{found_line(), "updated removed srv", "updated removed a"};
+    REQUIRE(rig.log == hidden);
     CHECK(rig.payloads[1].hostname == old_host);
     CHECK(rig.payloads[2].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
     CHECK(rig.rec.services().empty());
 
     rig.receive({make_a_record(new_host, "192.0.2.20")});
 
-    REQUIRE(rig.log.size() == 4);
-    CHECK(rig.log[3] == "updated added srv");
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated removed a", "updated added srv",
+                             "updated added a"});
     CHECK(rig.payloads[3].hostname == new_host);
     CHECK(rig.payloads[3].ipv4_addresses == std::vector<std::string>{"192.0.2.20"});
+    CHECK(rig.payloads[4].ipv4_addresses == std::vector<std::string>{"192.0.2.20"});
     REQUIRE(rig.rec.services().size() == 1);
     CHECK(rig.rec.services()[0].hostname == new_host);
 }
@@ -104,15 +106,15 @@ TEST_CASE("an instance whose last address expires leaves services() and returns 
 
     rig.advance_and_sweep(3s);
 
-    REQUIRE(rig.log == lines{found_line(), "updated removed a"});
-    CHECK(rig.payloads[1].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated removed a"});
+    CHECK(rig.payloads[2].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
     CHECK(rig.rec.services().empty());
 
     rig.receive({make_a_record(old_host, "192.0.2.10")});
 
-    REQUIRE(rig.log.size() == 3);
-    CHECK(rig.log[2] == "updated added srv");
-    CHECK(rig.payloads[2].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated removed a", "updated added srv",
+                             "updated added a"});
+    CHECK(rig.payloads[4].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
     CHECK(rig.rec.services().size() == 1);
 }
 
@@ -121,10 +123,11 @@ TEST_CASE("a hidden instance reports nothing while it stays incomplete", "[resol
     reconcile_rig rig;
     establish_on_old_host(rig, 2);
     rig.advance_and_sweep(3s);
-    REQUIRE(rig.log.size() == 2);
+    const auto before = rig.log;
+    REQUIRE(before.size() == 3);
 
     rig.receive({make_txt(instance_name, {service_txt{"path", "/"}})});
 
-    CHECK(rig.log.size() == 2);
+    CHECK(rig.log == before);
     CHECK(rig.rec.services().empty());
 }

@@ -60,8 +60,9 @@ added, an existing address was removed, TXT entries changed, or the hostname
 or port changed. It receives the updated `resolved_service`, an `update_event`
 discriminator (`added` or `removed`), and the `dns_type` of the changed record.
 When an SRV record vanishes while the PTR stays, that is an
-`on_updated(removed, srv)`, not a loss; when it returns, an
-`on_updated(added, srv)`, not a second `on_found`. Within one change every
+`on_updated(removed, type)` for every record type the instance had, not a
+loss; when it returns, `on_updated(added, type)` for every record type it has,
+not a second `on_found`. Within one change every
 `removed` event comes before any `added` event, each group in SRV, TXT, A,
 AAAA order. A `removed` event of any record type carries the superseded
 state and an `added` event the new state; a changed TXT record is reported as
@@ -194,12 +195,13 @@ An instance is listed in `services()` and reported by `on_found` only while it
 is complete: an SRV record and at least one address record of that SRV's target.
 Records may arrive in any order; the instance is listed when the last of them
 arrives. An instance that stops being complete (its SRV record leaves, its last
-address expires, or its SRV now names a target without an address) fires the
-`removed` events of that change, carrying the superseded state, and leaves
-`services()`. While it is hidden, changes to its records are not reported. When
-it is complete again it returns with one `on_updated(added, srv)` carrying the
-whole new state, never a second `on_found`. An instance that is hidden and still
-incomplete fires nothing. See
+address expires, or its SRV now names a target without an address) fires
+`on_updated(removed, type)` for every record type it had, carrying the last
+listed state, and leaves `services()`. While it is hidden, changes to its
+records are not reported. When it is complete again it returns with
+`on_updated(added, type)` for every record type it has, carrying the new state,
+never a second `on_found`; the removed and added sets of an unchanged instance
+are the same. An instance that is hidden and still incomplete fires nothing. See
 [monitor_options](api/monitor_options.md#visibility).
 
 ### Expiry sweep and reconfirm

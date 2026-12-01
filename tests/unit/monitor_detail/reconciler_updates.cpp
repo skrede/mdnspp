@@ -15,7 +15,7 @@ record_srv flushing_srv(uint16_t port)
 
 }
 
-TEST_CASE("an SRV that expires beside its PTR is an SRV-removed update carrying the last known state",
+TEST_CASE("an SRV that expires beside its PTR is removed for every record type with the last known state",
           "[monitor_reconciler_updates]")
 {
     reconcile_rig rig;
@@ -25,13 +25,15 @@ TEST_CASE("an SRV that expires beside its PTR is an SRV-removed update carrying 
 
     rig.advance_and_sweep(2s);
 
-    REQUIRE(rig.log == lines{found_line(), "updated removed srv"});
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated removed a"});
     CHECK(rig.payloads[1].port == 8080);
     CHECK(rig.payloads[1].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
+    CHECK(rig.payloads[2].port == 8080);
+    CHECK(rig.payloads[2].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
     CHECK(rig.rec.services().empty());
 }
 
-TEST_CASE("an SRV that returns is an SRV-added update with the new state and never a second on_found",
+TEST_CASE("an SRV that returns is added back for every record type with the new state and never a second on_found",
           "[monitor_reconciler_updates]")
 {
     reconcile_rig rig;
@@ -42,8 +44,11 @@ TEST_CASE("an SRV that returns is an SRV-added update with the new state and nev
 
     rig.receive({make_srv(instance_name, "host.local.", 9090)});
 
-    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated added srv"});
-    CHECK(rig.payloads[2].port == 9090);
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated removed a", "updated added srv",
+                             "updated added a"});
+    CHECK(rig.payloads[3].port == 9090);
+    CHECK(rig.payloads[4].port == 9090);
+    CHECK(rig.payloads[4].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
     CHECK(rig.rec.services().size() == 1);
 }
 
@@ -160,14 +165,17 @@ TEST_CASE("an SRV that returns before an address stays withheld until the addres
     rig.receive({make_ptr_record(service_type, instance_name, 4500), make_srv(instance_name, "host.local.", 8080, 2),
                  make_a_record("host.local.", "192.0.2.10", 2)});
     rig.advance_and_sweep(2s);
-    REQUIRE(rig.log == lines{found_line(), "updated removed srv"});
+    const lines hidden{found_line(), "updated removed srv", "updated removed a"};
+    REQUIRE(rig.log == hidden);
 
     rig.receive({make_srv(instance_name, "host.local.", 9090)});
-    CHECK(rig.log == lines{found_line(), "updated removed srv"});
+    CHECK(rig.log == hidden);
     CHECK(rig.rec.services().empty());
 
     rig.receive({make_a_record("host.local.", "192.0.2.10")});
-    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated added srv"});
-    CHECK(rig.payloads[2].port == 9090);
+    REQUIRE(rig.log == lines{found_line(), "updated removed srv", "updated removed a", "updated added srv",
+                             "updated added a"});
+    CHECK(rig.payloads[3].port == 9090);
+    CHECK(rig.payloads[4].port == 9090);
     CHECK(rig.rec.services()[0].ipv4_addresses == std::vector<std::string>{"192.0.2.10"});
 }

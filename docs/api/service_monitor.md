@@ -224,10 +224,10 @@ The same happens when an eviction hold ends with the SRV record still missing; s
 - A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving the cache, or `unwatch()` ends the reconfirm. An SRV goodbye does not start one: it is reported as the SRV's removal and the instance waits for its PTR.
 - `observe` mode never transmits, so it never reconfirms; its `on_lost` waits for the PTR's expiry or goodbye.
 
-An instance that no PTR names, tracked through [`query_service_instance()`](#query_service_instance), is reconfirmed the same way, because its SRV record is the only evidence it has. When that SRV record expires by TTL in `ttl_refresh` or `discover` mode, the instance is reported as `on_updated(removed, srv)` and leaves `services()`, and the monitor sends SRV queries for the instance name:
+An instance that no PTR names, tracked through [`query_service_instance()`](#query_service_instance), is reconfirmed the same way, because its SRV record is the only evidence it has. When that SRV record expires by TTL in `ttl_refresh` or `discover` mode, the instance is reported with `on_updated(removed, type)` for every record type it had and leaves `services()`, and the monitor sends SRV queries for the instance name:
 
 - The SRV queries go out on the sweep that notices the expiry and again one, three and seven seconds after the first, with the same fixed spacing and ten-second deadline as the PTR reconfirm. The follow-up queries do not ask the instance's SRV question while the reconfirm runs; its TXT and address questions still go out.
-- An SRV answer ends the reconfirm and lists the instance again with `on_updated(added, srv)`; no second `on_found` fires.
+- An SRV answer ends the reconfirm and lists the instance again with `on_updated(added, type)` for every record type it has; no second `on_found` fires.
 - Ten seconds after the start, with no SRV record cached, the instance is lost with `on_lost(loss_reason::timeout)` and its tracking ends. The loss of the instance or `unwatch()` of its type also ends the reconfirm. An SRV goodbye does not start one.
 - `observe` mode never transmits, so such an instance is lost with `timeout` as soon as the sweep notices the SRV expiry.
 

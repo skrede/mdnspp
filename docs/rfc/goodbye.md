@@ -102,7 +102,7 @@ The second's purpose is the RFC's: a rescue window for cooperating responders. I
 
 ### Monitor loss
 
-A `service_monitor` reports the end of an instance when its PTR record leaves the cache. A PTR goodbye shortens the cached PTR; when its grace has passed and the sweep removes it, the monitor fires `on_lost(loss_reason::goodbye)`. A goodbye for the SRV record alone does not end the instance: it is reported as `on_updated(removed, srv)`, and the instance waits for its PTR. RFC 6762 §8.4 explains why a unique record's goodbye is optional while a shared record's is not:
+A `service_monitor` reports the end of an instance when its PTR record leaves the cache. A PTR goodbye shortens the cached PTR; when its grace has passed and the sweep removes it, the monitor fires `on_lost(loss_reason::goodbye)`. A goodbye for the SRV record alone does not end the instance: the instance is hidden with `on_updated(removed, type)` for every record type it had, and it waits for its PTR. RFC 6762 §8.4 explains why a unique record's goodbye is optional while a shared record's is not:
 
 > In the case of shared records, a host MUST send a "goodbye" announcement with RR TTL zero (see Section 10.1, "Goodbye Packets") for the old rdata, to cause it to be deleted from peer caches, before announcing the new rdata.  In the case of unique records, a host SHOULD omit the "goodbye" announcement, since the cache-flush bit on the newly announced records will cause old rdata to be flushed from peer caches anyway.
 

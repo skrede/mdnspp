@@ -58,12 +58,17 @@ public:
         return instances;
     }
 
+    bool names(const dns_name &type, const dns_name &instance) const
+    {
+        auto instances = instances_under(type);
+        return std::ranges::find(instances, instance) != instances.end();
+    }
+
     std::optional<dns_name> type_of(const dns_name &instance) const
     {
         for(const auto &type : m_schedule.watched_types())
         {
-            auto instances = instances_under(type);
-            if(std::ranges::find(instances, instance) != instances.end())
+            if(names(type, instance))
                 return type;
         }
         return std::nullopt;

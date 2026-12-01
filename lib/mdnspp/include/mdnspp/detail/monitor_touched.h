@@ -26,6 +26,8 @@ struct instance_touch
     bool srv_goodbye{false};
     bool ptr_answered{false};
     bool ptr_goodbye{false};
+    std::vector<dns_name> ptr_goodbye_owners{};
+    std::vector<dns_name> ptr_lost_owners{};
 
     loss_reason loss() const { return ptr_loss.value_or(ptr_goodbye ? loss_reason::goodbye : loss_reason::timeout); }
 };
@@ -77,6 +79,8 @@ inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr
     auto &touch = touched.touch(ptr.ptr_name);
     touch.ptr_answered |= ptr.ttl > 0;
     touch.ptr_goodbye |= ptr.ttl == 0;
+    if(ptr.ttl == 0)
+        touch.ptr_goodbye_owners.push_back(ptr.name);
 }
 
 inline void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, const host_instances &index)
@@ -101,6 +105,7 @@ inline void touch_inserted(touched_instances &touched, const mdns_record_variant
 inline void touch_lost_ptr(touched_instances &touched, const record_ptr &ptr, bool goodbye)
 {
     auto &touch = touched.touch(ptr.ptr_name);
+    touch.ptr_lost_owners.push_back(ptr.name);
     bool already_goodbye = touch.ptr_loss == loss_reason::goodbye;
     touch.ptr_loss = (goodbye || already_goodbye) ? loss_reason::goodbye : loss_reason::timeout;
 }

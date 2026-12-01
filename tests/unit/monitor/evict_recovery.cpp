@@ -2,6 +2,8 @@
 
 namespace {
 
+constexpr const char *subtype = "_printer._sub._http._tcp.local";
+
 void establish_with(monitor_fixture &f, uint32_t srv_ttl, uint32_t address_ttl)
 {
     f.watch_and_start({type});
@@ -92,4 +94,36 @@ TEST_CASE("an evicted address that is announced again ends the hold", "[monitor]
 
     CHECK(log.updates == 1);
     CHECK(f.mon.services()[0].ipv4_addresses == std::vector<std::string>{"192.0.2.10", "192.0.2.11"});
+}
+
+TEST_CASE("a goodbye of a subtype PTR naming a held instance leaves the hold in place", "[monitor][eviction]")
+{
+    evict_log log;
+    monitor_fixture f{observing(log), no_refresh_options(), capped_cache(log)};
+    establish(f);
+    evict_the_ptr_with(f, 4500);
+    REQUIRE(f.mon.hold_count_for_test() == 1);
+
+    f.inject_from(second_sender(), response_packet({ptr_record(subtype, instance, 0)}));
+    f.run_scheduler_for(seconds{3});
+
+    CHECK(log.lost.names.empty());
+    CHECK(f.mon.hold_count_for_test() == 1);
+    CHECK(f.mon.services().size() == 1);
+}
+
+TEST_CASE("an expired PTR of another owner naming a held instance leaves the hold in place", "[monitor][eviction]")
+{
+    evict_log log;
+    monitor_fixture f{observing(log), no_refresh_options(), capped_cache(log)};
+    establish(f);
+    evict_the_ptr_with(f, 4500);
+    REQUIRE(f.mon.hold_count_for_test() == 1);
+
+    f.inject_from(second_sender(), response_packet({ptr_record(subtype, instance, 2)}));
+    f.run_scheduler_for(seconds{4});
+
+    CHECK(log.lost.names.empty());
+    CHECK(f.mon.hold_count_for_test() == 1);
+    CHECK(f.mon.services().size() == 1);
 }

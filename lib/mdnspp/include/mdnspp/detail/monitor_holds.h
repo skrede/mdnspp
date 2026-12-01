@@ -26,6 +26,7 @@ class monitor_holds
 
     struct bridge
     {
+        dns_name type;
         time_point until;
         std::vector<mdns_record_variant> records;
     };
@@ -36,9 +37,9 @@ public:
     {
     }
 
-    void hold(const dns_name &instance, time_point until, const mdns_record_variant &record)
+    void hold(const dns_name &instance, const dns_name &type, time_point until, const mdns_record_variant &record)
     {
-        auto [it, inserted] = m_entries.try_emplace(instance, bridge{until, {}});
+        auto [it, inserted] = m_entries.try_emplace(instance, bridge{type, until, {}});
         if(!inserted)
             it->second.until = (std::max)(it->second.until, until);
         it->second.records.push_back(record);
@@ -48,16 +49,15 @@ public:
 
     std::size_t size() const noexcept { return m_entries.size(); }
 
-    // A hold bridges only what the eviction took, so it ends once every evicted record is cached again, the PTR has
-    // left by expiry, or a goodbye arrived for a PTR that is no longer cached.
+    // A hold bridges only what the eviction took, so it ends once every evicted record is cached again, or the PTR of
+    // the instance's own service type expires or says goodbye uncached; a PTR of another owner never ends it.
     bool lift(const instance_touch &touch, const monitor_lookup<Clock> &lookup)
     {
         auto it = m_entries.find(touch.instance);
         if(it == m_entries.end())
             return false;
         auto cached = [&](const mdns_record_variant &record) { return lookup.contains(record); };
-        bool ptr_gone = touch.ptr_loss || (touch.ptr_goodbye && !lookup.type_of(touch.instance));
-        if(!ptr_gone && !std::ranges::all_of(it->second.records, cached))
+        if(!ptr_gone(it->second.type, touch, lookup) && !std::ranges::all_of(it->second.records, cached))
             return false;
         m_entries.erase(it);
         return true;
@@ -83,12 +83,21 @@ public:
         {
             auto until = now + std::chrono::duration_cast<typename Clock::duration>(entry.ttl_remaining);
             for(const auto &instance : users_of(entry.record, published))
-                hold(instance, until, entry.record);
+            {
+                if(const auto *shown = published.find(instance))
+                    hold(instance, shown->service_type, until, entry.record);
+            }
         }
     }
 
 private:
     std::map<dns_name, bridge> m_entries;
+
+    static bool ptr_gone(const dns_name &type, const instance_touch &touch, const monitor_lookup<Clock> &lookup)
+    {
+        bool goodbye = std::ranges::count(touch.ptr_goodbye_owners, type) > 0;
+        return std::ranges::count(touch.ptr_lost_owners, type) > 0 || (goodbye && !lookup.names(type, touch.instance));
+    }
 
     static std::vector<dns_name> users_of(const mdns_record_variant &rec, const monitor_published &published)
     {

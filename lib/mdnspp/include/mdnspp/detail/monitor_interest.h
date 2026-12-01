@@ -15,8 +15,14 @@ namespace mdnspp::detail {
 
 struct interest_entry
 {
+    explicit interest_entry(dns_name service)
+        : type(std::move(service))
+        , ptr_named(false)
+    {
+    }
+
     dns_name type;
-    bool ptr_named{false};
+    bool ptr_named;
 };
 
 // RFC 6763 section 4.3: the <Instance> portion may contain dots, which the presentation form escapes, so the

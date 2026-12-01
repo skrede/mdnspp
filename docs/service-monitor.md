@@ -226,8 +226,9 @@ The monitor's cache is bounded (`cache_options::max_entries` 4096 and
 `max_entries_per_origin` 1024 by default). When it is full, the records of
 published instances are evicted last, and an eviction becomes no event by itself:
 the instance stays listed with its last-known state until the evicted record is
-announced again, its PTR leaves the cache, a goodbye arrives for a PTR that was
-evicted (an immediate `goodbye` loss), or the first sweep after the latest
+announced again, the PTR of its own service type leaves the cache, a goodbye
+arrives for that PTR while it is evicted (an immediate `goodbye` loss; a PTR of
+another owner, such as a subtype, does not end the hold), or the first sweep after the latest
 deadline of the evicted records. A missing SRV record is then reconfirmed in
 `ttl_refresh` and `discover` mode. A replacement with other data and a goodbye
 for an evicted SRV, TXT or address record wait for the deadline; see
@@ -248,8 +249,10 @@ In `discover` and `ttl_refresh` modes, each newly-resolved service's SRV
 record TTL is tracked. Refresh queries are sent at 80%, 85%, 90%, and 95% of
 the wire TTL to prevent expiry; each one asks for the SRV and TXT of the
 instance and the A and AAAA of its SRV target, with the cached records above
-half their TTL as known answers. Thresholds and jitter are controlled by
-`mdns_options::ttl_refresh_thresholds` and `mdns_options::refresh_jitter_pct`.
+half their TTL as known answers. An instance tracked through
+`query_service_instance()` without a PTR is refreshed the same way. Thresholds
+and jitter are controlled by `mdns_options::ttl_refresh_thresholds` and
+`mdns_options::refresh_jitter_pct`.
 
 See [mDNS Options](mdns-options.md) for tuning details.
 

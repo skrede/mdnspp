@@ -151,7 +151,7 @@ private:
 
     detail::cache_caps caps() const noexcept
     {
-        return {m_options.max_entries, m_options.max_entries_per_origin};
+        return {m_options.max_entries, m_options.max_entries_per_origin, m_options.max_entries_per_rrset};
     }
 
     // An eviction callback may destroy the cache, in which case nothing of it is read again.

@@ -16,7 +16,7 @@ std::size_t fill_from(record_cache<clock_type> &cache, std::size_t origins, std:
         for(std::size_t i = 0; i < per_origin; ++i)
         {
             auto address = "10." + std::to_string(o) + "." + std::to_string(i / 250) + "." + std::to_string(i % 250);
-            cache.insert(make_a_record("myhost.local.", address, 120),
+            cache.insert(make_a_record("host-" + address + ".local.", address, 120),
                          endpoint{.address = "192.0.2." + std::to_string(o), .port = 5353});
         }
     }

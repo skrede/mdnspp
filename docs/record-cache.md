@@ -181,14 +181,18 @@ least one was marked. See [Cache-Flush Bit](rfc/cache-flush.md).
 ### Bound and eviction
 
 The cache holds at most `max_entries` records (4096 by default) and at most
-`max_entries_per_origin` records from one sender address (1024 by default).
-Both must be positive, and the per-origin cap must not exceed the total, so
+`max_entries_per_origin` records from one sender address (1024 by default),
+and at most `max_entries_per_rrset` records with one name, type and class (32 by
+default; a PTR set is shared and not capped per set).
+All three must be positive, and the per-origin cap must not exceed the total, so
 lowering `max_entries` below 1024 means lowering `max_entries_per_origin` too;
 invalid options make the throwing constructor throw and the `error_code`
 constructor report and clamp them. When an insert would add a record past a
-cap, one record is evicted first: the soonest-expiring record of the inserting
-origin at the per-origin cap, else of the origin holding the most records at the
-total cap. A record is never evicted by the insert that adds it, a refresh that
+cap, a record is evicted first. A full record set gives up the soonest-expiring
+record of the origin holding most of the set; then the soonest-expiring record
+of the inserting origin is evicted at the per-origin cap, else of the origin
+holding the most records at the total cap, so one insert evicts at most two
+records. A record is never evicted by the insert that adds it, a refresh that
 keeps its origin never evicts, and a sender that floods the cache evicts its own
 records first. Evictions are reported through `on_evicted` after the lock is
 released, never through `on_expired`. See

@@ -131,8 +131,9 @@ private:
                       const cache_caps &caps, pinned_predicate &pinned)
     {
         std::vector<cache_entry> evicted;
+        evict(evicted, rrset_victim(m_entries, key, origin.address, caps.per_rrset, pinned), now);
         if (auto offender = offending_origin(m_counts, origin.address, caps, m_entries.size()))
-            evicted = evict_from(*offender, now, pinned);
+            evict(evicted, soonest_expiring(m_entries, *offender, pinned), now);
         ++m_counts[origin.address];
         auto slot = m_entries.emplace(key, make_slot(std::move(rec), std::move(origin), now, ++m_generation));
         m_targets.note_added(slot->second.record);
@@ -146,7 +147,7 @@ private:
         if (origin.address != it->second.origin.address)
         {
             if (at_origin_cap(m_counts, origin.address, caps))
-                evicted = evict_from(origin.address, now, pinned);
+                evict(evicted, soonest_expiring(m_entries, origin.address, pinned), now);
             forget_origin(it->second.origin.address);
             ++m_counts[origin.address];
         }
@@ -155,14 +156,12 @@ private:
         return {it, std::move(evicted)};
     }
 
-    std::vector<cache_entry> evict_from(const std::string &origin, TimePoint now, pinned_predicate &pinned)
+    void evict(std::vector<cache_entry> &evicted, iterator victim, TimePoint now)
     {
-        auto victim = soonest_expiring(m_entries, origin, pinned);
         if (victim == m_entries.end())
-            return {};
-        std::vector<cache_entry> evicted{to_cache_entry(victim->second, now)};
+            return;
+        evicted.push_back(to_cache_entry(victim->second, now));
         erase_slot(victim);
-        return evicted;
     }
 
     iterator erase_slot(iterator it)

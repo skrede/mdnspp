@@ -19,6 +19,7 @@ struct cache_options
     std::chrono::seconds goodbye_grace{1};
     std::size_t max_entries{4096};
     std::size_t max_entries_per_origin{1024};
+    std::size_t max_entries_per_rrset{32};
 };
 
 }

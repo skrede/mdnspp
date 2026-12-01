@@ -30,7 +30,7 @@ record_cache(cache_options opts, std::error_code &ec);
 
 Constructs an empty cache. The optional [`cache_options`](cache_options.md) provides callbacks for record expiry, eviction and cache-flush events, the goodbye grace and the size bound.
 
-Options are validated at construction: a non-positive `goodbye_grace`, a zero `max_entries` or `max_entries_per_origin`, and a `max_entries_per_origin` above `max_entries` are invalid. The default per-origin cap is 1024, so lowering `max_entries` below 1024 requires lowering `max_entries_per_origin` too. The throwing constructor throws `std::system_error` with `std::errc::invalid_argument`; the non-throwing overload sets `ec` to `std::errc::invalid_argument` and clamps the options so the cache remains safe to use: `goodbye_grace` to one second, a zero `max_entries` to 4096, a zero `max_entries_per_origin` to 1024, and `max_entries_per_origin` to `max_entries` when it is larger.
+Options are validated at construction: a non-positive `goodbye_grace`, a zero `max_entries`, `max_entries_per_origin` or `max_entries_per_rrset`, and a `max_entries_per_origin` above `max_entries` are invalid. The default per-origin cap is 1024, so lowering `max_entries` below 1024 requires lowering `max_entries_per_origin` too. The throwing constructor throws `std::system_error` with `std::errc::invalid_argument`; the non-throwing overload sets `ec` to `std::errc::invalid_argument` and clamps the options so the cache remains safe to use: `goodbye_grace` to one second, a zero `max_entries` to 4096, a zero `max_entries_per_origin` to 1024, a zero `max_entries_per_rrset` to 32, and `max_entries_per_origin` to `max_entries` when it is larger.
 
 The cache is bounded (see [Bound and eviction](#bound-and-eviction)); it was unbounded before the caps existed.
 
@@ -107,14 +107,15 @@ If `cache_options::on_expired` is set it fires with the expired entries after th
 
 ## Bound and eviction
 
-The cache holds at most `cache_options::max_entries` records (4096 by default) and at most `cache_options::max_entries_per_origin` records from one origin (1024 by default). The origin is the sender's address without the port.
+The cache holds at most `cache_options::max_entries` records (4096 by default) and at most `cache_options::max_entries_per_origin` records from one origin (1024 by default). The origin is the sender's address without the port. It also holds at most `cache_options::max_entries_per_rrset` records (32 by default) with one name, type and class, for every type except PTR: a PTR is shared (RFC 6762 section 10.2), so the PTR set of a service type holds one record per instance and is not capped per set.
 
 Eviction happens only when an insert is about to add a new entry, or a refresh moves an entry to an origin that is at its cap:
 
-- The per-origin cap is checked first. If the inserting origin holds `max_entries_per_origin` records, one of its records is evicted.
+- The set cap is checked first. If the set of the new record's name, type and class (not a PTR set) holds `max_entries_per_rrset` records, one record of that set is evicted: from the origin that holds most of the set (ties as at the total cap), its soonest-expiring record (a service monitor that owns its cache takes the records of published instances last).
+- The per-origin cap is checked next, on the counts after that eviction. If the inserting origin holds `max_entries_per_origin` records, one of its records is evicted.
 - Otherwise, if the cache holds `max_entries` records, one record is evicted from the origin that holds the most; when origins are tied, the inserting origin is chosen if it is among them, else the origin with the smallest address.
 - The victim is the origin's record with the soonest deadline (a goodbye or cache-flush mark counts as its deadline, and a record that expired but was not swept goes first); of equal deadlines, the one inserted or refreshed earlier goes first.
-- At most one record is evicted per insert. The insert that reaches a cap evicts nothing; the next one evicts one.
+- At most two records are evicted per insert, one from a full record set and one for the per-origin or total cap. The insert that reaches a cap evicts nothing; the next one evicts one.
 - A refresh of an entry that keeps its origin never evicts.
 
 Evicted entries are reported through `cache_options::on_evicted` after the lock is released and before `on_cache_flush`. They are never reported through `on_expired`: `on_expired` means a record ran out of time, `on_evicted` that it was dropped with time left. A service monitor that owns its cache evicts the records of published instances last; see [service_monitor](service_monitor.md#cache-bound).

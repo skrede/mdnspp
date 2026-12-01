@@ -89,3 +89,4 @@ Six options account for most real-world configuration; everything else in this d
 | [goodbye_grace](goodbye_grace_in_cache_options.md) | Grace period for goodbye records (TTL=0) before cache eviction |
 | [max_entries](max_entries_in_cache_options.md) | Most records the cache holds over all origins (default 4096) |
 | [max_entries_per_origin](max_entries_per_origin_in_cache_options.md) | Most records the cache holds for one sender address (default 1024) |
+| [max_entries_per_rrset](max_entries_per_rrset_in_cache_options.md) | Most records the cache holds with one name, type and class, except PTR (default 32) |

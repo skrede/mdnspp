@@ -8,6 +8,7 @@
 
 #include <string>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <unordered_map>
 
@@ -17,6 +18,7 @@ struct cache_caps
 {
     std::size_t total;
     std::size_t per_origin;
+    std::size_t per_rrset;
 };
 
 using pinned_predicate = move_only_function<bool(const mdns_record_variant &)>;
@@ -74,23 +76,44 @@ bool better_victim(const Slot &candidate, bool candidate_pinned, const Slot &cur
     return evicts_before(candidate, current);
 }
 
-template <typename Map>
-typename Map::iterator soonest_expiring(Map &entries, const std::string &origin, pinned_predicate &pinned)
+template <typename Iterator>
+Iterator soonest_expiring(Iterator first, Iterator last, const std::string &origin, pinned_predicate &pinned)
 {
-    auto victim = entries.end();
+    auto victim = last;
     bool victim_pinned = false;
-    for(auto it = entries.begin(); it != entries.end(); ++it)
+    for(auto it = first; it != last; ++it)
     {
         if(it->second.origin.address != origin)
             continue;
         bool is_pinned = pinned && pinned(it->second.record);
-        if(victim == entries.end() || better_victim(it->second, is_pinned, victim->second, victim_pinned))
+        if(victim == last || better_victim(it->second, is_pinned, victim->second, victim_pinned))
         {
             victim = it;
             victim_pinned = is_pinned;
         }
     }
     return victim;
+}
+
+template <typename Map>
+typename Map::iterator soonest_expiring(Map &entries, const std::string &origin, pinned_predicate &pinned)
+{
+    return soonest_expiring(entries.begin(), entries.end(), origin, pinned);
+}
+
+// RFC 6762 section 10.2: the cache-flush bit must never be set on a shared record, and a PTR is shared, so its set
+// holds one record per responder and is not capped.
+template <typename Map>
+typename Map::iterator rrset_victim(Map &entries, const typename Map::key_type &key, const std::string &inserting,
+                                    std::size_t cap, pinned_predicate &pinned)
+{
+    auto [first, last] = entries.equal_range(key);
+    if(key.type == dns_type::ptr || static_cast<std::size_t>(std::distance(first, last)) < cap)
+        return entries.end();
+    origin_counts counts;
+    for(auto it = first; it != last; ++it)
+        ++counts[it->second.origin.address];
+    return soonest_expiring(first, last, largest_origin(counts, inserting), pinned);
 }
 
 }

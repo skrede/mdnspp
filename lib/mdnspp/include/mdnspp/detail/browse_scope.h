@@ -4,8 +4,8 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/span_lookup.h"
 #include "mdnspp/detail/follow_up_needs.h"
+#include "mdnspp/detail/name_validation.h"
 #include "mdnspp/detail/record_identity.h"
-#include "mdnspp/detail/monitor_interest.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"

@@ -56,12 +56,15 @@ public:
         , m_table()
         , m_needs()
         , m_planned()
+        , m_reads(0)
     {
     }
 
     timer_type &timer() noexcept { return m_timer; }
 
     const std::vector<question_key> &pending() const noexcept { return m_needs; }
+
+    std::size_t reads() const noexcept { return m_reads; }
 
     void start(const dns_name &type) { m_type = type; }
 
@@ -76,10 +79,12 @@ public:
         for(const auto &instance : scoped_instances(lookup, m_type))
         {
             auto needs = needs_of(instance, lookup);
+            ++m_reads;
             m_needs.insert(m_needs.end(), needs.begin(), needs.end());
             m_table.plan(instance, m_type, needs, first_due);
             scoped.insert(instance);
         }
+        m_reads += lookup.reads();
         forget_vanished(scoped);
         arm();
     }
@@ -97,6 +102,7 @@ private:
     follow_up_table<clock_type> m_table;
     std::vector<question_key> m_needs;
     std::set<dns_name> m_planned;
+    std::size_t m_reads;
 
     static std::vector<question_key> needs_of(const dns_name &instance, const span_lookup &lookup)
     {

@@ -13,11 +13,6 @@
 
 namespace mdnspp::detail {
 
-inline bool has_address(const resolved_service &service)
-{
-    return !service.ipv4_addresses.empty() || !service.ipv6_addresses.empty();
-}
-
 inline bool complete(const derived_instance &derived)
 {
     return derived.service && has_address(*derived.service);

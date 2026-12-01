@@ -28,6 +28,11 @@ struct derived_instance
     std::optional<resolved_service> service{};
 };
 
+inline bool has_address(const resolved_service &service)
+{
+    return !service.ipv4_addresses.empty() || !service.ipv6_addresses.empty();
+}
+
 // RFC 6762 section 10.2: a record marked for a cache flush is already invalid, but it only leaves the cache a
 // second later. It is ignored while an unmarked record of its name and type is cached; when every record is marked
 // none replaced it, so all are kept.

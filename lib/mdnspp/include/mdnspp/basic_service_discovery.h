@@ -15,6 +15,7 @@
 
 #include <string>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <string_view>
 #include <system_error>
@@ -76,6 +77,8 @@ public:
     timer_type &delay_timer() noexcept { return this->m_sender.timer(); }
 
     timer_type &follow_up_timer_for_test() noexcept { return this->m_browse.timer(); }
+
+    std::size_t browse_reads_for_test() const noexcept { return this->m_browse.reads(); }
 
     void async_discover(std::string_view service_type, completion_handler on_done,
                         response_mode mode = response_mode::multicast)

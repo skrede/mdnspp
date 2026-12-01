@@ -3,7 +3,6 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/service_view.h"
-#include "mdnspp/detail/monitor_transitions.h"
 
 #include "mdnspp/dns_name.h"
 

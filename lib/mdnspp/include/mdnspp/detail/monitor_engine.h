@@ -4,6 +4,7 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/recv_loop.h"
 #include "mdnspp/detail/monitor_querier.h"
+#include "mdnspp/detail/name_validation.h"
 #include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_receiver.h"
 #include "mdnspp/detail/monitor_reconfirm.h"

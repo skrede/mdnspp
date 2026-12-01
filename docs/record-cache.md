@@ -194,7 +194,10 @@ of the inserting origin is evicted at the per-origin cap, else of the origin
 holding the most records at the total cap, so one insert evicts at most two
 records. A record is never evicted by the insert that adds it, a refresh that
 keeps its origin never evicts, and a sender that floods the cache evicts its own
-records first. Evictions are reported through `on_evicted` after the lock is
+records first. Choosing the record to evict does not scan the cache: each
+origin's records are kept in eviction order and the origins are ranked by record
+count. `snapshot()` and `erase_expired()` return records in name, type and class
+order. Evictions are reported through `on_evicted` after the lock is
 released, never through `on_expired`. See
 [record_cache](api/record_cache.md#bound-and-eviction).
 

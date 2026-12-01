@@ -4,19 +4,21 @@
 #include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/record_cache_slot.h"
 #include "mdnspp/detail/record_cache_evict.h"
+#include "mdnspp/detail/record_cache_flush.h"
+#include "mdnspp/detail/record_cache_order.h"
 #include "mdnspp/detail/record_cache_targets.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/endpoint.h"
 #include "mdnspp/cache_entry.h"
 
+#include <map>
 #include <chrono>
-#include <string>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
-#include <unordered_map>
+#include <iterator>
 
 namespace mdnspp::detail {
 
@@ -24,7 +26,7 @@ template <typename TimePoint>
 class record_cache_store
 {
     using slot_type = record_cache_slot<TimePoint>;
-    using map_type = std::unordered_multimap<record_name_type, slot_type, record_name_type_hash>;
+    using map_type = std::multimap<record_name_type, slot_type>;
 
 public:
     using iterator = typename map_type::iterator;
@@ -38,7 +40,7 @@ public:
 
     record_cache_store()
         : m_entries()
-        , m_counts()
+        , m_order()
         , m_generation(0)
         , m_targets()
     {
@@ -62,7 +64,7 @@ public:
         for (; it != end; ++it)
         {
             if (record_identity_equal(it->second.record, rec))
-                shorten_to_goodbye(it->second, now, grace);
+                reordering(it, std::next(it), [&] { shorten_to_goodbye(it->second, now, grace); });
         }
     }
 
@@ -96,11 +98,6 @@ public:
         return expired;
     }
 
-    std::pair<iterator, iterator> range(const record_name_type &key)
-    {
-        return m_entries.equal_range(key);
-    }
-
     std::pair<const_iterator, const_iterator> range(const record_name_type &key) const
     {
         return m_entries.equal_range(key);
@@ -116,14 +113,27 @@ public:
         return m_targets;
     }
 
+    const record_cache_order<iterator> &order() const
+    {
+        return m_order;
+    }
+
     std::size_t size() const
     {
         return m_entries.size();
     }
 
+    cache_flush_marks mark_flush(const record_name_type &key, uint64_t generation, TimePoint now)
+    {
+        auto [first, last] = m_entries.equal_range(key);
+        cache_flush_marks marks;
+        reordering(first, last, [&] { marks = mark_cache_flush(std::pair{first, last}, generation, now); });
+        return marks;
+    }
+
 private:
     map_type m_entries;
-    origin_counts m_counts;
+    record_cache_order<iterator> m_order;
     uint64_t m_generation;
     record_target_index m_targets;
 
@@ -132,10 +142,10 @@ private:
     {
         std::vector<cache_entry> evicted;
         evict(evicted, rrset_victim(m_entries, key, origin.address, caps.per_rrset, pinned), now);
-        if (auto offender = offending_origin(m_counts, origin.address, caps, m_entries.size()))
-            evict(evicted, soonest_expiring(m_entries, *offender, pinned), now);
-        ++m_counts[origin.address];
+        if (auto offender = m_order.offender(origin.address, caps, m_entries.size()))
+            evict(evicted, m_order.victim(*offender, pinned, m_entries.end()), now);
         auto slot = m_entries.emplace(key, make_slot(std::move(rec), std::move(origin), now, ++m_generation));
+        m_order.note_added(slot);
         m_targets.note_added(slot->second.record);
         return {slot, std::move(evicted)};
     }
@@ -144,15 +154,13 @@ private:
                           const cache_caps &caps, pinned_predicate &pinned)
     {
         std::vector<cache_entry> evicted;
-        if (origin.address != it->second.origin.address)
+        if (origin.address != it->second.origin.address && m_order.at_cap(origin.address, caps))
+            evict(evicted, m_order.victim(origin.address, pinned, m_entries.end()), now);
+        reordering(it, std::next(it), [&]
         {
-            if (at_origin_cap(m_counts, origin.address, caps))
-                evict(evicted, soonest_expiring(m_entries, origin.address, pinned), now);
-            forget_origin(it->second.origin.address);
-            ++m_counts[origin.address];
-        }
-        replace_slot(it->second, std::move(rec), std::move(origin), now);
-        it->second.generation = ++m_generation;
+            replace_slot(it->second, std::move(rec), std::move(origin), now);
+            it->second.generation = ++m_generation;
+        });
         return {it, std::move(evicted)};
     }
 
@@ -167,15 +175,18 @@ private:
     iterator erase_slot(iterator it)
     {
         m_targets.note_removed(it->second.record);
-        forget_origin(it->second.origin.address);
+        m_order.note_removed(it);
         return m_entries.erase(it);
     }
 
-    void forget_origin(const std::string &origin)
+    template <typename Mutate>
+    void reordering(iterator first, iterator last, Mutate &&mutate)
     {
-        auto it = m_counts.find(origin);
-        if (it != m_counts.end() && --it->second == 0)
-            m_counts.erase(it);
+        for (auto it = first; it != last; ++it)
+            m_order.note_removed(it);
+        mutate();
+        for (auto it = first; it != last; ++it)
+            m_order.note_added(it);
     }
 };
 

@@ -8,6 +8,7 @@
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <variant>
@@ -22,6 +23,7 @@ struct record_name_type
     dns_type type{dns_type::none};
     dns_class rclass{dns_class::in};
 
+    std::weak_ordering operator<=>(const record_name_type &) const = default;
     bool operator==(const record_name_type &) const = default;
 };
 

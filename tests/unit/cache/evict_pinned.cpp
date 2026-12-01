@@ -97,19 +97,21 @@ TEST_CASE("a cache without a pinned predicate evicts by policy alone", "[record_
     CHECK(address_of(log.evicted[0]) == "10.0.0.1");
 }
 
-TEST_CASE("the pinned predicate sees each candidate record", "[record_cache][eviction][pinned]")
+TEST_CASE("the pinned predicate is asked about candidates in eviction order until one is unpinned",
+          "[record_cache][eviction][pinned]")
 {
     clock_guard cg;
     eviction_log log;
     pin_probe probe;
     record_cache<clock_type> cache(capped(log, 100, 3));
-    pin_name(cache, "none.local.", probe);
+    pin_name(cache, "keep.local.", probe);
 
     fill_three(cache, 10);
     cache.insert(make_a_record("fourth.local.", "10.0.0.4", 120), origin_a());
 
-    std::ranges::sort(probe.asked);
-    CHECK(probe.asked == std::vector<std::string>{"keep.local.", "other.local.", "other2.local."});
+    CHECK(probe.asked == std::vector<std::string>{"keep.local.", "other.local."});
+    REQUIRE(log.evicted.size() == 1);
+    CHECK(address_of(log.evicted[0]) == "10.0.0.2");
 }
 
 TEST_CASE("the pinned predicate runs once at a time and the callbacks after it may use the cache",

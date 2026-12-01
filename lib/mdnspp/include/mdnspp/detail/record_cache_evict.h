@@ -9,7 +9,6 @@
 #include <string>
 #include <cstddef>
 #include <iterator>
-#include <optional>
 #include <unordered_map>
 
 namespace mdnspp::detail {
@@ -24,12 +23,6 @@ struct cache_caps
 using pinned_predicate = move_only_function<bool(const mdns_record_variant &)>;
 
 using origin_counts = std::unordered_map<std::string, std::size_t>;
-
-inline bool at_origin_cap(const origin_counts &counts, const std::string &origin, const cache_caps &caps)
-{
-    auto it = counts.find(origin);
-    return it != counts.end() && it->second >= caps.per_origin;
-}
 
 inline bool outranks(const origin_counts::value_type &a, const origin_counts::value_type &b,
                      const std::string &inserting)
@@ -48,16 +41,6 @@ inline std::string largest_origin(const origin_counts &counts, const std::string
             best = it;
     }
     return best == counts.end() ? inserting : best->first;
-}
-
-inline std::optional<std::string> offending_origin(const origin_counts &counts, const std::string &inserting,
-                                                   const cache_caps &caps, std::size_t size)
-{
-    if(at_origin_cap(counts, inserting, caps))
-        return inserting;
-    if(size >= caps.total)
-        return largest_origin(counts, inserting);
-    return std::nullopt;
 }
 
 template <typename TimePoint>
@@ -93,12 +76,6 @@ Iterator soonest_expiring(Iterator first, Iterator last, const std::string &orig
         }
     }
     return victim;
-}
-
-template <typename Map>
-typename Map::iterator soonest_expiring(Map &entries, const std::string &origin, pinned_predicate &pinned)
-{
-    return soonest_expiring(entries.begin(), entries.end(), origin, pinned);
 }
 
 // RFC 6762 section 10.2: the cache-flush bit must never be set on a shared record, and a PTR is shared, so its set

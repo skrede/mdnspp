@@ -7,8 +7,11 @@
 #include <cstdint>
 #include <variant>
 #include <optional>
+#include <algorithm>
 
 namespace {
+
+using access = mdnspp::detail::record_cache_access<clock_type>;
 
 constexpr std::size_t total_cap = 12;
 constexpr std::size_t origin_cap = 5;
@@ -32,6 +35,7 @@ public:
             step();
             check_bounds();
             check_targets();
+            check_order();
         }
     }
 
@@ -97,10 +101,28 @@ private:
             dns_name target("target" + std::to_string(index) + ".local.");
             for(auto type : {dns_type::ptr, dns_type::srv})
             {
-                auto indexed = mdnspp::detail::record_cache_access<clock_type>::owners_targeting(m_cache, target, type);
+                auto indexed = access::owners_targeting(m_cache, target, type);
                 std::ranges::sort(indexed);
                 CHECK(indexed == scan_owners(m_cache, target, type));
             }
+        }
+    }
+
+    void check_order()
+    {
+        auto entries = m_cache.snapshot();
+        for(int32_t index = 1; index <= 4; ++index)
+        {
+            auto address = "192.0.2." + std::to_string(index);
+            auto ordered = access::eviction_order_for_test(m_cache, address);
+            auto held = std::ranges::count_if(entries, [&](const auto &e) { return e.origin.address == address; });
+            CHECK(ordered.size() == static_cast<std::size_t>(held));
+            for(const auto &entry : ordered)
+            {
+                CHECK(entry.origin.address == address);
+                CHECK(std::ranges::count(entries, entry.record, &cache_entry::record) == 1);
+            }
+            CHECK(std::ranges::is_sorted(ordered, {}, &cache_entry::ttl_remaining));
         }
     }
 

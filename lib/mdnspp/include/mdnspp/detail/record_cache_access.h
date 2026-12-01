@@ -10,7 +10,9 @@
 #include "mdnspp/record_cache.h"
 
 #include <mutex>
+#include <string>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <shared_mutex>
 
@@ -53,6 +55,22 @@ struct record_cache_access
             cache.m_options.on_expired(std::move(callback_copy));
         }
         return removed;
+    }
+
+    static std::size_t eviction_visits(const record_cache<Clock> &cache)
+    {
+        std::shared_lock lock(cache.m_mutex);
+        return cache.m_store.order().visits();
+    }
+
+    static std::vector<cache_entry> eviction_order_for_test(const record_cache<Clock> &cache, const std::string &origin)
+    {
+        std::shared_lock lock(cache.m_mutex);
+        auto now = Clock::now();
+        std::vector<cache_entry> ordered;
+        for(auto slot : cache.m_store.order().in_order(origin))
+            ordered.push_back(to_cache_entry(slot->second, now));
+        return ordered;
     }
 
     static void set_pinned(record_cache<Clock> &cache, pinned_predicate pinned)

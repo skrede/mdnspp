@@ -82,7 +82,7 @@ Returns all cached entries matching the given name, DNS type and DNS class. Retu
 std::vector<cache_entry> snapshot() const;
 ```
 
-Returns a snapshot of all currently-cached records. Each [`cache_entry`](cache_entry.md) has `ttl_remaining` computed at the moment of the call.
+Returns a snapshot of all currently-cached records, in name, type and class order (names compare ASCII case-insensitively; records of one name, type and class are in the order they were inserted). Each [`cache_entry`](cache_entry.md) has `ttl_remaining` computed at the moment of the call.
 
 Does not evict expired entries. Records whose `ttl_remaining` is negative or zero are included in the snapshot but will be removed by the next `erase_expired()` call.
 
@@ -94,7 +94,7 @@ Does not evict expired entries. Records whose `ttl_remaining` is negative or zer
 std::vector<cache_entry> erase_expired();
 ```
 
-Removes all expired records from the cache and returns them. An entry is expired when:
+Removes all expired records from the cache and returns them, in name, type and class order. An entry is expired when:
 - The current time exceeds `inserted_at + wire_ttl` (normal TTL expiry),
 - A goodbye deadline was set and has elapsed (RFC 6762 §10.1 goodbye expiry; the returned entry has `goodbye == true`), or
 - A cache-flush deadline was set and has elapsed (RFC 6762 §10.2 flush expiry).
@@ -117,6 +117,8 @@ Eviction happens only when an insert is about to add a new entry, or a refresh m
 - The victim is the origin's record with the soonest deadline (a goodbye or cache-flush mark counts as its deadline, and a record that expired but was not swept goes first); of equal deadlines, the one inserted or refreshed earlier goes first.
 - At most two records are evicted per insert, one from a full record set and one for the per-origin or total cap. The insert that reaches a cap evicts nothing; the next one evicts one.
 - A refresh of an entry that keeps its origin never evicts.
+
+Choosing the record to evict does not scan the cache. Each origin's records are kept in eviction order (soonest deadline first, then the one inserted or refreshed earlier) and the origins are ranked by how many records they hold, so a victim is found by key and an insert at a cap costs the same whatever the cache holds. The one residual is a chosen origin whose records are all pinned: the search then passes over that origin's records, at most `max_entries_per_origin` of them. The expiry sweep in `erase_expired()` still visits every record once per call.
 
 Evicted entries are reported through `cache_options::on_evicted` after the lock is released and before `on_cache_flush`. They are never reported through `on_expired`: `on_expired` means a record ran out of time, `on_evicted` that it was dropped with time left. A service monitor that owns its cache evicts the records of published instances last; see [service_monitor](service_monitor.md#cache-bound).
 

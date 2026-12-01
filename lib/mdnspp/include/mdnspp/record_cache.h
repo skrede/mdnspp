@@ -81,7 +81,7 @@ public:
         }
 
         auto stored = m_store.upsert(key, std::move(rec), std::move(origin), now, caps(), m_pinned_cb);
-        auto marks = flush ? detail::mark_cache_flush(m_store.range(key), stored.slot->second.generation, now)
+        auto marks = flush ? m_store.mark_flush(key, stored.slot->second.generation, now)
                            : detail::cache_flush_marks{};
         lock.unlock();
 

@@ -158,7 +158,7 @@ cache-flush bit sends a variant instead of a replacement. In both cases the cont
 can stay in use until it expires or until the flush takes effect.
 
 Records are not authenticated: any host on the link can add a TXT variant for an instance name it does not own, and
-the owner's announcement with the cache-flush bit is what supersedes it.
+the owner's announcement with the cache-flush bit is what supersedes it. The `mdnspp-encrypt` policy (`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay window), used with `encrypt_options::accept_cleartext = false`, drops records from hosts that do not hold the key; it does not protect against a host that holds the key, nor while `accept_cleartext` is enabled (see the [threat model](../encrypt/threat-model.md)).
 
 ## See Also
 

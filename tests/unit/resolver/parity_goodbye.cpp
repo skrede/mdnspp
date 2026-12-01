@@ -80,23 +80,25 @@ void check_per_record(const records &set)
 
 }
 
-TEST_CASE("a PTR goodbye in the packet of its record matches aggregate in every order", "[resolver_parity_goodbye]")
+TEST_CASE("a PTR goodbye within one packet of its record matches aggregate in every order",
+          "[resolver_parity_goodbye]")
 {
     check_one_packet<mdnspp::record_ptr>(ptr_goodbye_set());
 }
 
-TEST_CASE("an SRV goodbye in the packet of its record matches aggregate in every order", "[resolver_parity_goodbye]")
+TEST_CASE("an SRV goodbye within one packet of its record matches aggregate in every order",
+          "[resolver_parity_goodbye]")
 {
     check_one_packet<mdnspp::record_srv>(srv_goodbye_set());
 }
 
-TEST_CASE("a PTR goodbye in another packet ends the instance only when it arrives after the record",
+TEST_CASE("across packets a PTR goodbye ends the instance only after its record (arrival time)",
           "[resolver_parity_goodbye]")
 {
     check_per_record<mdnspp::record_ptr>(ptr_goodbye_set());
 }
 
-TEST_CASE("an SRV goodbye in another packet ends the instance only when it arrives after the record",
+TEST_CASE("across packets an SRV goodbye ends the instance only after its record (arrival time)",
           "[resolver_parity_goodbye]")
 {
     check_per_record<mdnspp::record_srv>(srv_goodbye_set());

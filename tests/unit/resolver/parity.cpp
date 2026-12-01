@@ -57,14 +57,16 @@ void check_both_shapes(const records &set, std::size_t instances)
 
 }
 
-TEST_CASE("one complete instance matches aggregate in every record order", "[resolver_parity]")
+TEST_CASE("one complete instance matches aggregate in every order within and across packets",
+          "[resolver_parity]")
 {
     check_both_shapes({ptr_record(type, alpha, 4500), srv_record(alpha, "host.local", 80, 120),
                        txt_record(alpha, {{"a", "1"}, {"b", "2"}}, 4500), a_record("host.local", "192.0.2.10", 120),
                        aaaa_record("host.local", "2001:db8::10", 120)}, 1);
 }
 
-TEST_CASE("two SRVs of one instance match aggregate in every record order", "[resolver_parity]")
+TEST_CASE("two SRVs of one instance match aggregate in every order within and across packets",
+          "[resolver_parity]")
 {
     check_both_shapes({ptr_record(type, alpha, 4500), ranked(srv_record(alpha, "host-a.local", 80, 120), 0, 0),
                        ranked(srv_record(alpha, "host-b.local", 81, 120), 1, 5),
@@ -72,7 +74,8 @@ TEST_CASE("two SRVs of one instance match aggregate in every record order", "[re
                        a_record("host-b.local", "192.0.2.2", 120)}, 1);
 }
 
-TEST_CASE("two TXT variants of one instance match aggregate in every record order", "[resolver_parity]")
+TEST_CASE("two TXT variants of one instance match aggregate in every order within and across packets",
+          "[resolver_parity]")
 {
     check_both_shapes({ptr_record(type, alpha, 4500), srv_record(alpha, "host.local", 80, 120),
                        a_record("host.local", "192.0.2.10", 120),
@@ -80,7 +83,8 @@ TEST_CASE("two TXT variants of one instance match aggregate in every record orde
                        txt_record(alpha, {{"a", "1"}, {"b", "2"}}, 4500, false)}, 1);
 }
 
-TEST_CASE("two instances sharing a host match aggregate in every record order", "[resolver_parity]")
+TEST_CASE("two instances sharing a host match aggregate in every order within and across packets",
+          "[resolver_parity]")
 {
     check_both_shapes({ptr_record(type, beta, 4500), ptr_record(type, alpha, 4500),
                        srv_record(beta, "shared.local", 81, 120), srv_record(alpha, "shared.local", 80, 120),
@@ -88,7 +92,8 @@ TEST_CASE("two instances sharing a host match aggregate in every record order", 
                        txt_record(beta, {{"k", "v"}}, 4500)}, 2);
 }
 
-TEST_CASE("case variants of instance and host names match aggregate in every record order", "[resolver_parity]")
+TEST_CASE("case variants of instance and host names match aggregate in every order within and across packets",
+          "[resolver_parity]")
 {
     check_both_shapes({ptr_record(type, "Svc._http._tcp.local", 4500),
                        srv_record("SVC._HTTP._TCP.local", "Host.local", 80, 120),

@@ -180,20 +180,22 @@ while both remain, and its fields come from the cached records. That is
 why a cache-flush replacement is visible at once (an SRV, TXT or address
 record that supersedes older ones replaces them as soon as the packet is
 processed, reported as `removed` then `added`), why the records of one packet
-give the same result in any order, and why a flush, a replacement or an
+give the same result in any order (across packets the monitor follows arrival time), and why a flush, a replacement or an
 eviction never reports a false loss. When several SRV records are cached for
 one instance, the lowest priority wins, then the highest weight, then the
 lowest target, then the lowest port; the service reports that SRV record's
 `priority` and `weight`, and the addresses of its target only. One TXT record
 is used whole, never merged with another. `aggregate()` and `async_browse` use
-the same rules, so the same records give the same service in every order (see
+the same rules and treat the records they collect as one snapshot, in which a goodbye wins wherever it sits and the
+order of the records does not matter (see
 [DNS-SD resolution](rfc/dns-sd.md#resolution-sections-42-and-5)).
 
 ### Visibility
 
 An instance is listed in `services()` and reported by `on_found` only while it
 is complete: an SRV record and at least one address record of that SRV's target.
-Records may arrive in any order; the instance is listed when the last of them
+Records may arrive in any order (a goodbye is the exception, see
+[Cached records](#cached-records)); the instance is listed when the last of them
 arrives. An instance that stops being complete (its SRV record leaves, its last
 address expires, or its SRV now names a target without an address) fires
 `on_updated(removed, type)` for every record type it had, carrying the last
@@ -314,7 +316,8 @@ bound, whatever its type or name; the Authority section and query packets are
 left out. Only watched service types produce events and queries, so an SRV, TXT
 or address record that arrives before its PTR, or a record of an unwatched type,
 fires nothing until a PTR of a watched type completes the instance. Within one
-packet a goodbye wins over its own record in any order. Unrelated traffic is
+packet a goodbye wins over its own record in any order; across packets the monitor follows arrival time, so a record
+that arrives after its goodbye lists the instance again. Unrelated traffic is
 evicted before the records of published instances.
 
 ### loss_reason enum

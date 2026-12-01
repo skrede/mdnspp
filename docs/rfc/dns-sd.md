@@ -96,7 +96,7 @@ See also: [examples/service_discovery/](../../examples/service_discovery/)
 | Implemented | Subtype queries (section 7.1) | `async_discover_subtype()` constructs `_sub._service._tcp.local.` queries |
 | Implemented | Server-side meta-query response | `respond_to_meta_queries` in `service_options` (default: `true`) |
 | Implemented | Subtype PTR records in announcements | Opt-in via `announce_subtypes` in `service_options` |
-| Implemented | Resolving an instance name (section 5) | One derivation shared by `service_monitor`, `aggregate()` and `async_browse`: SRV anchor by priority and weight, addresses of the anchor target, one TXT record; the same records give the same result in every order |
+| Implemented | Resolving an instance name (section 5) | One derivation shared by `service_monitor`, `aggregate()` and `async_browse`: SRV anchor by priority and weight, addresses of the anchor target, one TXT record; the same records give the same result in any order within one packet or one snapshot; across packets the monitor follows arrival time |
 | Implemented | Resolving a saved instance name (sections 4.2 and 5) | `query_service_instance()` asks for the SRV and TXT records of the name and needs no PTR |
 | Implemented | Clients work without additional records (section 12) | Follow-up queries in the monitor (`discover` and `ttl_refresh`) and in `async_browse` for the SRV, TXT and address records a responder left out |
 | Library choice | Listing an instance named only by an SRV record | `aggregate()` and `async_browse` list it; the monitor lists an instance only with an SRV and an address. Not an RFC requirement |
@@ -182,7 +182,9 @@ after its follow-up questions. See
 
 `service_monitor`, `aggregate()` and `async_browse` derive a service from a set
 of cached or collected records with the same rules, so the same records give
-the same service in every order of arrival:
+the same service in every order within one packet. Across packets the monitor follows arrival
+time, so a record that arrives after its goodbye lists the instance again, while `aggregate()` and a
+browse treat their collected records as one snapshot:
 
 - The anchor SRV record decides the host and port: the lowest priority, then the
   highest weight, then the lowest target, then the lowest port. The service
@@ -194,7 +196,8 @@ the same service in every order of arrival:
   compare ASCII case-insensitively and the first occurrence of a key wins (see
   [TXT records](txt-records.md)).
 - A record with a TTL of zero is a goodbye (RFC 6762 section 10.1). Inside one
-  packet or one result a goodbye wins over its record wherever it sits.
+  packet or one snapshot (`aggregate()`, a browse) a goodbye wins over its record
+  wherever it sits; across packets the monitor follows arrival time.
 
 The section 5 sentence on priority and weight, which the anchor rule follows:
 
@@ -250,7 +253,7 @@ three are library choices, not RFC requirements.
 
 Records are not authenticated (section 12: "it is the client's responsibility to
 determine whether or not to trust them"): any host on the link can answer a
-question, and the cache of a monitor is bounded.
+question, and the cache of a monitor is bounded. The `mdnspp-encrypt` policy (`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay window), used with `encrypt_options::accept_cleartext = false`, drops records from hosts that do not hold the key; it does not protect against a host that holds the key, nor while `accept_cleartext` is enabled (see the [threat model](../encrypt/threat-model.md)).
 
 ## See Also
 

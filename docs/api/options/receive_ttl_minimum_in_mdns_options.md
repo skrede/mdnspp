@@ -32,3 +32,5 @@ Reducing below 255 accepts responses forwarded by routers:
 2. **Cache poisoning via forwarded traffic**: a misconfigured router that forwards multicast delivers responses from distant segments, and those responses are processed as if they came from the local link.
 
 Lowering the threshold is a deliberate trade-off that the deployment context must justify; avoid it on networks with untrusted segments.
+
+Plain mDNS responses are not authenticated. With the `mdnspp-encrypt` policy (`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay window), used with `encrypt_options::accept_cleartext = false`, a forged response from a host that does not hold the key fails authentication and is dropped wherever it entered the link; it does not protect against a host that holds the key, nor while `accept_cleartext` is enabled (see the [threat model](../../encrypt/threat-model.md)).

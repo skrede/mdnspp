@@ -206,7 +206,12 @@ still completing. The evicted sequence gets no answer from this server;
 `on_tc_continuation` does not fire for it, and the querier has to ask again.
 Identical continuation payloads are not deduplicated; the bounds above limit
 what they cost. The bounds exist so that a flood from spoofed sources costs
-bounded memory, not so that it can be told apart from a real one.
+bounded memory, not so that it can be told apart from a real one. With the `mdnspp-encrypt` policy
+(`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay window), used with
+`encrypt_options::accept_cleartext = false`, a packet from a host that does not hold the key fails authentication and is
+dropped before it can open a sequence, although verifying it still costs CPU (the [threat model](../encrypt/threat-model.md)
+lists denial of service as not protected); it does not protect against a host that holds the key, nor while
+`accept_cleartext` is enabled.
 
 ### Querier side
 

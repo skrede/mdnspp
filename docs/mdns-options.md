@@ -263,7 +263,11 @@ forwarded by a router has its TTL decremented below 255, so the default drops
 forwarded responses.
 
 Risk of changing: reducing below 255 accepts forwarded responses and makes
-cross-segment spoofing easier.
+cross-segment spoofing easier. Plain mDNS responses are not authenticated; the
+`mdnspp-encrypt` policy (`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay
+window), used with `encrypt_options::accept_cleartext = false`, drops responses from hosts that do not hold the key;
+it does not protect against a host that holds the key, nor while `accept_cleartext` is enabled (see the
+[threat model](encrypt/threat-model.md)).
 
 #### unknown_ttl_policy
 

@@ -58,7 +58,7 @@ std::vector<resolved_service> aggregate(std::span<const mdns_record_variant> rec
 std::vector<resolved_service> aggregate(const std::vector<mdns_record_variant>& records);
 ```
 
-Free function that correlates a flat sequence of mDNS records into `resolved_service` values. It resolves each instance with the same rules as `service_monitor`, so the same set of records gives the same result in every order. The records are not authenticated: any host on the link can send any of them.
+Free function that correlates a flat sequence of mDNS records into `resolved_service` values. It resolves each instance with the same rules as `service_monitor`, and it treats the sequence as one snapshot: the result does not depend on the order of the records, and a goodbye wins wherever it sits. The monitor gives the same result for the records of one packet in any order; across packets it follows arrival time, so a record that arrives after its goodbye lists the instance again. Plain mDNS records are not authenticated: any host on the link can send any of them. The `mdnspp-encrypt` policy (`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay window), used with `encrypt_options::accept_cleartext = false`, drops records from hosts that do not hold the key; it does not protect against a host that holds the key, nor while `accept_cleartext` is enabled (see the [threat model](../encrypt/threat-model.md)).
 
 **Instances.** An instance is listed when a PTR record names it, or when an SRV record is owned by it. Listing an instance from an SRV record alone is a library choice for hand-collected records, not an RFC requirement. A PTR goodbye that names the instance suppresses that SRV-only listing. The result is sorted by instance name.
 

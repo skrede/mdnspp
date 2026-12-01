@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_frame.h"
+#include "mdnspp/detail/host_addresses.h"
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_reconciler.h"
 
@@ -41,17 +42,13 @@ public:
     {
         auto records = response_records(sender, data);
         std::ranges::stable_partition(records, [](const mdns_record_variant &rec) { return !goodbye(rec); });
-        const std::weak_ptr<bool> guard = m_alive;
-        for(const mdns_record_variant &rec : records)
-        {
-            m_cache.insert(rec, sender);
-            if(guard.expired())
-                return false;
-        }
-
+        auto before = snapshot_hosts(records, m_reconciler.lookup());
+        if(!insert_all(records, sender))
+            return false;
         touched_instances touched;
         for(const mdns_record_variant &rec : records)
-            touch_inserted(touched, rec, m_reconciler.lookup());
+            touch_inserted(touched, rec);
+        touch_changed_hosts(touched, before, m_reconciler.lookup());
         if(touched.empty())
             return false;
         m_reconciler.reconcile(touched);
@@ -62,6 +59,18 @@ private:
     record_cache<Clock> &m_cache;
     monitor_reconciler<Clock> &m_reconciler;
     const std::shared_ptr<bool> &m_alive;
+
+    bool insert_all(const std::vector<mdns_record_variant> &records, const endpoint &sender)
+    {
+        const std::weak_ptr<bool> guard = m_alive;
+        for(const mdns_record_variant &rec : records)
+        {
+            m_cache.insert(rec, sender);
+            if(guard.expired())
+                return false;
+        }
+        return true;
+    }
 
     static std::vector<mdns_record_variant> response_records(const endpoint &sender, std::span<std::byte> data)
     {

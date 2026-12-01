@@ -28,6 +28,14 @@ struct derived_instance
     std::optional<resolved_service> service{};
 };
 
+struct address_lists
+{
+    std::vector<std::string> ipv4;
+    std::vector<std::string> ipv6;
+
+    bool operator==(const address_lists &other) const = default;
+};
+
 inline bool has_address(const resolved_service &service)
 {
     return !service.ipv4_addresses.empty() || !service.ipv6_addresses.empty();
@@ -81,6 +89,12 @@ std::vector<std::string> addresses_of(const dns_name &host, dns_type type, Find 
     return addresses;
 }
 
+template <typename Find>
+address_lists address_lists_of(const dns_name &host, Find &find)
+{
+    return {addresses_of<record_a>(host, dns_type::a, find), addresses_of<record_aaaa>(host, dns_type::aaaa, find)};
+}
+
 // RFC 6763 section 6.8: "Generally speaking, every DNS-SD service instance has exactly one TXT record." Several cached
 // records are variants, so one is picked whole by a total order on its content that does not depend on arrival.
 template <typename Find>
@@ -96,26 +110,31 @@ picked_txt_entries picked_txt(const dns_name &instance, Find &find)
     return picked;
 }
 
-template <typename Find>
-std::optional<resolved_service> service_from(const dns_name &instance, Find &find, const picked_txt_entries &txt)
+template <typename Find, typename AddressesFor>
+std::optional<resolved_service> service_from(const dns_name &instance, Find &find, const picked_txt_entries &txt,
+                                             AddressesFor &&addresses_for)
 {
     auto srvs = records_of<record_srv>(instance, dns_type::srv, find);
     if (srvs.empty())
         return std::nullopt;
     const auto &anchor = *std::ranges::min_element(srvs, srv_precedes);
     const auto &srv = std::get<record_srv>(anchor.entry.record);
+    const address_lists &addresses = addresses_for(srv.srv_name);
     return resolved_service{
-        .instance_name = instance,
-        .hostname = srv.srv_name,
-        .port = srv.port,
+        .instance_name = instance, .hostname = srv.srv_name, .port = srv.port,
         .txt_entries = txt.value_or(std::vector<service_txt>{}),
-        .ipv4_addresses = addresses_of<record_a>(srv.srv_name, dns_type::a, find),
-        .ipv6_addresses = addresses_of<record_aaaa>(srv.srv_name, dns_type::aaaa, find),
+        .ipv4_addresses = addresses.ipv4,
+        .ipv6_addresses = addresses.ipv6,
         .ttl_remaining = anchor.entry.ttl_remaining,
         .wire_ttl = anchor.entry.wire_ttl,
-        .priority = srv.priority,
-        .weight = srv.weight,
+        .priority = srv.priority, .weight = srv.weight,
     };
+}
+
+template <typename Find>
+std::optional<resolved_service> service_from(const dns_name &instance, Find &find, const picked_txt_entries &txt)
+{
+    return service_from(instance, find, txt, [&find](const dns_name &host) { return address_lists_of(host, find); });
 }
 
 inline resolved_service partial_from(const dns_name &instance, const picked_txt_entries &txt)
@@ -126,14 +145,17 @@ inline resolved_service partial_from(const dns_name &instance, const picked_txt_
     return partial;
 }
 
+template <typename Find, typename AddressesFor>
+derived_instance resolve_instance(const dns_name &instance, Find &&find, AddressesFor &&addresses_for)
+{
+    auto txt = picked_txt(instance, find);
+    return {.txt_present = txt.has_value(), .service = service_from(instance, find, txt, addresses_for)};
+}
+
 template <typename Find>
 derived_instance resolve_instance(const dns_name &instance, Find &&find)
 {
-    auto txt = picked_txt(instance, find);
-    derived_instance derived;
-    derived.txt_present = txt.has_value();
-    derived.service = service_from(instance, find, txt);
-    return derived;
+    return resolve_instance(instance, find, [&find](const dns_name &host) { return address_lists_of(host, find); });
 }
 
 template <typename Find>

@@ -1,6 +1,8 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_TOUCHED_H
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_TOUCHED_H
 
+#include "mdnspp/detail/service_view.h"
+
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
@@ -9,6 +11,7 @@
 #include <map>
 #include <vector>
 #include <cstdint>
+#include <utility>
 #include <variant>
 #include <optional>
 #include <type_traits>
@@ -17,15 +20,28 @@ namespace mdnspp::detail {
 
 struct instance_touch
 {
+    explicit instance_touch(dns_name name)
+        : instance(std::move(name))
+        , ptr_loss()
+        , srv_refresh_ttl()
+        , srv_expired(false)
+        , srv_goodbye(false)
+        , ptr_answered(false)
+        , ptr_goodbye(false)
+        , ptr_goodbye_owners()
+        , ptr_lost_owners()
+    {
+    }
+
     dns_name instance;
-    std::optional<loss_reason> ptr_loss{};
-    std::optional<uint32_t> srv_refresh_ttl{};
-    bool srv_expired{false};
-    bool srv_goodbye{false};
-    bool ptr_answered{false};
-    bool ptr_goodbye{false};
-    std::vector<dns_name> ptr_goodbye_owners{};
-    std::vector<dns_name> ptr_lost_owners{};
+    std::optional<loss_reason> ptr_loss;
+    std::optional<uint32_t> srv_refresh_ttl;
+    bool srv_expired;
+    bool srv_goodbye;
+    bool ptr_answered;
+    bool ptr_goodbye;
+    std::vector<dns_name> ptr_goodbye_owners;
+    std::vector<dns_name> ptr_lost_owners;
 
     loss_reason loss() const { return ptr_loss.value_or(ptr_goodbye ? loss_reason::goodbye : loss_reason::timeout); }
 };
@@ -35,6 +51,7 @@ class touched_instances
 public:
     touched_instances()
         : m_items()
+        , m_hosts()
     {
     }
 
@@ -42,16 +59,21 @@ public:
     {
         auto it = m_items.find(instance);
         if(it == m_items.end())
-            it = m_items.emplace(instance, instance_touch{instance}).first;
+            it = m_items.emplace(instance, instance_touch(instance)).first;
         return it->second;
     }
 
+    void note_host(const dns_name &host, address_lists lists) { m_hosts.insert_or_assign(host, std::move(lists)); }
+
     const std::map<dns_name, instance_touch> &items() const noexcept { return m_items; }
+
+    const std::map<dns_name, address_lists> &hosts() const noexcept { return m_hosts; }
 
     bool empty() const noexcept { return m_items.empty(); }
 
 private:
     std::map<dns_name, instance_touch> m_items;
+    std::map<dns_name, address_lists> m_hosts;
 };
 
 // A released hold is reconciled as an SRV expiry, so an SRV still missing starts a reconfirm as its expiry would have.
@@ -79,8 +101,7 @@ inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr
         touch.ptr_goodbye_owners.push_back(ptr.name);
 }
 
-template <typename Lookup>
-void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, const Lookup &lookup)
+inline void touch_inserted(touched_instances &touched, const mdns_record_variant &rec)
 {
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
@@ -94,8 +115,6 @@ void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, 
         }
         else if constexpr(std::is_same_v<record, record_txt>)
             touched.touch(r.name);
-        else
-            touch_targeting(touched, r.name, lookup);
     }, rec);
 }
 

@@ -125,3 +125,21 @@ TEST_CASE("an instance whose SRV expired is asked for its SRV while the PTR reco
     auto queries = sent_queries(f);
     CHECK(std::ranges::any_of(queries, [](const decoded_query &q) { return asks(q, instance, dns_type::srv); }));
 }
+
+TEST_CASE("an address answers the follow-up of an instance whose host had none and repeating it changes nothing",
+          "[resolver_follow_up]")
+{
+    monitor_fixture f{with_mode(mdnspp::monitor_mode::discover), fixed_delay_options()};
+    start_quiet(f);
+    f.inject(response_packet({ptr_record(http, instance, 4500), srv_record(instance, host, 8080, 4500),
+                              txt_record(instance, {{"k", "v"}}, 4500)}));
+    REQUIRE(f.mon.follow_up_pending_for_test() > 0);
+
+    f.inject(response_packet({a_record(host, "192.0.2.5", 4500, false)}));
+    REQUIRE(f.mon.follow_up_pending_for_test() == 0);
+    f.inject(response_packet({a_record(host, "192.0.2.5", 4500, false)}));
+
+    CHECK(f.mon.follow_up_pending_for_test() == 0);
+    REQUIRE(f.mon.services().size() == 1);
+    CHECK(f.mon.services()[0].ipv4_addresses == std::vector<std::string>{"192.0.2.5"});
+}

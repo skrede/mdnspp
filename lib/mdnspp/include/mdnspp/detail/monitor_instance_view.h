@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/service_view.h"
+#include "mdnspp/detail/host_addresses.h"
 #include "mdnspp/detail/monitor_lookup.h"
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_interest.h"
@@ -38,10 +39,11 @@ public:
         return std::nullopt;
     }
 
-    derived_instance derive(const dns_name &type, const dns_name &instance) const
+    derived_instance derive(const dns_name &type, const dns_name &instance, host_address_memo &memo) const
     {
-        auto derived = resolve_instance(instance, [this](const dns_name &name, dns_type rtype) {
-            return m_lookup.records(name, rtype);
+        auto find = [this](const dns_name &name, dns_type rtype) { return m_lookup.records(name, rtype); };
+        auto derived = resolve_instance(instance, find, [&](const dns_name &host) -> const address_lists & {
+            return memo.of(host, find);
         });
         derived.ptr_present = m_lookup.names(type, instance);
         return derived;

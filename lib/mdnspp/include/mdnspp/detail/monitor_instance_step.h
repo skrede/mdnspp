@@ -4,6 +4,7 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/service_view.h"
 #include "mdnspp/detail/monitor_holds.h"
+#include "mdnspp/detail/host_addresses.h"
 #include "mdnspp/detail/monitor_events.h"
 #include "mdnspp/detail/monitor_lookup.h"
 #include "mdnspp/detail/monitor_touched.h"
@@ -46,12 +47,13 @@ public:
     {
     }
 
-    void reconcile(const instance_touch &touch, std::vector<monitor_event> &events, typename Clock::time_point now)
+    void reconcile(const instance_touch &touch, host_address_memo &memo, std::vector<monitor_event> &events,
+                   typename Clock::time_point now)
     {
         auto type = gate(touch);
         if(!type)
             return;
-        settle(touch, *type, m_view.derive(*type, touch.instance), events, now);
+        settle(touch, *type, m_view.derive(*type, touch.instance, memo), events, now);
     }
 
 private:

@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_RECONCILER_H
 
 #include "mdnspp/detail/monitor_holds.h"
+#include "mdnspp/detail/host_addresses.h"
 #include "mdnspp/detail/monitor_events.h"
 #include "mdnspp/detail/monitor_lookup.h"
 #include "mdnspp/detail/locked_snapshot.h"
@@ -61,8 +62,9 @@ public:
     {
         std::vector<monitor_event> events;
         auto now = Clock::now();
+        host_address_memo memo{touched.hosts()};
         for(const auto &entry : touched.items())
-            m_step.reconcile(entry.second, events, now);
+            m_step.reconcile(entry.second, memo, events, now);
         commit(std::move(events));
     }
 

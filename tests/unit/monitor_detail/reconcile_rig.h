@@ -6,6 +6,7 @@
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/monitor_options.h"
 
+#include "mdnspp/detail/host_addresses.h"
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_schedule.h"
@@ -94,11 +95,13 @@ struct reconcile_rig
 
     void receive(const std::vector<mdns_record_variant> &records, const endpoint &from = sender())
     {
+        auto before = mdnspp::detail::snapshot_hosts(records, rec.lookup());
         for(const auto &record : records)
             cache.insert(record, from);
         mdnspp::detail::touched_instances touched;
         for(const auto &record : records)
-            mdnspp::detail::touch_inserted(touched, record, rec.lookup());
+            mdnspp::detail::touch_inserted(touched, record);
+        mdnspp::detail::touch_changed_hosts(touched, before, rec.lookup());
         rec.reconcile(touched);
     }
 

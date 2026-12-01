@@ -1,8 +1,6 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MONITOR_TOUCHED_H
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_TOUCHED_H
 
-#include "mdnspp/detail/monitor_lookup.h"
-
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
@@ -65,13 +63,11 @@ inline touched_instances touch_released(const std::vector<dns_name> &instances)
     return touched;
 }
 
-inline void touch_targeting(touched_instances &touched, const dns_name &host, const host_instances &index)
+template <typename Lookup>
+void touch_targeting(touched_instances &touched, const dns_name &host, const Lookup &lookup)
 {
-    if(auto it = index.find(host); it != index.end())
-    {
-        for(const auto &instance : it->second)
-            touched.touch(instance);
-    }
+    for(const auto &instance : lookup.instances_targeting(host))
+        touched.touch(instance);
 }
 
 inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr)
@@ -83,7 +79,8 @@ inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr
         touch.ptr_goodbye_owners.push_back(ptr.name);
 }
 
-inline void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, const host_instances &index)
+template <typename Lookup>
+void touch_inserted(touched_instances &touched, const mdns_record_variant &rec, const Lookup &lookup)
 {
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
@@ -98,7 +95,7 @@ inline void touch_inserted(touched_instances &touched, const mdns_record_variant
         else if constexpr(std::is_same_v<record, record_txt>)
             touched.touch(r.name);
         else
-            touch_targeting(touched, r.name, index);
+            touch_targeting(touched, r.name, lookup);
     }, rec);
 }
 
@@ -117,7 +114,8 @@ inline void touch_lost_srv(touched_instances &touched, const record_srv &srv, bo
     touch.srv_goodbye |= goodbye;
 }
 
-inline void touch_expired(touched_instances &touched, const cache_entry &entry, const host_instances &index)
+template <typename Lookup>
+void touch_expired(touched_instances &touched, const cache_entry &entry, const Lookup &lookup)
 {
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
@@ -128,15 +126,16 @@ inline void touch_expired(touched_instances &touched, const cache_entry &entry, 
         else if constexpr(std::is_same_v<record, record_txt>)
             touched.touch(r.name);
         else
-            touch_targeting(touched, r.name, index);
+            touch_targeting(touched, r.name, lookup);
     }, entry.record);
 }
 
-inline touched_instances touch_expired_all(const std::vector<cache_entry> &expired, const host_instances &index)
+template <typename Lookup>
+touched_instances touch_expired_all(const std::vector<cache_entry> &expired, const Lookup &lookup)
 {
     touched_instances touched;
     for(const auto &entry : expired)
-        touch_expired(touched, entry, index);
+        touch_expired(touched, entry, lookup);
     return touched;
 }
 

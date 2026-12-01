@@ -96,10 +96,9 @@ struct reconcile_rig
     {
         for(const auto &record : records)
             cache.insert(record, from);
-        auto index = rec.lookup().target_index();
         mdnspp::detail::touched_instances touched;
         for(const auto &record : records)
-            mdnspp::detail::touch_inserted(touched, record, index);
+            mdnspp::detail::touch_inserted(touched, record, rec.lookup());
         rec.reconcile(touched);
     }
 

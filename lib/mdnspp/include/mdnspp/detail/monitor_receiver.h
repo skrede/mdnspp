@@ -20,7 +20,7 @@
 
 namespace mdnspp::detail {
 
-// Every response record is cached within the cache bound; only records that bear on a watched type produce events.
+// Every response record is cached within the cache bound; only watched types and queried instances produce events.
 template <typename Clock>
 class monitor_receiver
 {
@@ -49,10 +49,9 @@ public:
                 return false;
         }
 
-        auto index = m_reconciler.lookup().target_index();
         touched_instances touched;
         for(const mdns_record_variant &rec : records)
-            touch_inserted(touched, rec, index);
+            touch_inserted(touched, rec, m_reconciler.lookup());
         if(touched.empty())
             return false;
         m_reconciler.reconcile(touched);

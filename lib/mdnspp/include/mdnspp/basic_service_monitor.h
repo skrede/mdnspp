@@ -114,6 +114,8 @@ public:
         return this->m_querier.schedule().refresh_count();
     }
 
+    std::size_t cache_reads_for_test() const noexcept { return this->m_reconciler.lookup().reads(); }
+
     std::size_t follow_up_count_for_test() const noexcept { return this->m_follow_ups.size(); }
 
     std::size_t interest_count_for_test() const noexcept { return this->m_interest.size(); }

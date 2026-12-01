@@ -3,7 +3,6 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/record_identity.h"
-#include "mdnspp/detail/monitor_interest.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/record_cache_slot.h"
 #include "mdnspp/detail/record_cache_access.h"
@@ -12,31 +11,32 @@
 #include "mdnspp/dns_name.h"
 #include "mdnspp/record_cache.h"
 
-#include <map>
 #include <vector>
+#include <cstddef>
 #include <variant>
 #include <optional>
 #include <algorithm>
 
 namespace mdnspp::detail {
 
-using host_instances = std::map<dns_name, std::vector<dns_name>>;
-
 template <typename Clock>
 class monitor_lookup
 {
 public:
-    monitor_lookup(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
-                   const monitor_interest &interest)
+    monitor_lookup(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule)
         : m_cache(cache)
         , m_schedule(schedule)
-        , m_interest(interest)
+        , m_reads(0)
     {
     }
 
+    std::size_t reads() const noexcept { return m_reads; }
+
     std::vector<cached_record> records(const dns_name &name, dns_type type) const
     {
-        return record_cache_access<Clock>::lookup(m_cache, name, type);
+        auto found = record_cache_access<Clock>::lookup(m_cache, name, type);
+        m_reads += found.size();
+        return found;
     }
 
     bool contains(const mdns_record_variant &record) const
@@ -60,49 +60,36 @@ public:
 
     bool names(const dns_name &type, const dns_name &instance) const
     {
-        auto instances = instances_under(type);
-        return std::ranges::find(instances, instance) != instances.end();
+        auto owners = owners_of(instance, dns_type::ptr);
+        return std::ranges::find(owners, type) != owners.end();
     }
 
     std::optional<dns_name> type_of(const dns_name &instance) const
     {
+        auto owners = owners_of(instance, dns_type::ptr);
         for(const auto &type : m_schedule.watched_types())
         {
-            if(names(type, instance))
+            if(std::ranges::find(owners, type) != owners.end())
                 return type;
         }
         return std::nullopt;
     }
 
-    host_instances target_index() const
+    std::vector<dns_name> instances_targeting(const dns_name &host) const
     {
-        host_instances index;
-        for(const auto &type : m_schedule.watched_types())
-        {
-            for(const auto &instance : instances_under(type))
-                add_targets(index, instance);
-        }
-        for(const auto &instance : m_interest.instances())
-            add_targets(index, instance);
-        return index;
+        return owners_of(host, dns_type::srv);
     }
 
 private:
     const record_cache<Clock> &m_cache;
     const monitor_schedule<Clock> &m_schedule;
-    const monitor_interest &m_interest;
+    mutable std::size_t m_reads;
 
-    void add_targets(host_instances &index, const dns_name &instance) const
+    std::vector<dns_name> owners_of(const dns_name &target, dns_type type) const
     {
-        for(const auto &cached : records(instance, dns_type::srv))
-        {
-            const auto *srv = std::get_if<record_srv>(&cached.entry.record);
-            if(!srv)
-                continue;
-            auto &instances = index[srv->srv_name];
-            if(std::ranges::find(instances, instance) == instances.end())
-                instances.push_back(instance);
-        }
+        auto owners = record_cache_access<Clock>::owners_targeting(m_cache, target, type);
+        m_reads += owners.size();
+        return owners;
     }
 };
 

@@ -47,7 +47,7 @@ public:
         , m_alive(alive)
         , m_refresh_cb(std::move(refresh_cb))
         , m_forget_cb(std::move(forget_cb))
-        , m_lookup(cache, schedule, interest)
+        , m_lookup(cache, schedule)
         , m_published()
         , m_view(m_lookup, m_published, interest)
         , m_holds()
@@ -68,7 +68,7 @@ public:
 
     void expire(const std::vector<cache_entry> &expired)
     {
-        reconcile(touch_expired_all(expired, m_lookup.target_index()));
+        reconcile(touch_expired_all(expired, m_lookup));
     }
 
     void adopt_type(const dns_name &type)

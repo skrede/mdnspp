@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 #include <optional>
@@ -118,4 +119,26 @@ TEST_CASE("a replacement in one family forwards removed with the old united stat
 
     CHECK(e.log == std::vector<std::string>{"removed aaaa svc.local. 192.0.2.10 2001:db8::10",
                                             "added aaaa svc.local. 192.0.2.10 2001:db8::11"});
+}
+
+TEST_CASE("nic_family_union survives an updated callback that destroys it between two forwarded changes",
+          "[nic_group][family_union_diff]")
+{
+    std::vector<std::string> log;
+    std::unique_ptr<nic_family_union> fan_in;
+    fan_in = std::make_unique<nic_family_union>(
+        [](const resolved_service &) {},
+        [&](const resolved_service &svc, update_event event, dns_type type)
+        {
+            log.push_back(std::string{event == update_event::added ? "added " : "removed "} + type_name(type) +
+                          describe(svc));
+            fan_in.reset();
+        },
+        [](const resolved_service &, loss_reason) {});
+    fan_in->found(v4, service("192.0.2.10"));
+
+    fan_in->updated(v4, service("192.0.2.11"), update_event::added, dns_type::a);
+
+    CHECK(log == std::vector<std::string>{"removed a svc.local. 192.0.2.10"});
+    CHECK(!fan_in);
 }

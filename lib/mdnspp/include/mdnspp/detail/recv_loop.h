@@ -9,6 +9,7 @@
 #include <span>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <cstdint>
 
 namespace mdnspp::detail {
@@ -40,6 +41,7 @@ public:
         error_handler on_error = nullptr)
         : m_silence_pending(false)
         , m_transient_failures(0)
+        , m_alive(std::make_shared<bool>(true))
         , m_stopped(false)
         , m_silence_timeout(silence_timeout)
         , m_silence_deadline()
@@ -53,6 +55,7 @@ public:
 
     ~recv_loop()
     {
+        *m_alive = false;
         stop();
     }
 
@@ -108,10 +111,15 @@ private:
             arm_receive();
     }
 
+    // The packet handler may destroy the owner of this loop.
     void on_receive(const recv_metadata &meta, std::span<std::byte> data)
     {
         m_transient_failures = 0;
-        if(m_on_packet(meta, data))
+        const std::shared_ptr<bool> alive = m_alive;
+        const bool relevant = m_on_packet(meta, data);
+        if(!*alive)
+            return;
+        if(relevant)
             arm_silence_timer();
         arm_receive();
     }
@@ -164,6 +172,7 @@ private:
 
     bool m_silence_pending;
     uint32_t m_transient_failures;
+    std::shared_ptr<bool> m_alive;
     std::atomic<bool> m_stopped;
     std::chrono::milliseconds m_silence_timeout;
     clock_type::time_point m_silence_deadline;

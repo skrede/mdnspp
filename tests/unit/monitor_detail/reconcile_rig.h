@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cctype>
+#include <memory>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -60,6 +61,7 @@ struct reconcile_rig
     mdnspp::detail::monitor_interest interest;
     mdnspp::detail::monitor_reconfirm<clock_type> reconfirm;
     mdnspp::detail::monitor_follow_ups<clock_type> follow_ups;
+    std::shared_ptr<bool> alive;
     mdnspp::detail::monitor_reconciler<clock_type> rec;
 
     reconcile_rig()
@@ -81,7 +83,8 @@ struct reconcile_rig
                     [this](const dns_name &instance) { rec.lose_unconfirmed(instance); })
         , follow_ups(cache, observing, mdns_opts, [](std::vector<std::vector<std::byte>>) {}, [] {},
                      [](const dns_name &) {})
-        , rec(cache, schedule, opts, interest, reconfirm, follow_ups,
+        , alive(std::make_shared<bool>(true))
+        , rec(cache, schedule, opts, interest, reconfirm, follow_ups, alive,
               [this](const dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },
               [this](const dns_name &name) { forgets.push_back(name.str()); })
     {

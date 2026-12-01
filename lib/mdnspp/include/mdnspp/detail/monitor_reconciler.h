@@ -21,6 +21,7 @@
 #include "mdnspp/monitor_options.h"
 #include "mdnspp/resolved_service.h"
 
+#include <memory>
 #include <vector>
 #include <utility>
 
@@ -37,11 +38,13 @@ public:
 
     monitor_reconciler(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
                        monitor_options &opts, monitor_interest &interest, monitor_reconfirm<Clock> &reconfirm,
-                       monitor_follow_ups<Clock> &follow_ups, refresh_callback refresh_cb, forget_callback forget_cb)
+                       monitor_follow_ups<Clock> &follow_ups, const std::shared_ptr<bool> &alive,
+                       refresh_callback refresh_cb, forget_callback forget_cb)
         : m_opts(opts)
         , m_interest(interest)
         , m_reconfirm(reconfirm)
         , m_follow_ups(follow_ups)
+        , m_alive(alive)
         , m_refresh_cb(std::move(refresh_cb))
         , m_forget_cb(std::move(forget_cb))
         , m_lookup(cache, schedule, interest)
@@ -133,6 +136,7 @@ private:
     monitor_interest &m_interest;
     monitor_reconfirm<Clock> &m_reconfirm;
     monitor_follow_ups<Clock> &m_follow_ups;
+    const std::shared_ptr<bool> &m_alive;
     refresh_callback m_refresh_cb;
     forget_callback m_forget_cb;
     monitor_lookup<Clock> m_lookup;
@@ -145,7 +149,7 @@ private:
     void commit(std::vector<monitor_event> events)
     {
         m_snapshot.publish(m_published.visible_services());
-        fire_events(std::move(events), m_opts);
+        fire_events(std::move(events), m_opts, m_alive);
     }
 };
 

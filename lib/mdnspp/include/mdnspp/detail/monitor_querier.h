@@ -152,8 +152,13 @@ private:
     {
         if(m_stopped.load(std::memory_order_acquire))
             return;
+        const std::weak_ptr<bool> guard = m_alive;
         m_cache.erase_expired();
+        if(guard.expired())
+            return;
         m_sweep_cb();
+        if(guard.expired())
+            return;
         auto now = Clock::now();
         for(const auto &type : m_schedule.take_due_watches(m_opts.mode, now, m_mdns_opts))
             send_ptr_query(type);

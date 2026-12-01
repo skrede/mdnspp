@@ -7,6 +7,7 @@
 #include "mdnspp/monitor_options.h"
 #include "mdnspp/resolved_service.h"
 
+#include <memory>
 #include <vector>
 #include <utility>
 
@@ -71,10 +72,16 @@ inline void fire_event(monitor_event &event, monitor_options &opts)
     }
 }
 
-inline void fire_events(std::vector<monitor_event> events, monitor_options &opts)
+// A callback may destroy the monitor that owns opts, so the token is checked before every event.
+inline void fire_events(std::vector<monitor_event> events, monitor_options &opts, const std::shared_ptr<bool> &alive)
 {
+    const std::weak_ptr<bool> guard = alive;
     for(auto &event : events)
+    {
+        if(guard.expired())
+            return;
         fire_event(event, opts);
+    }
 }
 
 }

@@ -18,6 +18,7 @@
 #include "mdnspp/record_cache.h"
 #include "mdnspp/monitor_options.h"
 
+#include <memory>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -60,13 +61,15 @@ public:
 
     void drop_type(const dns_name &type) { m_table.cancel_type(type); }
 
-    void on_sweep()
+    // A failure removes cached records, which reaches user callbacks that may destroy the monitor.
+    void on_sweep(const std::weak_ptr<bool> &alive)
     {
         auto now = Clock::now();
         for(const auto &question : m_table.take_due_queries(now))
             send_query(question);
         for(const auto &failure : m_table.take_failed(now))
-            resolve_failure(failure);
+            if(!alive.expired())
+                resolve_failure(failure, alive);
     }
 
 private:
@@ -97,34 +100,42 @@ private:
             && monitor_schedule<Clock>::refreshes(m_opts.mode);
     }
 
+    std::vector<std::vector<std::byte>> build_query(const question_key &question) const
+    {
+        if(question.type == dns_type::ptr)
+            return build_ptr_query(question.name, m_cache.find(question.name, dns_type::ptr), m_mdns_opts,
+                                   m_table.disputed(question.name));
+        const std::vector<query_question> questions{{question.name, question.type, {}}};
+        return build_multi_query(questions, m_mdns_opts.max_query_payload);
+    }
+
     void send_query(const question_key &question)
     {
-        auto packets = question.type == dns_type::ptr
-            ? build_ptr_query(question.name, m_cache.find(question.name, dns_type::ptr), m_mdns_opts,
-                              m_table.disputed(question.name))
-            : build_multi_query({{question.name, question.type, {}}}, m_mdns_opts.max_query_payload);
+        auto packets = build_query(question);
         if(!packets.empty())
             m_send_cb(std::move(packets));
     }
 
     // The cache is read again because the record may have come back while the reconfirm ran.
-    void resolve_failure(const reconfirm_failure &failure)
+    void resolve_failure(const reconfirm_failure &failure, const std::weak_ptr<bool> &alive)
     {
         if(!record_cache_access<Clock>::lookup(m_cache, failure.instance, dns_type::srv).empty())
             return;
         if(failure.kind == dns_type::srv)
             m_failed_cb(failure.instance);
         else
-            flush_unanswered(failure.instance, failure.type);
+            flush_unanswered(failure.instance, failure.type, alive);
     }
 
-    void flush_unanswered(const dns_name &instance, const dns_name &type)
+    void flush_unanswered(const dns_name &instance, const dns_name &type, const std::weak_ptr<bool> &alive)
     {
         for(const auto &cached : record_cache_access<Clock>::lookup(m_cache, type, dns_type::ptr))
         {
             const auto *ptr = std::get_if<record_ptr>(&cached.entry.record);
             if(ptr && ptr->ptr_name == instance)
                 record_cache_access<Clock>::remove(m_cache, cached.entry.record);
+            if(alive.expired())
+                return;
         }
     }
 };

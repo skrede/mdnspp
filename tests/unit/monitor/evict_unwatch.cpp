@@ -2,6 +2,7 @@
 
 #include "mdnspp/detail/monitor_cache_hooks.h"
 
+#include <memory>
 #include <system_error>
 
 namespace {
@@ -68,11 +69,12 @@ TEST_CASE("the user's on_evicted runs after the monitor handled the entries", "[
 {
     std::vector<std::string> calls;
     recording_reconciler reconciler{calls};
+    auto alive = std::make_shared<bool>(true);
     auto wrapped = mdnspp::detail::wrap_cache_options(
         mdnspp::cache_options{
             .on_evicted = [&calls](std::vector<mdnspp::cache_entry>) { calls.push_back("user"); },
         },
-        reconciler);
+        reconciler, alive);
 
     wrapped.on_evicted({});
 

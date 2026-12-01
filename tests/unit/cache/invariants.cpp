@@ -1,4 +1,4 @@
-#include "helpers.h"
+#include "target_scan.h"
 
 #include <map>
 #include <random>
@@ -31,6 +31,7 @@ public:
             INFO("seed " << seed << " operation " << index);
             step();
             check_bounds();
+            check_targets();
         }
     }
 
@@ -67,14 +68,40 @@ private:
     void step()
     {
         int32_t roll = draw(0, 99);
-        if(roll < 55)
+        if(roll < 40)
             insert_positive();
+        else if(roll < 60)
+            insert_link();
         else if(roll < 75)
             insert_goodbye();
         else if(roll < 90)
             clock_type::advance(std::chrono::milliseconds(draw(0, 1500)));
         else
             m_cache.erase_expired();
+    }
+
+    void insert_link()
+    {
+        auto owner = "owner" + std::to_string(draw(0, 3)) + "._tcp.local.";
+        auto target = "target" + std::to_string(draw(0, 3)) + ".local.";
+        auto ttl = draw(0, 9) == 0 ? 0u : pick_ttl();
+        auto port = static_cast<uint16_t>(draw(80, 81));
+        m_cache.insert(draw(0, 1) == 1 ? mdns_record_variant{make_ptr_record(owner, target, ttl)}
+                                       : mdns_record_variant{make_srv(owner, target, port, ttl)}, pick_origin());
+    }
+
+    void check_targets()
+    {
+        for(int32_t index = 0; index < 4; ++index)
+        {
+            dns_name target("target" + std::to_string(index) + ".local.");
+            for(auto type : {dns_type::ptr, dns_type::srv})
+            {
+                auto indexed = mdnspp::detail::record_cache_access<clock_type>::owners_targeting(m_cache, target, type);
+                std::ranges::sort(indexed);
+                CHECK(indexed == scan_owners(m_cache, target, type));
+            }
+        }
     }
 
     std::optional<cache_entry> cached(const std::string &name, const std::string &address)

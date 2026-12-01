@@ -36,6 +36,21 @@ struct cached_record
 };
 
 template <typename TimePoint>
+record_cache_slot<TimePoint> make_slot(mdns_record_variant rec, endpoint origin, TimePoint now, uint64_t generation)
+{
+    auto flush = extract_cache_flush(rec);
+    auto ttl = extract_ttl(rec);
+    return record_cache_slot<TimePoint>{
+        .record = std::move(rec),
+        .origin = std::move(origin),
+        .cache_flush = flush,
+        .wire_ttl = ttl,
+        .inserted_at = now,
+        .generation = generation,
+    };
+}
+
+template <typename TimePoint>
 TimePoint effective_deadline(const record_cache_slot<TimePoint> &e)
 {
     auto deadline = e.inserted_at + std::chrono::seconds(e.wire_ttl);

@@ -4,6 +4,7 @@
 #include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/record_cache_slot.h"
 #include "mdnspp/detail/record_cache_evict.h"
+#include "mdnspp/detail/record_cache_targets.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/endpoint.h"
@@ -39,6 +40,7 @@ public:
         : m_entries()
         , m_counts()
         , m_generation(0)
+        , m_targets()
     {
     }
 
@@ -109,6 +111,11 @@ public:
         return m_entries;
     }
 
+    const record_target_index &targets() const
+    {
+        return m_targets;
+    }
+
     std::size_t size() const
     {
         return m_entries.size();
@@ -118,6 +125,7 @@ private:
     map_type m_entries;
     origin_counts m_counts;
     uint64_t m_generation;
+    record_target_index m_targets;
 
     upsert_result add(const record_name_type &key, mdns_record_variant rec, endpoint origin, TimePoint now,
                       const cache_caps &caps, pinned_predicate &pinned)
@@ -126,7 +134,8 @@ private:
         if (auto offender = offending_origin(m_counts, origin.address, caps, m_entries.size()))
             evicted = evict_from(*offender, now, pinned);
         ++m_counts[origin.address];
-        auto slot = m_entries.emplace(key, new_slot(std::move(rec), std::move(origin), now, ++m_generation));
+        auto slot = m_entries.emplace(key, make_slot(std::move(rec), std::move(origin), now, ++m_generation));
+        m_targets.note_added(slot->second.record);
         return {slot, std::move(evicted)};
     }
 
@@ -158,6 +167,7 @@ private:
 
     iterator erase_slot(iterator it)
     {
+        m_targets.note_removed(it->second.record);
         forget_origin(it->second.origin.address);
         return m_entries.erase(it);
     }
@@ -167,20 +177,6 @@ private:
         auto it = m_counts.find(origin);
         if (it != m_counts.end() && --it->second == 0)
             m_counts.erase(it);
-    }
-
-    static slot_type new_slot(mdns_record_variant rec, endpoint origin, TimePoint now, uint64_t generation)
-    {
-        auto flush = extract_cache_flush(rec);
-        auto ttl = extract_ttl(rec);
-        return slot_type{
-            .record = std::move(rec),
-            .origin = std::move(origin),
-            .cache_flush = flush,
-            .wire_ttl = ttl,
-            .inserted_at = now,
-            .generation = generation,
-        };
     }
 };
 

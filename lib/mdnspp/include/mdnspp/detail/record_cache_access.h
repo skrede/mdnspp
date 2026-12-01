@@ -34,6 +34,13 @@ struct record_cache_access
         return result;
     }
 
+    static std::vector<dns_name> owners_targeting(const record_cache<Clock> &cache, const dns_name &target,
+                                                  dns_type type, dns_class rclass = dns_class::in)
+    {
+        std::shared_lock lock(cache.m_mutex);
+        return cache.m_store.targets().owners(target, type, rclass);
+    }
+
     static std::vector<cache_entry> remove(record_cache<Clock> &cache, const mdns_record_variant &record)
     {
         std::unique_lock lock(cache.m_mutex);

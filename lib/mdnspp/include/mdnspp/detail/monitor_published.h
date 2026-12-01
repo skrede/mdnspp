@@ -28,6 +28,7 @@ public:
     monitor_published()
         : m_instances()
         , m_hosts()
+        , m_changed(false)
     {
     }
 
@@ -43,6 +44,7 @@ public:
             release_host(previous->target);
         acquire_host(entry.target);
         m_instances.insert_or_assign(instance, std::move(entry));
+        m_changed = true;
     }
 
     void show(const dns_name &instance, resolved_service service)
@@ -53,6 +55,7 @@ public:
         move_target(it->second, service.hostname);
         it->second.last_known = std::move(service);
         it->second.visible = true;
+        m_changed = true;
     }
 
     // The listed state stays as the loss payload; only the pinned target follows the anchor SRV.
@@ -63,6 +66,7 @@ public:
             return;
         move_target(it->second, target);
         it->second.visible = false;
+        m_changed = true;
     }
 
     std::optional<published_instance> erase(const dns_name &instance)
@@ -73,8 +77,11 @@ public:
         release_host(it->second.target);
         std::optional<published_instance> erased{std::move(it->second)};
         m_instances.erase(it);
+        m_changed = true;
         return erased;
     }
+
+    bool take_changed() noexcept { return std::exchange(m_changed, false); }
 
     const std::map<dns_name, published_instance> &entries() const noexcept { return m_instances; }
 
@@ -110,6 +117,7 @@ public:
 private:
     std::map<dns_name, published_instance> m_instances;
     std::map<dns_name, std::size_t> m_hosts;
+    bool m_changed;
 
     void acquire_host(const dns_name &host)
     {

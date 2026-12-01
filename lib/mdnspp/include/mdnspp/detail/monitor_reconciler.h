@@ -131,6 +131,8 @@ public:
 
     std::vector<resolved_service> services() const { return m_snapshot.copy(); }
 
+    typename locked_snapshot<resolved_service>::pointer snapshot() const { return m_snapshot.get(); }
+
 private:
     monitor_options &m_opts;
     monitor_interest &m_interest;
@@ -148,7 +150,8 @@ private:
 
     void commit(std::vector<monitor_event> events)
     {
-        m_snapshot.publish(m_published.visible_services());
+        if(m_published.take_changed())
+            m_snapshot.publish(m_published.visible_services());
         fire_events(std::move(events), m_opts, m_alive);
     }
 };

@@ -40,9 +40,11 @@ public:
 
     derived_instance derive(const dns_name &type, const dns_name &instance) const
     {
-        return derive_instance(type, instance, [this](const dns_name &name, dns_type rtype) {
+        auto derived = resolve_instance(instance, [this](const dns_name &name, dns_type rtype) {
             return m_lookup.records(name, rtype);
         });
+        derived.ptr_present = m_lookup.names(type, instance);
+        return derived;
     }
 
     bool visible(const dns_name &instance) const

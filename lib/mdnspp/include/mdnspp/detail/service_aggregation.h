@@ -21,10 +21,11 @@ inline std::vector<resolved_service> aggregate(std::span<const mdns_record_varia
     std::vector<resolved_service> services;
     for (const auto &instance : lookup.instances())
     {
-        if (auto service = detail::service_from(instance, find))
+        auto txt = detail::picked_txt(instance, find);
+        if (auto service = detail::service_from(instance, find, txt))
             services.push_back(std::move(*service));
         else
-            services.push_back(detail::partial_from(instance, find));
+            services.push_back(detail::partial_from(instance, txt));
     }
     return services;
 }

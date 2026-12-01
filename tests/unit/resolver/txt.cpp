@@ -67,6 +67,15 @@ TEST_CASE("two cached TXT variants derive to the one first in content order, who
     CHECK(result == entries{{"a", "1"}, {"b", "2"}});
 }
 
+TEST_CASE("variants that differ after a repeated key are compared after normalization", "[resolver_txt]")
+{
+    clock_guard cg;
+
+    auto result = derive_both_orders({{{"k", "1"}, {"k", "0"}, {"z", "1"}}, {{"k", "1"}, {"m", "1"}}});
+
+    CHECK(result == entries{{"k", "1"}, {"m", "1"}});
+}
+
 TEST_CASE("a key without a value and a key with an empty value stay distinct through derivation",
           "[resolver_txt]")
 {

@@ -101,10 +101,7 @@ private:
     static std::vector<question_key> needs_of(const dns_name &instance, const span_lookup &lookup)
     {
         auto find = [&lookup](const dns_name &name, dns_type type) { return lookup.find(name, type); };
-        derived_instance derived;
-        derived.txt_present = picked_txt(instance, find).has_value();
-        derived.service = service_from(instance, find);
-        return follow_up_needs(instance, derived);
+        return follow_up_needs(instance, resolve_instance(instance, find));
     }
 
     void forget_vanished(std::set<dns_name> scoped)

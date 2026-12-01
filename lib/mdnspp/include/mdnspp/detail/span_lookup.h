@@ -81,6 +81,12 @@ public:
         return holds(name, [type](const cached_record &cached) { return record_type(cached.entry.record) == type; });
     }
 
+    bool tombstoned(const dns_name &instance) const
+    {
+        ++m_reads;
+        return m_tombstones.contains(instance);
+    }
+
     std::size_t reads() const noexcept { return m_reads; }
 
 private:

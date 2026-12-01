@@ -244,6 +244,9 @@ records as known answers (RFC 6762 section 7.1); those of a browse carry none. S
 [service_monitor](../api/service_monitor.md#follow-up-queries) and
 [service_discovery](../api/service_discovery.md#async_browse).
 
+`async_browse` keeps only the records that bear on the browsed type and at most 4096 of them; both are library
+choices, not RFC requirements.
+
 Records are not authenticated (section 12: "it is the client's responsibility to
 determine whether or not to trust them"): any host on the link can answer a
 question, and the cache of a monitor is bounded.

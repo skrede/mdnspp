@@ -1,11 +1,11 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_BROWSE_SESSION_H
 #define HPP_GUARD_MDNSPP_DETAIL_BROWSE_SESSION_H
 
-#include "mdnspp/detail/span_lookup.h"
-#include "mdnspp/detail/browse_scope.h"
+#include "mdnspp/detail/browse_index.h"
 #include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/service_view.h"
 #include "mdnspp/detail/query_backoff.h"
+#include "mdnspp/detail/browse_pending.h"
 #include "mdnspp/detail/dns_query_multi.h"
 #include "mdnspp/detail/follow_up_needs.h"
 #include "mdnspp/detail/follow_up_table.h"
@@ -53,40 +53,41 @@ public:
         , m_alive(alive)
         , m_on_error(on_error)
         , m_type()
+        , m_index()
         , m_table()
-        , m_needs()
-        , m_planned()
-        , m_reads(0)
+        , m_pending()
+        , m_replanned(0)
     {
     }
 
     timer_type &timer() noexcept { return m_timer; }
 
-    const std::vector<question_key> &pending() const noexcept { return m_needs; }
+    const question_counts &pending() const noexcept { return m_pending.counts(); }
 
-    std::size_t reads() const noexcept { return m_reads; }
+    std::size_t reads() const noexcept { return m_index.lookup().reads() + m_replanned; }
 
-    void start(const dns_name &type) { m_type = type; }
+    void start(const dns_name &type)
+    {
+        m_type = type;
+        m_index.reset(type);
+        m_table = follow_up_table<clock_type>();
+        m_pending.clear();
+        m_replanned = 0;
+    }
 
     void cancel() { m_timer.cancel(); }
 
-    void replan(std::span<const mdns_record_variant> collected)
+    std::vector<mdns_record_variant> admit(std::vector<mdns_record_variant> batch)
     {
-        span_lookup lookup{collected};
+        std::set<dns_name> touched;
+        auto admitted = m_index.admit(std::move(batch), m_pending.counts(), touched);
+        if(admitted.empty())
+            return admitted;
         auto first_due = clock_type::now() + initial_query_delay(m_rng, m_opts);
-        std::set<dns_name> scoped;
-        m_needs.clear();
-        for(const auto &instance : scoped_instances(lookup, m_type))
-        {
-            auto needs = needs_of(instance, lookup);
-            ++m_reads;
-            m_needs.insert(m_needs.end(), needs.begin(), needs.end());
-            m_table.plan(instance, m_type, needs, first_due);
-            scoped.insert(instance);
-        }
-        m_reads += lookup.reads();
-        forget_vanished(scoped);
+        for(const auto &instance : touched)
+            plan_instance(instance, first_due);
         arm();
+        return admitted;
     }
 
 private:
@@ -99,10 +100,10 @@ private:
     const std::shared_ptr<bool> &m_alive;
     error_handler &m_on_error;
     dns_name m_type;
+    browse_index m_index;
     follow_up_table<clock_type> m_table;
-    std::vector<question_key> m_needs;
-    std::set<dns_name> m_planned;
-    std::size_t m_reads;
+    pending_questions m_pending;
+    std::size_t m_replanned;
 
     static std::vector<question_key> needs_of(const dns_name &instance, const span_lookup &lookup)
     {
@@ -110,14 +111,18 @@ private:
         return follow_up_needs(instance, resolve_instance(instance, find));
     }
 
-    void forget_vanished(std::set<dns_name> scoped)
+    void plan_instance(const dns_name &instance, time_point first_due)
     {
-        for(const auto &instance : m_planned)
+        if(!m_index.in_scope(instance))
         {
-            if(!scoped.contains(instance))
-                m_table.forget(instance);
+            m_pending.release(instance);
+            m_table.forget(instance);
+            return;
         }
-        m_planned = std::move(scoped);
+        auto needs = needs_of(instance, m_index.lookup());
+        ++m_replanned;
+        m_table.plan(instance, m_type, needs, first_due);
+        m_pending.hold(instance, std::move(needs));
     }
 
     void arm()
@@ -138,7 +143,7 @@ private:
         });
     }
 
-    // replan keeps the table equal to what the collected records still lack, so no key in it is ever satisfied.
+    // admit keeps the table equal to what the collected records still lack, so no key in it is ever satisfied.
     void send_due()
     {
         auto due = m_table.take_due(clock_type::now(), [](const question_key &) { return false; });

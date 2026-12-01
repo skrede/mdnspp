@@ -3,8 +3,6 @@
 
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/byte_order.h"
-#include "mdnspp/detail/browse_scope.h"
-#include "mdnspp/detail/follow_up_needs.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
@@ -95,16 +93,16 @@ inline bool collect_discovered(const endpoint &sender, std::span<const std::byte
     return true;
 }
 
-inline bool collect_browsed(const endpoint &sender, std::span<const std::byte> data, const dns_name &type,
-                            const std::vector<question_key> &pending, record_callback &on_record,
-                            std::vector<mdns_record_variant> &results)
+template <typename Session>
+bool collect_browsed(const endpoint &sender, std::span<const std::byte> data, Session &session,
+                     record_callback &on_record, std::vector<mdns_record_variant> &results)
 {
     if(!is_response_packet(data))
         return false;
-    auto batch = collect_records(data, sender);
-    if(!browse_relevant(batch, type, results, pending))
+    auto admitted = session.admit(collect_records(data, sender));
+    if(admitted.empty())
         return false;
-    append_relevant(sender, std::move(batch), on_record, results);
+    append_relevant(sender, std::move(admitted), on_record, results);
     return true;
 }
 

@@ -3,9 +3,8 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/span_lookup.h"
-#include "mdnspp/detail/follow_up_needs.h"
 #include "mdnspp/detail/name_validation.h"
-#include "mdnspp/detail/record_identity.h"
+#include "mdnspp/detail/service_aggregation.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
@@ -13,67 +12,16 @@
 
 #include <set>
 #include <span>
-#include <array>
 #include <vector>
 #include <variant>
 #include <algorithm>
 
 namespace mdnspp::detail {
 
-using record_sources = std::array<std::span<const mdns_record_variant>, 2>;
-
-template <typename Pred>
-bool any_source(const record_sources &sources, Pred &&pred)
-{
-    return std::ranges::any_of(sources, [&pred](std::span<const mdns_record_variant> records) {
-        return std::ranges::any_of(records, pred);
-    });
-}
-
 inline bool typed_by(const dns_name &instance, const dns_name &type)
 {
     auto own = service_type_of(instance);
     return own && *own == type;
-}
-
-inline bool owner_in_scope(const dns_name &owner, const dns_name &type, const record_sources &sources)
-{
-    return typed_by(owner, type) || any_source(sources, [&](const mdns_record_variant &rec) {
-        const auto *ptr = std::get_if<record_ptr>(&rec);
-        return ptr && ptr->name == type && ptr->ptr_name == owner;
-    });
-}
-
-inline bool target_in_scope(const dns_name &host, const dns_name &type, const record_sources &sources)
-{
-    return any_source(sources, [&](const mdns_record_variant &rec) {
-        const auto *srv = std::get_if<record_srv>(&rec);
-        return srv && srv->srv_name == host && owner_in_scope(srv->name, type, sources);
-    });
-}
-
-inline bool relevant_record(const mdns_record_variant &rec, const dns_name &type, const record_sources &sources,
-                            const std::vector<question_key> &pending)
-{
-    auto key = extract_name_type(rec);
-    if(key.name == type || std::ranges::find(pending, question_key{key.name, key.type}) != pending.end())
-        return true;
-    if(key.type == dns_type::srv || key.type == dns_type::txt)
-        return owner_in_scope(key.name, type, sources);
-    return (key.type == dns_type::a || key.type == dns_type::aaaa) && target_in_scope(key.name, type, sources);
-}
-
-// A response matters to a browse when it carries a record of the browsed name, a record about an instance of it, an
-// address of such an instance's target, or the answer to a question the browse asked.
-inline bool browse_relevant(const std::vector<mdns_record_variant> &batch, const dns_name &type,
-                            const std::vector<mdns_record_variant> &collected,
-                            const std::vector<question_key> &pending)
-{
-    record_sources sources{std::span<const mdns_record_variant>(collected),
-                           std::span<const mdns_record_variant>(batch)};
-    return std::ranges::any_of(batch, [&](const mdns_record_variant &rec) {
-        return relevant_record(rec, type, sources, pending);
-    });
 }
 
 inline std::set<dns_name> ptr_targets(const span_lookup &lookup, const dns_name &type)

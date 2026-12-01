@@ -169,11 +169,7 @@ private:
 
     bool on_browse_packet(const endpoint &sender, std::span<std::byte> data)
     {
-        auto &results = m_operation.results();
-        if(!collect_browsed(sender, data, m_service_type, m_browse.pending(), m_on_record, results))
-            return false;
-        m_browse.replan(results);
-        return true;
+        return collect_browsed(sender, data, m_browse, m_on_record, m_operation.results());
     }
 };
 

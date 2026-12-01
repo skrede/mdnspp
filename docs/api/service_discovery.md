@@ -103,6 +103,8 @@ The first follow-up of a question goes out after the random delay of RFC 6762 se
 
 **Silence.** The silence timeout restarts only when a received response is relevant: it carries a record owned by the browsed name, a record about an instance of the browsed type, an address of such an instance's SRV target, or the answer to a follow-up question. Sending a follow-up does not restart it. A responder that never answers its follow-ups therefore ends the browse at the silence timeout with its partial result (the instance name without hostname, port or addresses); with the default 3 s timeout that is after two follow-up sends.
 
+**Admission.** A browse collects only the records of a response that bear on the browsed type: a record owned by the browsed name, an SRV or TXT record of an instance a PTR record of the browsed name names or whose service type is the browsed name, an address of the SRV target of such an instance, and the answer to a follow-up question. The other records of a relevant packet are neither collected, reported through `on_record` nor counted. A browse keeps at most 4096 records (a library choice); at the cap further records, goodbyes included, are dropped and do not restart the silence wait.
+
 **Scope.** The result lists the instances that a PTR record owned by the browsed name names. An instance no PTR names is listed when its service type, the labels after its first, is the browsed name, so an SRV record of such an instance lists it without a PTR. Instances of other service types that arrive in the same response packets are not listed. A browse of a subtype name (`async_discover_subtype` builds one for the raw records) lists only the instances its PTR names.
 
 ### One operation per instance
@@ -186,7 +188,7 @@ Fire-and-forget send failures and fatal receive errors are reported through the 
 const std::vector<mdns_record_variant>& results() const noexcept;
 ```
 
-Returns accumulated raw records. Populated during either `async_discover` or `async_browse`. The buffer remains valid after completion; the completion handler receives a copy.
+Returns accumulated raw records. Populated during either `async_discover` or `async_browse`; a browse holds only the records it admitted (see Admission under `async_browse`). The buffer remains valid after completion; the completion handler receives a copy.
 
 Thread safety: the buffer is mutated on the executor thread while the operation is in flight. Read it only after completion or from the executor thread.
 

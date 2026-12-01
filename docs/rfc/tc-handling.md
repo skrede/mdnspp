@@ -85,7 +85,8 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Source address association (section 15.2) | The source endpoint is the key; with the legacy port excluded it equals the source IP |
 | Implemented | State discard on leaving the live state | A rename, a re-probe and a stop discard every pending sequence and cancel its timer |
 | Implemented | `on_tc_continuation` and `on_query` | Both fire once per sequence in which a question matches a record of the service, `on_tc_continuation` first; a sequence of only enumeration or subtype questions is answered without either |
-| Implemented | Querier-side TC splitting (section 7.2) | The service monitor splits a PTR query whose known-answer list exceeds `max_query_payload`: each packet but the last sets TC; continuation packets carry no questions |
+| Implemented | Querier-side TC splitting (section 7.2) | The service monitor splits every query whose known answers exceed `max_query_payload` (PTR queries, instance and refresh queries, follow-ups): each packet but the last of a chain sets TC; continuation packets carry no questions |
+| Implemented | Querier-side continuation timing (section 7.2) | A continuation follows its truncated packet after `tc_continuation_delay`, zero by default, which sends it back to back; independent question packets are never delayed |
 
 ## In-Depth
 
@@ -207,6 +208,21 @@ Identical continuation payloads are not deduplicated; the bounds above limit
 what they cost. The bounds exist so that a flood from spoofed sources costs
 bounded memory, not so that it can be told apart from a real one.
 
+### Querier side
+
+The service monitor splits every query whose known answers do not fit in
+`max_query_payload`: the scheduled PTR queries, the instance and refresh queries
+and the follow-up queries alike. Section 7.2 describes the packets:
+
+> It MUST immediately follow the packet with another query packet containing no questions and as many more Known-Answer records as will fit.  If there are still too many records remaining to fit in the packet, it again sets the TC bit and continues until all the Known-Answer records have been sent.
+
+Each packet of a chain but the last sets the TC bit and the continuations carry
+no questions. With the default `tc_continuation_delay` of zero a continuation
+follows at once, as the RFC asks. A non-zero delay (a library choice for
+congested links) applies only after a packet with the TC bit set; packets that
+carry independent questions, such as the several packets of one follow-up
+sweep, are sent together.
+
 ### Endpoint key
 
 Section 15 says how a responder pairs the packets of a sequence:
@@ -236,6 +252,7 @@ the server is not live clears the table instead of answering.
 - `mdnspp/detail/tc_deadline.h` — the extension arithmetic and the cap
 - `mdnspp/detail/server_tc_queries.h` — the timer, the final packet, the answer
 - `mdnspp/detail/server_dispatch.h` — the legacy-port bypass and the routing of packets
+- `mdnspp/detail/monitor_tc_chains.h` — the querier-side continuation chains
 - `mdnspp/mdns_options.h` — `tc_wait_min`, `tc_wait_max`, `tc_wait_cap`, `tc_suppression_fraction`, `max_query_payload`, `tc_continuation_delay`
 
 ## See Also

@@ -143,12 +143,14 @@ private:
         });
     }
 
-    // admit keeps the table equal to what the collected records still lack, so no key in it is ever satisfied.
     void send_due()
     {
-        auto due = m_table.take_due(clock_type::now(), [](const question_key &) { return false; });
+        auto now = clock_type::now();
+        auto due = m_table.take_due(now, now + initial_query_delay(m_rng, m_opts), [this](const question_key &key) {
+            return m_index.lookup().has(key.name, key.type);
+        });
         std::vector<query_question> questions;
-        for(const auto &key : due)
+        for(const auto &key : due.questions)
             questions.push_back({key.name, key.type, {}});
         for(const auto &packet : build_multi_query(questions, m_opts.max_query_payload))
             send(packet);

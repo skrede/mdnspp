@@ -8,7 +8,7 @@
 
 ## What
 
-`tc_continuation_delay` controls the inter-packet spacing when a query must be split into multiple TC (truncation) continuation packets due to exceeding `max_query_payload` (RFC 6762 §6). With the default of `0`, all continuation packets are sent back-to-back as fast as the socket allows, subject only to OS scheduling.
+`tc_continuation_delay` controls the inter-packet spacing when a query must be split into multiple TC (truncation) continuation packets due to exceeding `max_query_payload` (RFC 6762 §7.2). With the default of `0`, all continuation packets are sent back-to-back as fast as the socket allows, subject only to OS scheduling. Only the continuation of a packet with the TC bit set waits for the delay; independent question packets of one send are sent at once.
 
 A non-zero value inserts a fixed pause between each successive continuation packet, spreading the burst across time.
 

@@ -97,6 +97,12 @@ private:
     const std::shared_ptr<bool> &m_alive;
     std::unordered_map<uint64_t, tc_chain> m_chains;
 
+    // RFC 6762 section 7.2: only a packet with the TC bit set announces a continuation.
+    static bool truncated(const std::vector<std::byte> &packet)
+    {
+        return packet.size() > 2 && (std::to_integer<uint8_t>(packet[2]) & 0x02) != 0;
+    }
+
     bool send_from(packet_list packets, std::size_t idx)
     {
         if(idx >= packets.size() || m_stopped.load(std::memory_order_acquire))
@@ -111,7 +117,7 @@ private:
             return true;
 
         auto delay = std::chrono::duration_cast<std::chrono::milliseconds>(m_opts.tc_continuation_delay);
-        if(delay.count() <= 0)
+        if(delay.count() <= 0 || !truncated(packets[idx]))
             return send_from(std::move(packets), idx + 1);
 
         uint64_t id = m_next_id++;
@@ -141,15 +147,10 @@ private:
         auto it = m_chains.find(id);
         if(it == m_chains.end())
             return;
-        auto &chain = it->second;
-        const std::weak_ptr<bool> guard = m_alive;
-        m_send_cb(chain.packets[chain.idx]);
-        if(guard.expired())
-            return;
-        if(++chain.idx < chain.packets.size())
-            arm(id);
-        else
-            m_chains.erase(it);
+        packet_list packets = std::move(it->second.packets);
+        std::size_t idx = it->second.idx;
+        m_chains.erase(it);
+        send_from(std::move(packets), idx);
     }
 };
 

@@ -4,7 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <set>
+#include <map>
 #include <chrono>
 #include <string>
 #include <vector>
@@ -74,28 +74,39 @@ TEST_CASE("stop cancels the pending follow-up", "[resolver_browse_bounds]")
     CHECK(rig.ec == std::errc::operation_canceled);
 }
 
-TEST_CASE("300 PTR-only instances stay within the key cap and the payload cap", "[resolver_browse_bounds]")
+TEST_CASE("250 PTR-only instances are all asked within the key cap and the payload cap", "[resolver_browse_bounds]")
 {
     browse_rig rig;
     rig.browse();
-    for(std::size_t first = 0; first < 300; first += 50)
+    for(std::size_t first = 0; first < 250; first += 50)
         rig.inject(many_ptrs(first, 50));
 
-    run_follow_ups_until(rig, seconds{30});
+    run_follow_ups_until(rig, seconds{60});
 
-    std::set<std::string> distinct;
-    std::size_t asked = 0;
+    std::map<std::string, std::size_t> asks;
     for(const auto &packet : rig.sd.socket().sent_packets())
     {
         CHECK(packet.data.size() <= mdnspp::mdns_options{}.max_query_payload);
         for(const auto &question : decode_query(packet.data).questions)
-        {
-            distinct.insert(question.name.str() + std::to_string(static_cast<int>(question.type)));
-            ++asked;
-        }
+            ++asks[question.name.str() + std::to_string(static_cast<int>(question.type))];
     }
-    CHECK(distinct.size() == 256);
-    CHECK(asked <= 4 * 256);
+    CHECK(asks.size() == 500);
+    for(const auto &[question, count] : asks)
+        CHECK(count <= 4);
+}
+
+TEST_CASE("browse follow-up packets carry no known answers", "[resolver_browse_bounds]")
+{
+    browse_rig rig;
+    rig.browse();
+    rig.inject(ptr_only());
+    rig.inject(srv_and_txt());
+
+    run_follow_ups_until(rig, seconds{30});
+
+    REQUIRE_FALSE(rig.sent_queries().empty());
+    for(const auto &packet : rig.sd.socket().sent_packets())
+        CHECK(decode_query(packet.data).known.empty());
 }
 
 TEST_CASE("a failed follow-up send is reported as a follow-up send error", "[resolver_browse_bounds]")

@@ -80,7 +80,7 @@ See also: [examples/service_monitor/](../../examples/service_monitor/)
 | Implemented | Configurable backoff parameters | `initial_interval`, `max_interval`, `backoff_multiplier` |
 | Implemented | Client-side known-answer continuation (TC bit on queries) | Scheduled PTR queries, instance queries (TTL refresh, follow-ups, `query_service_instance()`) carry cached known answers, split across TC continuations when needed; see [tc-handling.md](tc-handling.md) |
 | Implemented | Follow-up queries for missing records | `discover` and `ttl_refresh` mode: SRV and TXT of an instance a PTR names, A and AAAA of an SRV target without an address; first-query delay, then 1 s, 2 s and 4 s, at most four sends per question |
-| Library choice | Follow-up send count and pending cap | Four sends per question and 256 pending questions; the spacing follows the section 5.2 intervals, the counts are not RFC values |
+| Library choice | Follow-up send count and capacity | Four sends per question, 256 live questions and 256 kept for when slots free; the spacing follows the section 5.2 intervals, the counts are not RFC values |
 
 ## In-Depth
 
@@ -156,8 +156,10 @@ keeps the section 5.2 rule that the first two queries are at least a second apar
 and the intervals at least double. Questions due at one moment share
 multi-question packets (RFC 6762 section 5.3), each question once even when
 several instances need it, and a question stops when its record is cached or
-the instance ends. At most 256 questions are pending, and `observe` mode sends
-none. `query_service_instance()` of a name no PTR names is followed up in the
+the instance ends. At most 256 questions are live (a library choice): a question
+that used its four sends no longer counts but is not asked again while its
+instance stays tracked, and questions that did not fit are kept, at most 256, and
+asked as slots free. `observe` mode sends none. `query_service_instance()` of a name no PTR names is followed up in the
 same way; if its questions give up with no SRV record cached, the monitor stops
 tracking the name.
 

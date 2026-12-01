@@ -3,50 +3,39 @@
 
 #include "mdnspp/detail/query_backoff.h"
 #include "mdnspp/detail/follow_up_needs.h"
+#include "mdnspp/detail/follow_up_backlog.h"
+#include "mdnspp/detail/follow_up_instance.h"
 
 #include "mdnspp/dns_name.h"
 #include "mdnspp/mdns_options.h"
 
 #include <map>
 #include <vector>
-#include <compare>
 #include <cstddef>
-#include <utility>
+#include <iterator>
 #include <optional>
-#include <algorithm>
 
 namespace mdnspp::detail {
 
-inline constexpr std::size_t follow_up_sends = 4;
 inline constexpr std::size_t follow_up_capacity = 256;
+
+struct follow_up_due
+{
+    std::vector<question_key> questions;
+    std::vector<dns_name> given_up;
+};
 
 template <typename Clock>
 class follow_up_table
 {
     using time_point = typename Clock::time_point;
-
-    struct entry_key
-    {
-        dns_name instance;
-        question_key question;
-
-        bool operator==(const entry_key &other) const = default;
-        std::weak_ordering operator<=>(const entry_key &other) const = default;
-    };
-
-    struct entry
-    {
-        dns_name type;
-        query_backoff_state backoff;
-        time_point due;
-        std::size_t sends;
-        bool exhausted;
-    };
+    using instance_type = follow_up_instance<Clock>;
 
 public:
     follow_up_table()
-        : m_entries()
-        , m_given_up()
+        : m_instances()
+        , m_dues()
+        , m_backlog(follow_up_capacity)
         , m_spacing(fixed_query_spacing())
     {
     }
@@ -54,89 +43,109 @@ public:
     void plan(const dns_name &instance, const dns_name &type, const std::vector<question_key> &needs,
               time_point first_due)
     {
-        std::erase_if(m_entries, [&](const auto &item) {
-            return item.first.instance == instance && std::ranges::find(needs, item.first.question) == needs.end();
-        });
+        auto &item = m_instances.try_emplace(instance, type).first->second;
+        item.retain(needs, m_dues);
+        m_backlog.retain(instance, needs);
         for(const auto &need : needs)
-        {
-            if(m_entries.size() < follow_up_capacity)
-                m_entries.try_emplace(entry_key{instance, need}, entry{type, {}, first_due, 0, false});
-        }
+            admit(instance, item, need, first_due);
+        if(unused(instance, item))
+            m_instances.erase(instance);
     }
 
     void forget(const dns_name &instance)
     {
-        std::erase_if(m_entries, [&](const auto &item) { return item.first.instance == instance; });
+        if(auto found = m_instances.find(instance); found != m_instances.end())
+        {
+            found->second.clear(m_dues);
+            m_instances.erase(found);
+        }
+        m_backlog.forget(instance);
     }
 
     void forget_type(const dns_name &type)
     {
-        std::erase_if(m_entries, [&](const auto &item) { return item.second.type == type; });
+        std::erase_if(m_instances, [&](auto &item) {
+            if(item.second.type() != type)
+                return false;
+            item.second.clear(m_dues);
+            m_backlog.forget(item.first);
+            return true;
+        });
     }
 
     // RFC 6762 section 5.2: "the interval between the first two queries MUST be at least one second, the intervals
-    // between successive queries MUST increase by at least a factor of two". A key whose record arrived is erased
-    // instead of asked; a key that has used all its sends is kept, exhausted, so a repeated PTR cannot re-arm it.
+    // between successive queries MUST increase by at least a factor of two". A retired question stays recorded so a
+    // repeated PTR cannot re-arm it; questions the cap held back are promoted, oldest first, as slots free.
     template <typename Satisfied>
-    std::vector<question_key> take_due(time_point now, Satisfied &&satisfied)
+    follow_up_due take_due(time_point now, time_point first_due, Satisfied &&satisfied)
     {
-        std::vector<question_key> due;
-        for(auto it = m_entries.begin(); it != m_entries.end();)
+        follow_up_due result;
+        for(auto it = m_instances.begin(); it != m_instances.end();)
         {
-            auto &[key, item] = *it;
-            if(item.exhausted || item.due > now)
-                ++it;
-            else if(satisfied(key.question))
-                it = m_entries.erase(it);
-            else
-            {
-                send(key.question, item, now, due);
-                if(item.exhausted)
-                    note_exhausted(key.instance);
-                ++it;
-            }
+            bool retired = it->second.sweep(now, m_spacing, satisfied, m_dues, result.questions);
+            if(retired && !m_backlog.holds(it->first) && it->second.spent())
+                result.given_up.push_back(it->first);
+            it = unused(it->first, it->second) ? m_instances.erase(it) : std::next(it);
         }
-        return due;
+        promote(first_due, satisfied);
+        return result;
     }
 
-    std::vector<dns_name> take_given_up() { return std::exchange(m_given_up, {}); }
-
+    // A pending promotion is due now; the clock's epoch stands for a point always in the past.
     std::optional<time_point> next_due() const
     {
-        std::optional<time_point> next;
-        for(const auto &[key, item] : m_entries)
-        {
-            if(!item.exhausted && (!next || item.due < *next))
-                next = item.due;
-        }
-        return next;
+        if(m_dues.size() < follow_up_capacity && m_backlog.size() > 0)
+            return time_point{};
+        if(m_dues.empty())
+            return std::nullopt;
+        return *m_dues.begin();
     }
 
-    std::size_t size() const noexcept { return m_entries.size(); }
+    std::size_t size() const noexcept
+    {
+        std::size_t total = m_backlog.size();
+        for(const auto &[instance, item] : m_instances)
+            total += item.size();
+        return total;
+    }
+
+    std::size_t pending() const noexcept { return m_dues.size(); }
 
 private:
-    std::map<entry_key, entry> m_entries;
-    std::vector<dns_name> m_given_up;
+    std::map<dns_name, instance_type> m_instances;
+    typename instance_type::due_index m_dues;
+    follow_up_backlog m_backlog;
     mdns_options m_spacing;
 
-    void note_exhausted(const dns_name &instance)
+    void admit(const dns_name &instance, instance_type &item, const question_key &need, time_point first_due)
     {
-        auto spent = [&](const auto &item) { return item.first.instance != instance || item.second.exhausted; };
-        if(std::ranges::all_of(m_entries, spent) && std::ranges::find(m_given_up, instance) == m_given_up.end())
-            m_given_up.push_back(instance);
+        if(item.contains(need) || m_backlog.contains(instance, need))
+            return;
+        if(m_dues.size() < follow_up_capacity)
+            item.add(need, first_due, m_dues);
+        else
+            m_backlog.add(instance, need);
     }
 
-    void send(const question_key &question, entry &item, time_point now, std::vector<question_key> &due) const
+    bool unused(const dns_name &instance, const instance_type &item) const
     {
-        if(item.sends == follow_up_sends)
+        return item.empty() && !m_backlog.holds(instance);
+    }
+
+    template <typename Satisfied>
+    void promote(time_point first_due, Satisfied &satisfied)
+    {
+        while(m_dues.size() < follow_up_capacity)
         {
-            item.exhausted = true;
-            return;
+            auto next = m_backlog.pop_oldest();
+            if(!next)
+                return;
+            auto found = m_instances.find(next->instance);
+            if(!satisfied(next->question))
+                found->second.add(next->question, first_due, m_dues);
+            else if(unused(found->first, found->second))
+                m_instances.erase(found);
         }
-        ++item.sends;
-        item.due = now + advance_backoff(item.backoff, m_spacing);
-        if(std::ranges::find(due, question) == due.end())
-            due.push_back(question);
     }
 };
 

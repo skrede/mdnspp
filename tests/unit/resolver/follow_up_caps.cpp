@@ -67,7 +67,47 @@ TEST_CASE("150 PTR-only instances leave at most 256 pending follow-ups", "[resol
 
     f.inject(ptr_flood(150, 4500));
 
-    CHECK(f.mon.follow_up_count_for_test() == 256);
+    CHECK(f.mon.follow_up_pending_for_test() == 256);
+}
+
+TEST_CASE("a PTR-only instance announced after 128 unanswered ones is asked once their questions are spent",
+          "[resolver_follow_up_caps]")
+{
+    monitor_fixture f{with_mode(mdnspp::monitor_mode::discover), fixed_delay_options()};
+    start_quiet(f);
+    f.inject(ptr_flood(128, 4500));
+    f.run_scheduler_for(seconds{20});
+    REQUIRE(f.mon.follow_up_pending_for_test() == 0);
+    f.socket().clear_sent();
+
+    f.inject(response_packet({ptr_record(http, "Late._http._tcp.local", 4500)}));
+    f.fire_after(milliseconds{50});
+
+    auto queries = sent_queries(f);
+    CHECK(times_asked(queries, "Late._http._tcp.local", dns_type::srv) == 1);
+    CHECK(times_asked(queries, "Late._http._tcp.local", dns_type::txt) == 1);
+}
+
+TEST_CASE("instances beyond the pending cap are asked once earlier questions are spent", "[resolver_follow_up_caps]")
+{
+    monitor_fixture f{with_mode(mdnspp::monitor_mode::discover), fixed_delay_options()};
+    start_quiet(f);
+    f.inject(ptr_flood(150, 4500));
+
+    for(std::size_t second = 0; second < 40; ++second)
+    {
+        f.run_scheduler_for(seconds{1});
+        CHECK(f.mon.follow_up_pending_for_test() <= 256);
+    }
+
+    auto queries = sent_queries(f);
+    for(std::size_t i = 0; i < 150; ++i)
+    {
+        CHECK(times_asked(queries, instance_n(i), dns_type::srv) >= 1);
+        CHECK(times_asked(queries, instance_n(i), dns_type::txt) >= 1);
+        CHECK(times_asked(queries, instance_n(i), dns_type::srv) <= 4);
+        CHECK(times_asked(queries, instance_n(i), dns_type::txt) <= 4);
+    }
 }
 
 TEST_CASE("unwatching a type erases its follow-ups", "[resolver_follow_up_caps]")

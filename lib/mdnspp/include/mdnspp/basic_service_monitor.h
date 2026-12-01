@@ -118,6 +118,8 @@ public:
 
     std::size_t follow_up_count_for_test() const noexcept { return this->m_follow_ups.size(); }
 
+    std::size_t follow_up_pending_for_test() const noexcept { return this->m_follow_ups.pending(); }
+
     std::size_t interest_count_for_test() const noexcept { return this->m_interest.size(); }
 
     std::size_t reconfirm_count_for_test() const noexcept { return this->m_reconfirm.size(); }

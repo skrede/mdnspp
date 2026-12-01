@@ -29,6 +29,12 @@ namespace mdnspp::detail {
 template <typename Clock>
 class monitor_follow_ups
 {
+    struct batch
+    {
+        typename Clock::time_point at;
+        typename Clock::time_point due;
+    };
+
 public:
     using time_point = typename Clock::time_point;
     using send_callback = move_only_function<void(std::vector<std::vector<std::byte>>)>;
@@ -60,15 +66,9 @@ public:
         if(srv_reconfirming)
             std::erase(needs, question_key{instance, dns_type::srv});
         if(needs.empty())
-        {
             forget(instance);
-            return;
-        }
-        auto before = m_table.next_due();
-        m_table.plan(instance, type, needs, first_due(now));
-        auto after = m_table.next_due();
-        if(after && (!before || *after < *before))
-            m_wake_cb();
+        else
+            wake_if_earlier([&] { m_table.plan(instance, type, needs, first_due(now)); });
     }
 
     void on_sweep()
@@ -76,11 +76,12 @@ public:
         auto find = [this](const dns_name &name, dns_type type) {
             return record_cache_access<Clock>::lookup(m_cache, name, type);
         };
-        auto due = m_table.take_due(Clock::now(), [&](const question_key &question) {
+        auto now = Clock::now();
+        auto due = m_table.take_due(now, first_due(now), [&](const question_key &question) {
             return !find(question.name, question.type).empty();
         });
         std::vector<query_question> questions;
-        for(const auto &question : due)
+        for(const auto &question : due.questions)
             add_question(questions, question.name, question.type, find, m_mdns_opts.ka_suppression_fraction);
         auto packets = build_multi_query(questions, m_mdns_opts.max_query_payload);
         const std::weak_ptr<bool> guard = m_alive;
@@ -88,28 +89,24 @@ public:
             m_send_cb(std::move(packets));
         if(guard.expired())
             return;
-        for(const auto &instance : m_table.take_given_up())
+        for(const auto &instance : due.given_up)
         {
             if(find(instance, dns_type::srv).empty())
                 m_give_up_cb(instance);
         }
     }
 
-    void forget(const dns_name &instance) { m_table.forget(instance); }
+    void forget(const dns_name &instance) { wake_if_earlier([&] { m_table.forget(instance); }); }
 
-    void drop_type(const dns_name &type) { m_table.forget_type(type); }
+    void drop_type(const dns_name &type) { wake_if_earlier([&] { m_table.forget_type(type); }); }
 
     std::optional<time_point> next_due() const { return m_table.next_due(); }
 
     std::size_t size() const noexcept { return m_table.size(); }
 
-private:
-    struct batch
-    {
-        time_point at;
-        time_point due;
-    };
+    std::size_t pending() const noexcept { return m_table.pending(); }
 
+private:
     std::mt19937 m_rng;
     record_cache<Clock> &m_cache;
     const monitor_options &m_opts;
@@ -120,6 +117,15 @@ private:
     give_up_callback m_give_up_cb;
     follow_up_table<Clock> m_table;
     std::optional<batch> m_batch;
+
+    template <typename Change>
+    void wake_if_earlier(Change &&change)
+    {
+        auto before = m_table.next_due();
+        change();
+        if(auto after = m_table.next_due(); after && (!before || *after < *before))
+            m_wake_cb();
+    }
 
     // RFC 6762 section 5.2: "a Multicast DNS querier SHOULD also delay the first query of the series by a randomly
     // chosen amount in the range 20-120 ms". Every key one reconcile batch creates shares the draw.

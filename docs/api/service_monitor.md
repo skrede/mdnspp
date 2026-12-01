@@ -288,6 +288,8 @@ construct -> watch() -> async_start() -> [running] -> stop() -> [stopped]
 
 Destruction calls `stop()` for RAII safety.
 
+Any monitor callback may destroy the monitor, for example through `nic_group::stop()`: `on_found`, `on_updated`, `on_lost` and `on_error` of the `monitor_options`, and `on_expired`, `on_evicted` and `on_cache_flush` of the `cache_options`. The monitor does not touch itself after such a callback returns: the rest of that event batch is not delivered, the rest of the packet being cached is not cached, and no further packet of that send goes out. A destroying `on_error` ends the failed send's whole sequence, including the remaining packets of a split known-answer query.
+
 ## Supporting Types
 
 | Type | Description |

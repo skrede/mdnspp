@@ -28,6 +28,8 @@ struct monitor_options {
 | `on_error` | `error_handler` (`move_only_function<void(std::error_code, std::string_view)>`) | `{}` | Optional handler invoked on fire-and-forget send failures and fatal receive errors. |
 | `mode` | `monitor_mode` | `monitor_mode::discover` | Controls whether and how the monitor issues automatic mDNS queries. |
 
+Any monitor callback may destroy the monitor, for example through `nic_group::stop()`: `on_found`, `on_updated`, `on_lost` and `on_error` here, and `on_expired`, `on_evicted` and `on_cache_flush` of the monitor's [cache_options](cache_options.md). The monitor reads none of its state after such a callback returns: the rest of that event batch is not delivered, the rest of the packet being cached is not cached, and no further packet of that send goes out.
+
 **Note:** `monitor_options` is a move-only struct (the function fields are non-copyable). Use `std::move` when passing a named variable to the `service_monitor` constructor.
 
 Use C++20 designated initializers for readability:

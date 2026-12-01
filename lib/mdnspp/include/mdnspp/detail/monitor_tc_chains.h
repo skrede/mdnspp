@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -46,20 +47,22 @@ class monitor_tc_chains
 public:
     using send_callback = move_only_function<void(const std::vector<std::byte> &)>;
 
-    monitor_tc_chains(executor_type ex, const std::atomic<bool> &stopped, const mdns_options &opts,
-                      send_callback send_cb)
+    monitor_tc_chains(executor_type ex, const std::atomic<bool> &stopped, const std::shared_ptr<bool> &alive,
+                      const mdns_options &opts, send_callback send_cb)
         : m_next_id(0)
         , m_send_cb(std::move(send_cb))
         , m_executor(ex)
         , m_opts(opts)
         , m_stopped(stopped)
+        , m_alive(alive)
         , m_chains()
     {
     }
 
-    void send(packet_list packets)
+    // Returns false when sending destroyed the owner of the peer.
+    bool send(packet_list packets)
     {
-        send_from(std::move(packets), 0);
+        return send_from(std::move(packets), 0);
     }
 
     void cancel()
@@ -91,28 +94,30 @@ private:
     executor_type m_executor;
     const mdns_options &m_opts;
     const std::atomic<bool> &m_stopped;
+    const std::shared_ptr<bool> &m_alive;
     std::unordered_map<uint64_t, tc_chain> m_chains;
 
-    void send_from(packet_list packets, std::size_t idx)
+    bool send_from(packet_list packets, std::size_t idx)
     {
         if(idx >= packets.size() || m_stopped.load(std::memory_order_acquire))
-            return;
+            return true;
 
+        const std::weak_ptr<bool> guard = m_alive;
         m_send_cb(packets[idx]);
+        if(guard.expired())
+            return false;
 
         if(idx + 1 >= packets.size())
-            return;
+            return true;
 
         auto delay = std::chrono::duration_cast<std::chrono::milliseconds>(m_opts.tc_continuation_delay);
         if(delay.count() <= 0)
-        {
-            send_from(std::move(packets), idx + 1);
-            return;
-        }
+            return send_from(std::move(packets), idx + 1);
 
         uint64_t id = m_next_id++;
         m_chains.try_emplace(id, m_executor, std::move(packets), idx + 1, delay);
         arm(id);
+        return true;
     }
 
     void arm(uint64_t id)
@@ -137,7 +142,10 @@ private:
         if(it == m_chains.end())
             return;
         auto &chain = it->second;
+        const std::weak_ptr<bool> guard = m_alive;
         m_send_cb(chain.packets[chain.idx]);
+        if(guard.expired())
+            return;
         if(++chain.idx < chain.packets.size())
             arm(id);
         else

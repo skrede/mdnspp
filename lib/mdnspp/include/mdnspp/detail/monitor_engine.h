@@ -55,12 +55,12 @@ protected:
                     this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm, m_follow_ups, this->m_alive),
                     make_due_hook(m_follow_ups))
         , m_reconfirm(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier), make_failed_hook(m_reconciler))
-        , m_follow_ups(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier),
+        , m_follow_ups(m_cache, m_opts, this->m_mdns_opts, this->m_alive, make_send_hook(m_querier),
                        make_wake_hook(m_querier, this->m_loop), make_give_up_hook(m_interest, m_follow_ups))
         , m_interest()
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_interest, m_reconfirm, m_follow_ups,
                        this->m_alive, make_refresh_hook(m_querier, this->m_loop), make_forget_hook(m_querier))
-        , m_receiver(m_cache, m_reconciler)
+        , m_receiver(m_cache, m_reconciler, this->m_alive)
     {
         install_pinned();
         if(!ec)
@@ -112,7 +112,8 @@ protected:
     void do_query_instance(std::string name)
     {
         dns_name instance(std::move(name));
-        m_querier.send_instance_query(instance);
+        if(!m_querier.send_instance_query(instance))
+            return;
         if(auto type = service_type_of(instance))
             m_reconciler.adopt_instance(instance, *type);
     }

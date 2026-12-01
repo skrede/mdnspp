@@ -50,7 +50,7 @@ public:
         , m_opts(opts)
         , m_cache(cache)
         , m_destination(destination)
-        , m_chains(ex, stopped, mdns_opts, [this](const std::vector<std::byte> &packet) { send(packet, "query send"); })
+        , m_chains(ex, stopped, alive, mdns_opts, [this](const std::vector<std::byte> &packet) { send(packet, "query send"); })
         , m_mdns_opts(mdns_opts)
         , m_schedule()
         , m_stopped(stopped)
@@ -114,22 +114,21 @@ public:
         m_chains.cancel();
     }
 
-    void send_ptr_query(std::string_view svc_type)
+    // The send results are false when a failed send's on_error destroyed the monitor.
+    bool send_ptr_query(std::string_view svc_type)
     {
         auto packets = build_ptr_query(svc_type, m_cache.find(dns_name(svc_type), dns_type::ptr), m_mdns_opts);
-        if(!packets.empty())
-            m_chains.send(std::move(packets));
+        return packets.empty() || m_chains.send(std::move(packets));
     }
 
-    void send_instance_query(const dns_name &instance)
+    bool send_instance_query(const dns_name &instance)
     {
         auto find = [this](const dns_name &name, dns_type type) {
             return record_cache_access<Clock>::lookup(m_cache, name, type);
         };
         auto packets = build_multi_query(instance_questions(instance, find, m_mdns_opts.ka_suppression_fraction),
                                          m_mdns_opts.max_query_payload);
-        if(!packets.empty())
-            m_chains.send(std::move(packets));
+        return packets.empty() || m_chains.send(std::move(packets));
     }
 
 private:
@@ -161,9 +160,15 @@ private:
             return;
         auto now = Clock::now();
         for(const auto &type : m_schedule.take_due_watches(m_opts.mode, now, m_mdns_opts))
-            send_ptr_query(type);
+        {
+            if(!send_ptr_query(type))
+                return;
+        }
         for(const auto &instance : m_schedule.take_due_refreshes(m_opts.mode, now))
-            send_instance_query(instance);
+        {
+            if(!send_instance_query(instance))
+                return;
+        }
         arm();
     }
 

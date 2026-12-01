@@ -59,9 +59,9 @@ struct reconcile_rig
     mdnspp::mdns_options mdns_opts;
     std::vector<std::vector<std::vector<std::byte>>> queries;
     mdnspp::detail::monitor_interest interest;
+    std::shared_ptr<bool> alive;
     mdnspp::detail::monitor_reconfirm<clock_type> reconfirm;
     mdnspp::detail::monitor_follow_ups<clock_type> follow_ups;
-    std::shared_ptr<bool> alive;
     mdnspp::detail::monitor_reconciler<clock_type> rec;
 
     reconcile_rig()
@@ -78,12 +78,12 @@ struct reconcile_rig
         , mdns_opts()
         , queries()
         , interest()
+        , alive(std::make_shared<bool>(true))
         , reconfirm(cache, opts, mdns_opts,
                     [this](std::vector<std::vector<std::byte>> packets) { queries.push_back(std::move(packets)); },
                     [this](const dns_name &instance) { rec.lose_unconfirmed(instance); })
-        , follow_ups(cache, observing, mdns_opts, [](std::vector<std::vector<std::byte>>) {}, [] {},
+        , follow_ups(cache, observing, mdns_opts, alive, [](std::vector<std::vector<std::byte>>) {}, [] {},
                      [](const dns_name &) {})
-        , alive(std::make_shared<bool>(true))
         , rec(cache, schedule, opts, interest, reconfirm, follow_ups, alive,
               [this](const dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },
               [this](const dns_name &name) { forgets.push_back(name.str()); })

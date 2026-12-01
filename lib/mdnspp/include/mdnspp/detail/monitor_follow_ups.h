@@ -17,6 +17,7 @@
 #include "mdnspp/record_cache.h"
 #include "mdnspp/monitor_options.h"
 
+#include <memory>
 #include <random>
 #include <vector>
 #include <cstddef>
@@ -35,11 +36,13 @@ public:
     using give_up_callback = move_only_function<void(const dns_name &)>;
 
     monitor_follow_ups(record_cache<Clock> &cache, const monitor_options &opts, const mdns_options &mdns_opts,
-                       send_callback send_cb, wake_callback wake_cb, give_up_callback give_up_cb)
+                       const std::shared_ptr<bool> &alive, send_callback send_cb, wake_callback wake_cb,
+                       give_up_callback give_up_cb)
         : m_rng(std::random_device{}())
         , m_cache(cache)
         , m_opts(opts)
         , m_mdns_opts(mdns_opts)
+        , m_alive(alive)
         , m_send_cb(std::move(send_cb))
         , m_wake_cb(std::move(wake_cb))
         , m_give_up_cb(std::move(give_up_cb))
@@ -80,8 +83,11 @@ public:
         for(const auto &question : due)
             add_question(questions, question.name, question.type, find, m_mdns_opts.ka_suppression_fraction);
         auto packets = build_multi_query(questions, m_mdns_opts.max_query_payload);
+        const std::weak_ptr<bool> guard = m_alive;
         if(!packets.empty())
             m_send_cb(std::move(packets));
+        if(guard.expired())
+            return;
         for(const auto &instance : m_table.take_given_up())
         {
             if(find(instance, dns_type::srv).empty())
@@ -108,6 +114,7 @@ private:
     record_cache<Clock> &m_cache;
     const monitor_options &m_opts;
     const mdns_options &m_mdns_opts;
+    const std::shared_ptr<bool> &m_alive;
     send_callback m_send_cb;
     wake_callback m_wake_cb;
     give_up_callback m_give_up_cb;

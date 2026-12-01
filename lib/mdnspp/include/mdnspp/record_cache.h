@@ -14,6 +14,7 @@
 
 #include <mutex>
 #include <chrono>
+#include <memory>
 #include <vector>
 #include <utility>
 #include <shared_mutex>
@@ -40,6 +41,7 @@ public:
     explicit record_cache(cache_options opts = {})
         : m_options(std::move(opts))
         , m_store()
+        , m_alive(std::make_shared<bool>(true))
         , m_pinned_cb()
     {
         if(auto ec = detail::validate_cache_options(m_options); ec)
@@ -49,6 +51,7 @@ public:
     record_cache(cache_options opts, std::error_code &ec)
         : m_options(std::move(opts))
         , m_store()
+        , m_alive(std::make_shared<bool>(true))
         , m_pinned_cb()
     {
         ec = detail::validate_cache_options(m_options);
@@ -134,6 +137,7 @@ private:
     cache_options m_options;
     detail::record_cache_store<time_point> m_store;
     mutable std::shared_mutex m_mutex;
+    std::shared_ptr<bool> m_alive;
 
     // Runs under the exclusive lock while a victim is chosen: it must not call this cache or take a lock that a
     // holder of this lock may wait for.
@@ -150,10 +154,14 @@ private:
         return {m_options.max_entries, m_options.max_entries_per_origin};
     }
 
+    // An eviction callback may destroy the cache, in which case nothing of it is read again.
     void notify(std::vector<cache_entry> evicted, detail::cache_flush_marks marks)
     {
+        const std::weak_ptr<bool> guard = m_alive;
         if (!evicted.empty() && m_options.on_evicted)
             m_options.on_evicted(std::move(evicted));
+        if (guard.expired())
+            return;
         if (!marks.affected.empty() && m_options.on_cache_flush)
             m_options.on_cache_flush(marks.authoritative, std::move(marks.affected));
     }

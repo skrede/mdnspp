@@ -11,6 +11,7 @@
 #include "mdnspp/record_cache.h"
 
 #include <span>
+#include <memory>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -24,9 +25,11 @@ template <typename Clock>
 class monitor_receiver
 {
 public:
-    monitor_receiver(record_cache<Clock> &cache, monitor_reconciler<Clock> &reconciler)
+    monitor_receiver(record_cache<Clock> &cache, monitor_reconciler<Clock> &reconciler,
+                     const std::shared_ptr<bool> &alive)
         : m_cache(cache)
         , m_reconciler(reconciler)
+        , m_alive(alive)
     {
     }
 
@@ -38,8 +41,13 @@ public:
     {
         auto records = response_records(sender, data);
         std::ranges::stable_partition(records, [](const mdns_record_variant &rec) { return !goodbye(rec); });
+        const std::weak_ptr<bool> guard = m_alive;
         for(const mdns_record_variant &rec : records)
+        {
             m_cache.insert(rec, sender);
+            if(guard.expired())
+                return false;
+        }
 
         auto index = m_reconciler.lookup().target_index();
         touched_instances touched;
@@ -54,6 +62,7 @@ public:
 private:
     record_cache<Clock> &m_cache;
     monitor_reconciler<Clock> &m_reconciler;
+    const std::shared_ptr<bool> &m_alive;
 
     static std::vector<mdns_record_variant> response_records(const endpoint &sender, std::span<std::byte> data)
     {

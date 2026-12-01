@@ -66,7 +66,11 @@ public:
     {
         auto now = Clock::now();
         for(const auto &question : m_table.take_due_queries(now))
+        {
             send_query(question);
+            if(alive.expired())
+                return;
+        }
         for(const auto &failure : m_table.take_failed(now))
             if(!alive.expired())
                 resolve_failure(failure, alive);

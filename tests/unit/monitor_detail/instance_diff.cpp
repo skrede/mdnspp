@@ -3,7 +3,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <vector>
+#include <compare>
+#include <cstddef>
 #include <optional>
+#include <algorithm>
 
 using namespace mdnspp;
 using namespace std::chrono_literals;
@@ -14,6 +17,29 @@ namespace {
 
 constexpr auto added = update_event::added;
 constexpr auto removed = update_event::removed;
+
+struct counted
+{
+    static inline std::size_t comparisons = 0;
+
+    std::size_t value;
+
+    bool operator==(const counted &other) const { return ++comparisons, value == other.value; }
+
+    std::strong_ordering operator<=>(const counted &other) const
+    {
+        ++comparisons;
+        return value <=> other.value;
+    }
+};
+
+std::vector<counted> sorted_values(std::size_t count)
+{
+    std::vector<counted> values(count);
+    for(std::size_t i = 0; i < count; ++i)
+        values[i].value = i;
+    return values;
+}
 
 resolved_service base_service()
 {
@@ -81,14 +107,24 @@ TEST_CASE("a replaced address gives removed then added and a new family gives ad
     CHECK(detail::diff_instance(before, extended) == changes{{added, dns_type::aaaa}});
 }
 
-TEST_CASE("addresses compare without regard to order", "[monitor_diff]")
+TEST_CASE("address lists in sorted order compare as sets", "[monitor_diff]")
 {
     auto before = base_service();
     before.ipv4_addresses = {"192.0.2.1", "192.0.2.2"};
-    auto after = before;
-    std::swap(after.ipv4_addresses[0], after.ipv4_addresses[1]);
+    auto after = base_service();
+    after.ipv4_addresses = {"192.0.2.2", "192.0.2.1"};
+    std::ranges::sort(after.ipv4_addresses);
 
     CHECK(detail::diff_instance(before, after).empty());
+}
+
+TEST_CASE("address lists are compared in linear time", "[monitor_diff]")
+{
+    auto from = sorted_values(256);
+    counted::comparisons = 0;
+
+    CHECK_FALSE(detail::lacks_any(from, sorted_values(256)));
+    CHECK(counted::comparisons <= 1024);
 }
 
 TEST_CASE("a changed TXT record lists removed txt then added txt", "[monitor_diff]")

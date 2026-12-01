@@ -142,3 +142,30 @@ TEST_CASE("nic_family_union survives an updated callback that destroys it betwee
     CHECK(log == std::vector<std::string>{"removed a svc.local. 192.0.2.10"});
     CHECK(!fan_in);
 }
+
+TEST_CASE("a union of two families lists its addresses sorted", "[nic_group][family_union_diff]")
+{
+    reading_union e;
+    e.state_v4 = service("192.0.2.20");
+    e.state_v6 = service("192.0.2.10");
+    e.fan_in.found(v4, *e.state_v4);
+    e.fan_in.found(v6, *e.state_v6);
+
+    CHECK(e.log == std::vector<std::string>{"found svc.local. 192.0.2.20",
+                                            "added a svc.local. 192.0.2.10 192.0.2.20"});
+}
+
+TEST_CASE("an unchanged address set in another family order fires nothing", "[nic_group][family_union_diff]")
+{
+    reading_union e;
+    e.state_v4 = service("192.0.2.20");
+    e.state_v6 = service("192.0.2.10");
+    e.fan_in.found(v4, *e.state_v4);
+    e.fan_in.found(v6, *e.state_v6);
+    e.log.clear();
+
+    e.state_v4->ipv4_addresses = {"192.0.2.10", "192.0.2.20"};
+    e.fan_in.updated(v4, *e.state_v4, update_event::added, dns_type::a);
+
+    CHECK(e.log.empty());
+}

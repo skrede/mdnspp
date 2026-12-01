@@ -10,6 +10,7 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <iterator>
 #include <algorithm>
 #include <unordered_map>
 
@@ -17,11 +18,10 @@ namespace mdnspp::detail {
 
 inline void merge_addresses(std::vector<std::string> &into, const std::vector<std::string> &from)
 {
-    for(const auto &address : from)
-    {
-        if(std::ranges::find(into, address) == into.end())
-            into.push_back(address);
-    }
+    std::vector<std::string> merged;
+    merged.reserve(into.size() + from.size());
+    std::ranges::set_union(into, from, std::back_inserter(merged));
+    into = std::move(merged);
 }
 
 inline void merge_into(resolved_service &into, const resolved_service &from)

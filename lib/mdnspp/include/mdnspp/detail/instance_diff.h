@@ -10,7 +10,6 @@
 #include <vector>
 #include <cstddef>
 #include <algorithm>
-#include <functional>
 
 namespace mdnspp::detail {
 
@@ -22,12 +21,11 @@ struct instance_change
     bool operator==(const instance_change &) const = default;
 };
 
-template <typename T, typename Same>
-bool lacks_any(const std::vector<T> &from, const std::vector<T> &in, Same same)
+// Both lists are sorted and unique, as every producer of the lists compared here gives them.
+template <typename T>
+bool lacks_any(const std::vector<T> &from, const std::vector<T> &in)
 {
-    return std::ranges::any_of(from, [&](const T &item) {
-        return std::ranges::none_of(in, [&](const T &other) { return same(item, other); });
-    });
+    return !std::ranges::includes(in, from);
 }
 
 inline bool srv_differs(const resolved_service &before, const resolved_service &after)
@@ -47,16 +45,16 @@ inline change_flags removed_flags(const resolved_service &before, const resolved
 {
     return {srv_differs(before, after),
             !before.txt_entries.empty() && txt_changed(before, after),
-            lacks_any(before.ipv4_addresses, after.ipv4_addresses, std::equal_to<>{}),
-            lacks_any(before.ipv6_addresses, after.ipv6_addresses, std::equal_to<>{})};
+            lacks_any(before.ipv4_addresses, after.ipv4_addresses),
+            lacks_any(before.ipv6_addresses, after.ipv6_addresses)};
 }
 
 inline change_flags added_flags(const resolved_service &before, const resolved_service &after)
 {
     return {srv_differs(before, after),
             !after.txt_entries.empty() && txt_changed(before, after),
-            lacks_any(after.ipv4_addresses, before.ipv4_addresses, std::equal_to<>{}),
-            lacks_any(after.ipv6_addresses, before.ipv6_addresses, std::equal_to<>{})};
+            lacks_any(after.ipv4_addresses, before.ipv4_addresses),
+            lacks_any(after.ipv6_addresses, before.ipv6_addresses)};
 }
 
 inline void append_changes(std::vector<instance_change> &out, update_event event, const change_flags &flags)

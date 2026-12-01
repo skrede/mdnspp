@@ -22,6 +22,14 @@ struct published_instance
     dns_name target;
 };
 
+inline bool same_listed_state(const resolved_service &a, const resolved_service &b)
+{
+    return a.instance_name == b.instance_name && a.hostname == b.hostname && a.port == b.port &&
+           a.priority == b.priority && a.weight == b.weight && a.wire_ttl == b.wire_ttl &&
+           a.txt_entries == b.txt_entries && a.ipv4_addresses == b.ipv4_addresses &&
+           a.ipv6_addresses == b.ipv6_addresses;
+}
+
 class monitor_published
 {
 public:
@@ -52,10 +60,11 @@ public:
         auto it = m_instances.find(instance);
         if(it == m_instances.end())
             return;
+        const bool changed = !it->second.visible || !same_listed_state(it->second.last_known, service);
         move_target(it->second, service.hostname);
         it->second.last_known = std::move(service);
         it->second.visible = true;
-        m_changed = true;
+        m_changed = m_changed || changed;
     }
 
     // The listed state stays as the loss payload; only the pinned target follows the anchor SRV.

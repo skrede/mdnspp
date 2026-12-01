@@ -116,16 +116,19 @@ TEST_CASE("a TXT record that gains a key is a TXT-removed update then a TXT-adde
           std::vector<service_txt>{service_txt{"path", "/"}, service_txt{"v", "2"}});
 }
 
-TEST_CASE("a same-content refresh fires nothing but refreshes ttl_remaining", "[monitor_reconciler_updates]")
+TEST_CASE("a same-content refresh fires nothing and keeps the ttl_remaining of the last change",
+          "[monitor_reconciler_updates]")
 {
     reconcile_rig rig;
     rig.watch(service_type);
     rig.receive(full_instance());
+    auto before = rig.rec.snapshot();
 
     clock_type::advance(10s);
     rig.receive(full_instance());
 
     CHECK(rig.log == lines{found_line()});
+    CHECK(rig.rec.snapshot() == before);
     CHECK(rig.rec.services()[0].ttl_remaining == 120s);
 }
 

@@ -154,6 +154,22 @@ TEST_CASE("default_timer compute_next_timeout_ms clamps expired deadline to 0", 
     timer.cancel();
 }
 
+TEST_CASE("default_timer compute_next_timeout_ms rounds a sub-millisecond remainder up", "[native_timer]")
+{
+    mdnspp::default_context ctx;
+    mdnspp::default_timer timer{ctx};
+
+    timer.expires_after(10ms);
+    timer.async_wait([](std::error_code) {});
+    const auto deadline = timer.deadline();
+
+    CHECK(ctx.compute_next_timeout_ms(deadline - 500us) == 1);
+    CHECK(ctx.compute_next_timeout_ms(deadline - 1500us) == 2);
+    CHECK(ctx.compute_next_timeout_ms(deadline) == 0);
+
+    timer.cancel();
+}
+
 TEST_CASE("default_timer fire_if_expired is a no-op when no handler is pending", "[native_timer]")
 {
     mdnspp::default_context ctx;

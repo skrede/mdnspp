@@ -128,10 +128,17 @@ any:
 
 `step()` returns `true` if any work was done. `drain()` calls `step()` until
 the system reaches quiescence (no posted work, no expired timers, no pending
-packets).
+packets), or until `inproc_executor::max_drain_steps` (100000) steps have each
+done work. In that case `drain(std::error_code &ec)` sets
+`mdns_error::timeout` and `drain()` throws a `std::system_error` carrying it.
+Under `test_clock` time stands still during a drain, so a drain that does not
+settle means a handler keeps re-arming a timer that is already due or keeps
+posting work; the bound turns that hang into an error.
 
 `run()` loops `drain()` + `sleep_for(1ms)` until `stop()` is called. This
-models the same blocking-loop pattern as `default_context::run()`.
+models the same blocking-loop pattern as `default_context::run()`. It stops with
+the same error when a drain does not settle, and `run(std::error_code &ec)`
+reports it.
 
 **Threading.** `post()` and `stop()` may be called from any thread. A callable
 posted from another thread enters a mutex-protected ingress that the next

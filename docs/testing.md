@@ -229,7 +229,9 @@ Unit tests cover:
   another socket or closes its own during a multicast delivery
   (inproc_bus_reentrancy_test)
 - In-process harness: `advance_to_live` brings servers with one, three and five
-  probes live (inproc_harness_test)
+  probes live, and a drain that never settles (a timer re-armed at zero delay, a
+  callable that keeps posting itself) reports `mdns_error::timeout` instead of
+  hanging (inproc_harness_test)
 - Timer contract over the default, mock and in-process timers: `expires_after`
   and `cancel` complete a pending wait once with `operation_canceled` before
   they return, and its handler may re-arm or destroy the timer
@@ -287,7 +289,9 @@ and `inproc_executor<test_clock>` so tests can advance simulated time with
 - It holds a `scoped_test_clock`, so `test_clock` resets when the harness is
   built and again when it is destroyed.
 - `advance(d)` advances `test_clock` by `d`, then drains the executor to
-  quiescence (no posted work, no expired timer, no pending packet).
+  quiescence (no posted work, no expired timer, no pending packet). It fails
+  the test with a `std::system_error` (`mdns_error::timeout`) when the drain has
+  not settled after `max_drain_steps` steps.
 - `make_server`, `make_monitor`, `make_querier` and `make_observer` construct the
   `basic_*` peer on `inproc_test_policy` with the shared executor, forwarding the
   given options.

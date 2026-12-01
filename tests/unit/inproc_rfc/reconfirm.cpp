@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <vector>
+#include <utility>
 
 namespace {
 
@@ -41,12 +42,12 @@ struct crash_fixture
     live_server live;
     inproc_monitor monitor;
 
-    explicit crash_fixture(monitor_mode mode)
+    explicit crash_fixture(monitor_mode mode, mdns_options monitor_opts = fast_scheduler_opts())
         : h{}
         , record{}
         , live{h, make_service("Crash._http._tcp.local.", "_http._tcp.local.", "crash.local.", 9400),
                stops_without_goodbye(), fast_response_opts()}
-        , monitor{h.make_monitor(record_losses(mode, record), {}, fast_scheduler_opts())}
+        , monitor{h.make_monitor(record_losses(mode, record), {}, std::move(monitor_opts))}
     {
     }
 
@@ -103,4 +104,22 @@ TEST_CASE("a server stopped without goodbye is lost after its SRV TTL and the re
           "[inproc][rfc][reconfirm]")
 {
     check_lost_by_reconfirm(monitor_mode::discover);
+}
+
+TEST_CASE("a refresh point less than a millisecond ahead does not stall the executor in ttl_refresh mode",
+          "[inproc][rfc][reconfirm]")
+{
+    mdns_options monitor_opts = fast_scheduler_opts();
+    monitor_opts.refresh_jitter_pct = 0.0;
+    crash_fixture f{monitor_mode::ttl_refresh, std::move(monitor_opts)};
+    f.discover();
+    REQUIRE(f.record.found == 1);
+
+    f.stop_server();
+    test_clock::advance(500us);
+    for(int32_t step = 0; step < 20000 && f.record.reasons.empty(); ++step)
+        f.h.advance(1ms);
+
+    REQUIRE(f.record.reasons.size() == 1);
+    CHECK(f.record.reasons[0] == loss_reason::timeout);
 }

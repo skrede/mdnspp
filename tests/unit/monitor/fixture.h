@@ -15,7 +15,6 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
-#include <algorithm>
 #include <string_view>
 #include <initializer_list>
 
@@ -127,7 +126,13 @@ struct monitor_fixture
     {
         auto end = test_clock::now() + total;
         for(std::size_t step = 0; step < 100000 && test_clock::now() < end; ++step)
-            fire_after(std::max(timer().last_duration(), std::chrono::milliseconds{1}));
+        {
+            if(timer().has_pending())
+                fire_after(timer().last_duration());
+            else
+                test_clock::advance(end - test_clock::now());
+        }
+        REQUIRE(test_clock::now() >= end);
     }
 
     void tick_expired_after(std::chrono::milliseconds delay)

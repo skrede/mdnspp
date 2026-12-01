@@ -76,6 +76,25 @@ TEST_CASE("ttl_refresh: refresh query sent at 80% threshold in ttl_refresh mode"
     CHECK_FALSE(f.socket().sent_packets().empty());
 }
 
+TEST_CASE("ttl_refresh: a refresh point less than a millisecond ahead arms a one-millisecond wait",
+          "[monitor][ttl_refresh]")
+{
+    monitor_fixture f{found_options(mdnspp::monitor_mode::ttl_refresh),
+                      refresh_at_80(std::chrono::milliseconds{100000})};
+    f.watch_and_start({"_http._tcp.local"});
+
+    test_clock::advance(std::chrono::microseconds{500});
+    f.inject(make_ptr_packet("_http._tcp.local", "Sub._http._tcp.local", "sub.local", "1.1.1.1", /*ttl=*/100));
+    test_clock::advance(std::chrono::microseconds{79999500});
+    f.fire();
+    CHECK(f.timer().last_duration() == std::chrono::milliseconds{1});
+
+    f.socket().clear_sent();
+    f.fire_after(f.timer().last_duration());
+    REQUIRE(f.socket().sent_packets().size() == 1);
+    CHECK(static_cast<uint8_t>(f.socket().sent_packets()[0].data[5]) == 0x04);
+}
+
 TEST_CASE("per-watch scheduling: a TTL-refresh fire point does not trigger PTR queries",
           "[monitor][scheduler][per-watch]")
 {

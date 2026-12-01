@@ -94,7 +94,7 @@ public:
         auto wakeup = m_schedule.next_wakeup(m_opts.mode, now);
         if(auto due = m_due_cb(); due && *due < wakeup)
             wakeup = *due;
-        auto delay = std::chrono::duration_cast<std::chrono::milliseconds>(wakeup - now);
+        auto delay = std::chrono::ceil<std::chrono::milliseconds>(wakeup - now);
         if(delay.count() < 0)
             delay = std::chrono::milliseconds{0};
 

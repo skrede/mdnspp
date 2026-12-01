@@ -7,13 +7,17 @@
 
 #include "mdnspp/detail/compat.h"
 
+#include "mdnspp/mdns_error.h"
+
 #include <deque>
 #include <atomic>
 #include <chrono>
 #include <thread>
 #include <vector>
+#include <cstddef>
 #include <algorithm>
 #include <functional>
+#include <system_error>
 
 namespace mdnspp::inproc {
 
@@ -30,6 +34,8 @@ template <typename Clock = std::chrono::steady_clock>
 class inproc_executor
 {
 public:
+    static constexpr std::size_t max_drain_steps = 100000;
+
     explicit inproc_executor(inproc_bus<Clock> &bus)
         : m_bus(bus)
         , m_stopped{false}
@@ -75,20 +81,46 @@ public:
         return false;
     }
 
-    void drain()
+    void drain(std::error_code &ec)
     {
+        ec.clear();
+        std::size_t steps = 0;
         while(step())
         {
+            if(++steps == max_drain_steps)
+            {
+                ec = make_error_code(mdns_error::timeout);
+                return;
+            }
+        }
+    }
+
+    void drain()
+    {
+        std::error_code ec;
+        drain(ec);
+        if(ec)
+            throw std::system_error(ec, "mdnspp::inproc::inproc_executor::drain");
+    }
+
+    void run(std::error_code &ec)
+    {
+        ec.clear();
+        while(!m_stopped.load(std::memory_order_acquire))
+        {
+            drain(ec);
+            if(ec)
+                return;
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
         }
     }
 
     void run()
     {
-        while(!m_stopped.load(std::memory_order_acquire))
-        {
-            drain();
-            std::this_thread::sleep_for(std::chrono::milliseconds{1});
-        }
+        std::error_code ec;
+        run(ec);
+        if(ec)
+            throw std::system_error(ec, "mdnspp::inproc::inproc_executor::run");
     }
 
     void stop()

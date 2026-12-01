@@ -104,7 +104,7 @@ inline int default_context::compute_next_timeout_ms(std::chrono::steady_clock::t
         if(!t->has_pending())
             continue;
 
-        const auto diff = std::chrono::duration_cast<std::chrono::milliseconds>(
+        const auto diff = std::chrono::ceil<std::chrono::milliseconds>(
             t->deadline() - now);
 
         const int64_t raw = diff.count();

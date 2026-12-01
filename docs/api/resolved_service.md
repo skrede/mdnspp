@@ -62,7 +62,7 @@ Free function that correlates a flat sequence of mDNS records into `resolved_ser
 
 **Instances.** An instance is listed when a PTR record names it, or when an SRV record is owned by it. Listing an instance from an SRV record alone is a library choice for hand-collected records, not an RFC requirement. A PTR goodbye that names the instance suppresses that SRV-only listing. The result is sorted by instance name.
 
-**Goodbyes.** A record with a TTL of zero is a goodbye. RFC 6762 §10.1: "giving the same resource record name, rrtype, rrclass, and rdata, but an RR TTL of zero." A span has no arrival time, so a goodbye removes every record that is equal to it in name, type, class and data, wherever either of them sits in the sequence. A goodbye that equals no record changes nothing. Records built by hand must carry their TTL: the `ttl` of a record defaults to zero, so a record without one is a goodbye and resolves to nothing.
+**Goodbyes.** A record with a TTL of zero is a goodbye. RFC 6762 §10.1: "giving the same resource record name, rrtype, rrclass, and rdata, but an RR TTL of zero." A span has no arrival time, so a goodbye removes every record that is equal to it in name, type, class and data, wherever either of them sits in the sequence. A goodbye that equals no record changes nothing. A goodbye is always an explicit TTL of zero: a record built by hand without a TTL carries the RFC 6762 §10 default (120 seconds for SRV, A and AAAA records, 4500 seconds for PTR and TXT records, see [records](records.md)) and resolves like any live record.
 
 **Fields.**
 

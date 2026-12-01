@@ -84,11 +84,12 @@ TEST_CASE("an empty span and a lone address give no services", "[resolver_goodby
     CHECK(aggregate(std::vector<mdns_record_variant>{a_record("host.local", "192.0.2.10", 120)}).empty());
 }
 
-TEST_CASE("a hand-built PTR with the default TTL is a goodbye and lists nothing", "[resolver_goodbye]")
+TEST_CASE("a hand-built PTR with an explicit TTL of zero is a goodbye and lists nothing", "[resolver_goodbye]")
 {
     record_ptr ptr;
     ptr.name = type;
     ptr.ptr_name = alpha;
+    ptr.ttl = 0;
 
     CHECK(aggregate(std::vector<mdns_record_variant>{ptr}).empty());
 }

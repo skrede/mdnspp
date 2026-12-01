@@ -38,11 +38,20 @@ the same common fields:
 | Field | Type | Description |
 |-------|------|-------------|
 | `name` | `dns_name` | Owner name of the record. |
-| `ttl` | `uint32_t` | TTL from the wire, in seconds. Defaults to 0, which is a goodbye (RFC 6762 §10.1); a record built by hand must carry its TTL, or `aggregate()` and the record cache treat it as a goodbye. |
+| `ttl` | `uint32_t` | TTL in seconds; parsed records carry the TTL from the wire, including 0. A record built by hand defaults to the recommended value of RFC 6762 §10 (see below). A TTL of 0 is a goodbye (RFC 6762 §10.1) and must be set explicitly. |
 | `rclass` | `dns_class` | Record class with the cache-flush bit removed. |
 | `length` | `uint32_t` | RDLENGTH from the wire. |
 | `sender_address` | `std::string` | Address of the host that sent the packet. |
 | `cache_flush` | `bool` | The cache-flush bit of the class field (RFC 6762 §10.2). |
+
+Default TTLs. RFC 6762 §10: "As a general rule, the recommended TTL value for Multicast DNS resource records with a host name as the resource record's name (e.g., A, AAAA, HINFO) or a host name contained within the resource record's rdata (e.g., SRV, reverse mapping PTR record) SHOULD be 120 seconds. The recommended TTL value for other Multicast DNS resource records is 75 minutes."
+
+| Struct | Default `ttl` |
+|--------|---------------|
+| `record_srv`, `record_a`, `record_aaaa` | 120 |
+| `record_ptr`, `record_txt` | 4500 (75 minutes) |
+
+A record built without a TTL is therefore a live record, never a goodbye. `record_ptr` serves both DNS-SD PTR records and reverse-mapping PTR records; its default is the DNS-SD value, so a hand-built reverse-mapping PTR sets `ttl = 120` itself.
 
 Type-specific fields:
 

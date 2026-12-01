@@ -23,12 +23,13 @@ struct service_txt
     bool operator==(const service_txt &) const = default;
 };
 
+// Default TTLs follow RFC 6762 section 10: 120 s for host name records, 75 minutes (4500 s) otherwise.
 struct record_ptr
 {
     static constexpr dns_type rtype = dns_type::ptr;
 
     dns_name name;
-    uint32_t ttl{0};
+    uint32_t ttl{4500};
     dns_class rclass{dns_class::none};
     uint32_t length{0};
     std::string sender_address;
@@ -43,7 +44,7 @@ struct record_srv
     static constexpr dns_type rtype = dns_type::srv;
 
     dns_name name;
-    uint32_t ttl{0};
+    uint32_t ttl{120};
     dns_class rclass{dns_class::none};
     uint32_t length{0};
     std::string sender_address;
@@ -61,7 +62,7 @@ struct record_a
     static constexpr dns_type rtype = dns_type::a;
 
     dns_name name;
-    uint32_t ttl{0};
+    uint32_t ttl{120};
     dns_class rclass{dns_class::none};
     uint32_t length{0};
     std::string sender_address;
@@ -76,7 +77,7 @@ struct record_aaaa
     static constexpr dns_type rtype = dns_type::aaaa;
 
     dns_name name;
-    uint32_t ttl{0};
+    uint32_t ttl{120};
     dns_class rclass{dns_class::none};
     uint32_t length{0};
     std::string sender_address;
@@ -91,7 +92,7 @@ struct record_txt
     static constexpr dns_type rtype = dns_type::txt;
 
     dns_name name;
-    uint32_t ttl{0};
+    uint32_t ttl{4500};
     dns_class rclass{dns_class::none};
     uint32_t length{0};
     std::string sender_address;

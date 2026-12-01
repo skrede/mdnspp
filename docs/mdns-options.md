@@ -1,12 +1,12 @@
 # mDNS Options
 
-> **Warning: The defaults in `mdns_options` follow RFC 6762 where it specifies a
-> value; `receive_ttl_minimum` and `unknown_ttl_policy` are hardening beyond the
-> RFC. This struct exists for non-standard mDNS use cases such as traffic
-> isolation, custom namespaces, embedded environments, and testing. Changing a
-> field that follows the RFC means deviating from RFC 6762 and may break
-> interoperability with standard mDNS implementations (Apple Bonjour, Avahi,
-> Windows mDNS, etc.).**
+> **Warning: The defaults in `mdns_options` follow RFC 6762 where it specifies or
+> recommends a value; `receive_ttl_minimum` and `unknown_ttl_policy` are hardening
+> beyond the RFC. This struct exists for non-standard mDNS use cases such as
+> traffic isolation, custom namespaces, embedded environments, and testing.
+> Changing a field that follows the RFC can mean departing from an RFC 6762
+> requirement or recommendation and may break interoperability with standard mDNS
+> implementations (Apple Bonjour, Avahi, Windows mDNS, etc.).**
 
 ## Primer
 
@@ -16,13 +16,14 @@ refresh queries fire, how long to wait for truncated-response packets, the
 receive-side IP TTL threshold for responses, and how long unicast replies to a
 QU question are accepted.
 
-Fields default to the values RFC 6762 specifies, except the two hardening fields named
-above. Use designated initializers to override specific fields:
+Fields default to the values RFC 6762 specifies or recommends, except the two
+hardening fields named above and the library's own bounds such as `tc_wait_cap`. Use
+designated initializers to override specific fields:
 
 ```cpp
 #include <mdnspp/mdns_options.h>
 
-// All RFC defaults (equivalent to not passing mdns_options at all)
+// All defaults (equivalent to not passing mdns_options at all)
 mdnspp::mdns_options opts{};
 
 // Override only the fields you need
@@ -72,11 +73,14 @@ discovery queries.
 | **RFC section** | 6762 §5.2 |
 
 The first re-query fires at this interval after the initial query burst. Each
-subsequent re-query doubles the interval until `max_interval` is reached.
+subsequent re-query doubles the interval until `max_interval` is reached. RFC 6762
+§5.2 requires at least one second between the first two queries (MUST); the library
+accepts any positive value, so a smaller one departs from the RFC.
 
-Risk of changing: Reducing below 1 s may produce excessive query traffic on
-busy networks and may be treated as a query storm by other mDNS implementations.
-Increasing delays the first re-query and slows rediscovery after the initial pass.
+Risk of changing: Reducing below 1 s departs from that MUST and may produce
+excessive query traffic on busy networks and may be treated as a query storm by
+other mDNS implementations. Increasing delays the first re-query and slows
+rediscovery after the initial pass.
 
 #### max_interval
 
@@ -87,7 +91,9 @@ Increasing delays the first re-query and slows rediscovery after the initial pas
 | **RFC section** | 6762 §5.2 |
 
 The exponential backoff interval is capped at this value. Once reached, the
-monitor sends one query per `max_interval` indefinitely (until stopped).
+monitor sends one query per `max_interval` indefinitely (until stopped). RFC 6762
+§5.2 allows a querier to cap the interval at 60 minutes (MAY); the one-hour default
+is that cap, and a lower bound is a library choice.
 
 Risk of changing: Reducing to seconds or minutes is appropriate for networks
 with rapid service churn &mdash; the monitor will re-query more frequently at
@@ -103,11 +109,15 @@ done when the extra traffic is acceptable.
 | **RFC section** | 6762 §5.2 |
 
 Applied to the current backoff interval on each step: `next = min(current * multiplier, max_interval)`.
+RFC 6762 §5.2 requires the intervals to increase by at least a factor of two
+(MUST); the library accepts any value of 1.0 or more, so a factor below 2.0 departs
+from the RFC.
 
-Risk of changing: Values below 1.0 cause the interval to shrink each step,
-leading to unbounded query storms. Values much larger than 2.0 reach
-`max_interval` in very few steps, making the backoff effectively binary (one
-fast burst then one slow rate).
+Risk of changing: Validation rejects values below 1.0, which would shrink the
+interval each step. Values between 1.0 and 2.0 depart from the MUST and send more
+queries than the RFC allows. Values much larger than 2.0 reach `max_interval` in
+very few steps, making the backoff effectively binary (one fast burst then one
+slow rate).
 
 ---
 
@@ -127,7 +137,9 @@ known services alive before their records expire.
 Each value is a fraction of the wire TTL. When that fraction of the record's
 lifetime has elapsed since insertion, a refresh query is sent. The schedule
 covers the last 20% of the TTL window by default, giving four attempts before
-expiry. Values must lie in (0, 1) and be strictly increasing; construction
+expiry. The default is the strategy RFC 6762 §5.2 recommends (a query at 80%, 85%,
+90% and 95% of the record lifetime); the RFC words it as a recommendation, not a
+MUST. Values must lie in (0, 1) and be strictly increasing; construction
 fails with `std::errc::invalid_argument` otherwise.
 
 The service monitor keeps one schedule per tracked service instance and
@@ -163,7 +175,8 @@ mdnspp::mdns_options opts{
 
 A uniform random offset in `[0, wire_ttl * refresh_jitter_pct]` is added to
 each threshold-derived fire point to desynchronize simultaneous queriers on the
-same network segment.
+same network segment. RFC 6762 §5.2 recommends a random variation of 2% of the
+record TTL (lowercase "should"); disabling it is a library choice.
 
 Risk of changing: Setting to `0.0` disables jitter entirely, which may cause
 query storms when many nodes monitor the same records and all refresh at the
@@ -199,7 +212,7 @@ the wait: its contents join the sequence and the sequence is answered at once
 (unique records immediately, shared records after the 20-120 ms response
 delay). The sequence is answered for the questions of its packets.
 
-RFC 6762 §6 recommends the 400-500 ms wait with a SHOULD, so it is
+RFC 6762 §6 says responders SHOULD wait 400-500 ms, so it is
 configurable. See [TC handling](rfc/tc-handling.md) for the behavior in full.
 
 Risk of changing: Reducing `tc_wait_min` below 400 ms may cause the server to
@@ -302,7 +315,8 @@ for platform extraction capabilities.
 | **Default** | `2s` |
 | **RFC section** | RFC 6762 §6 |
 
-A response sent to a unicast address is accepted only if a record of its answer
+The two seconds are the example RFC 6762 §6 gives ("e.g., sent within the last two
+seconds"), not a fixed requirement. A response sent to a unicast address is accepted only if a record of its answer
 section answers a question this peer sent with the unicast-response (QU) bit
 within the window. Queriers and service discovery started with
 `response_mode::unicast`, and service server probes, record their QU
@@ -320,8 +334,8 @@ reply to a probe. See [qu_response_window](api/options/qu_response_window_in_mdn
 
 ```cpp
 mdnspp::mdns_options opts{
-    // Tighter backoff for a fast-changing environment
-    .initial_interval = std::chrono::milliseconds{500},
+    // A lower ceiling than the RFC's 60 minute cap, for a fast-changing environment
+    .initial_interval = std::chrono::seconds{1},
     .max_interval     = std::chrono::seconds{30},
 
     // Single refresh attempt at 90%

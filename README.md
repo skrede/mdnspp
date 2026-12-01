@@ -15,11 +15,11 @@
 - **Standalone native networking** &mdash; no external dependencies for the default policy.
 - **Network interface selection** &mdash; run mDNS services on any NIC or bind to a specific NIC.
 - **Multi-NIC orchestration** &mdash; `nic_group` and `dynamic_nic_group` manage peer instances across all active interfaces automatically; `nic_monitor` detects interface changes at runtime (the macOS and Windows notification backends use system threads, marshalled onto your executor).
-- **Receive-side TTL verification** &mdash; RFC 6762 §11 enforcement via `recv_metadata::ttl` with platform-native extraction (`IP_RECVTTL`, `IP_PKTINFO`, `WSARecvMsg`).
+- **Receive-side TTL verification** &mdash; an optional hardening check on the IP TTL of responses (RFC 6762 §11 only asks responders to send TTL 255) via `recv_metadata::ttl` with platform-native extraction (`IP_RECVTTL`, `IP_PKTINFO`, `WSARecvMsg`).
 - **Thread-safe service updates** &mdash; safely modify the records of a running mDNS service server from any thread.
 - **Policy-based architecture** &mdash; swap socket/timer/executor implementations at compile time.
 - **Optional ASIO support** &mdash; networking and completion token support (callbacks, futures, coroutines, and deferred operations), with per-operation cancellation via cancellation slots (`asio::cancel_after`).
-- **[RFC 6762](https://datatracker.ietf.org/doc/html/rfc6762)/[6763](https://datatracker.ietf.org/doc/html/rfc6763) compliance** &mdash; probing, goodbye packets, known-answer suppression, traffic reduction, and [DNS-SD](docs/rfc/README.md).
+- **[RFC 6762](https://datatracker.ietf.org/doc/html/rfc6762)/[6763](https://datatracker.ietf.org/doc/html/rfc6763) conformance** &mdash; probing, goodbye packets, known-answer suppression, traffic reduction, and [DNS-SD](docs/rfc/README.md); the [status table](docs/rfc/README.md) lists what is implemented, partial and missing.
 
 ## Quick Start
 

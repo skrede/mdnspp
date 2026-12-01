@@ -11,8 +11,8 @@ are implemented and which remain pending.
 | RFC Section | Feature | Status | Documentation |
 |-------------|---------|--------|---------------|
 | 5.2 | Initial query delay (20–120 ms random) | `[x]` | [traffic-reduction.md](traffic-reduction.md) |
-| 5.2 | Continuous query backoff (1 s → 60 min) | `[x]` | [query-backoff.md](query-backoff.md) |
-| 5.2 | TTL refresh queries (80/85/90/95%) | `[x]` | [query-backoff.md](query-backoff.md) |
+| 5.2 | Continuous query backoff (first interval at least 1 s, each interval at least doubling; 60 min cap) | `[x]` | [query-backoff.md](query-backoff.md) |
+| 5.2 | TTL refresh queries (80/85/90/95%, the recommended strategy) | `[x]` | [query-backoff.md](query-backoff.md) |
 | 5.4 | QU/QM response routing (incl. quarter-TTL multicast rule) | `[x]` | [quqm-routing.md](quqm-routing.md) |
 | 5.5 | Direct unicast queries: "responders SHOULD check that the source address in the query packet matches the local subnet for that link (or, in the case of IPv6, the source address has an on-link prefix) and silently ignore the packet if not." | `[x]` | A query sent to a unicast address from a source outside the on-link prefixes of the receiving interface is dropped. A query whose destination is unknown is always kept, so a legacy querier (6.7) is never left without its reply. In-process transports are exempt |
 | 6 | TC delay: "In the case where the query has the TC (truncated) bit set, indicating that subsequent Known-Answer packets will follow, responders SHOULD delay their responses by a random amount of time selected with uniform random distribution in the range 400-500 ms, to allow enough time for all the Known-Answer packets to arrive, as described in Section 7.2, "Multipacket Known-Answer Suppression"." | `[x]` | The service server holds a query with the TC bit set, with the questions and known answers of its continuation packets, and answers once a wait drawn from `tc_wait_min` to `tc_wait_max` (400 ms to 500 ms by default) has passed. A SHOULD, so both bounds are configurable: [tc-handling.md](tc-handling.md) |
@@ -35,11 +35,11 @@ are implemented and which remain pending.
 | 8.2.1 | Simultaneous probe tiebreaking | `[x]` | [probing.md](probing.md): uncompressed record-set comparison, identical sets are not a conflict |
 | 8.3 | Announcing (configurable burst) | `[x]` | [probing.md](probing.md) |
 | 9 | Post-probe conflict detection (re-probe/rename while live) | `[x]` | [probing.md](probing.md) |
-| 10 | Record TTL defaults (4500 s; 120 s for host-name-containing records) | `[x]` | [service_options](../api/service_options.md) |
+| 10 | Recommended record TTLs as defaults (4500 s; 120 s for host-name-containing records) | `[x]` | [service_options](../api/service_options.md) |
 | 10.1 | Goodbye packets (TTL=0): sent on shutdown; a received goodbye only shortens a cached record, to one second | `[x]` | [goodbye.md](goodbye.md) |
 | 10.2 | Cache-flush bit: any sender, records received more than one second ago, fixed one-second deadline | `[x]` | [cache-flush.md](cache-flush.md) |
 | 10.2 | Cache-flush scope: name, rrtype and rrclass | `[x]` | [record-cache.md](../record-cache.md): records of another class are not flushed |
-| 10.4 | Reconfirm: two or more queries, flush after ten seconds without an answer | `[x]` | [service_monitor](../api/service_monitor.md#expiry-and-reconfirm): started when a published instance's SRV expires by TTL while its PTR stays (`ttl_refresh` and `discover`) |
+| 10.4 | Reconfirm: two or more queries, flush after ten seconds without an answer | `[x]` | [service_monitor](../api/service_monitor.md#expiry-and-reconfirm): started when a published instance's SRV expires by TTL while its PTR stays (`ttl_refresh` and `discover`); the section asks for it when a client finds a record stale, so that trigger is a library choice |
 | 10.5 | Passive Observation Of Failures (POOF) | `[ ]` | Not implemented |
 | 11 | Multicast TTL 255 | `[x]` | [socket-options.md](../socket-options.md) |
 | 11 | Receive-side IP TTL check on responses (hardening, no RFC rule; section 11 has only the send-side SHOULD) | `[x]` | [receive-ttl.md](receive-ttl.md) -- [recv_metadata](../api/recv_metadata.md) |

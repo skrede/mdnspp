@@ -12,7 +12,7 @@ configurable. Without the wait, the responder would answer with records the
 querier already holds.
 
 **RFC Reference:** RFC 6762 section 6 (responder delay on TC queries),
-section 7.2 (multi-packet known-answer lists), section 15 (association by
+section 7.2 (multi-packet known-answer lists), section 15.2 (association by
 source address), section 18.5 (TC bit semantics)
 
 ## Example
@@ -86,7 +86,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | State discard on leaving the live state | A rename, a re-probe and a stop discard every pending sequence and cancel its timer |
 | Implemented | `on_tc_continuation` and `on_query` | Both fire once per sequence in which a question matches a record of the service, `on_tc_continuation` first; a sequence of only enumeration or subtype questions is answered without either |
 | Implemented | Querier-side TC splitting (section 7.2) | The service monitor splits every query whose known answers exceed `max_query_payload` (PTR queries, instance and refresh queries, follow-ups): each packet but the last of a chain sets TC; continuation packets carry no questions |
-| Implemented | Querier-side continuation timing (section 7.2) | A continuation follows its truncated packet after `tc_continuation_delay`, zero by default, which sends it back to back; independent question packets are never delayed |
+| Implemented | Querier-side continuation timing (section 7.2) | A continuation follows its truncated packet after `tc_continuation_delay`, zero by default, which sends it back to back as the section 7.2 MUST (immediately) asks; a non-zero delay is a library choice, and independent question packets are never delayed |
 
 ## In-Depth
 
@@ -101,7 +101,7 @@ state and no timer exist for it. The first packet draws a wait from
 Every further packet from the same source joins the sequence, whether or not
 it carries questions: its questions are added to the set, and its known
 answers to the retained ones. A packet with the TC bit set that the sequence
-retains also extends the deadline, as section 7.2 asks:
+retains also extends the deadline, as section 7.2 says a responder SHOULD do:
 
 > If the responder receives additional Known-Answer packets with the TC bit set, it SHOULD extend the delay as necessary to ensure a pause of 400-500 ms after the last such packet before it sends its answer.
 
@@ -157,7 +157,8 @@ question repeated in several packets yields one copy of each record. The type
 The response timing is the immediate path's: unique records are sent at once
 and shared records (PTR) wait for the random response delay of 20-120 ms. The
 400-500 ms wait is therefore added to the response delay, not substituted for
-it.
+it. Section 6 gives both delays as SHOULDs without saying whether they add up, so
+adding them is a library choice.
 
 Known-answer suppression uses the Answer-section records of class IN from the
 retained packets, with `tc_suppression_fraction` as the TTL threshold, the
@@ -230,7 +231,7 @@ sweep, are sent together.
 
 ### Endpoint key
 
-Section 15 says how a responder pairs the packets of a sequence:
+Section 15.2 says how a responder pairs the packets of a sequence:
 
 > Multicast DNS responders associate the initial truncated query with its continuation packets by examining the source IP address in each packet.
 

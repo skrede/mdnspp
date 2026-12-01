@@ -16,7 +16,7 @@ This field applies to the standard multicast query path. The TC accumulation pat
 
 ## Why
 
-The default of `0.5` directly implements the RFC requirement: "A Multicast DNS querier SHOULD plan to issue a query at 80% of the record lifetime, and then if no answer is received, at 85% of the record lifetime, and then 90%, and then 95%." Records at or above half their TTL are considered sufficiently fresh.
+The default of `0.5` is the threshold of the RFC 6762 §7.1 requirement: "A Multicast DNS responder MUST NOT answer a Multicast DNS query if the answer it would give is already included in the Answer Section with an RR TTL at least half the correct value." Records at or above half their TTL are considered sufficiently fresh; another fraction is a library choice.
 
 Reasons to adjust:
 

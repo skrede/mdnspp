@@ -6,7 +6,7 @@ silence timeout, `service_monitor` runs indefinitely: it fires callbacks when
 services appear, change, or disappear, and maintains a live snapshot of all
 currently-resolved services.
 
-The monitor handles RFC 6762-compliant exponential backoff querying, TTL
+The monitor handles exponential backoff querying (RFC 6762 section 5.2), TTL
 refresh, and loss detection (PTR goodbye, PTR expiry and reconfirm of a
 vanished SRV record) automatically. No polling or manual re-querying is
 required.
@@ -93,7 +93,7 @@ The `mode` field in `monitor_options` controls how the monitor issues queries.
 
 | Mode | Queries sent | Use case |
 |------|-------------|----------|
-| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries + reconfirm + follow-up queries | Full RFC 6762 continuous discovery |
+| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries + reconfirm + follow-up queries | Continuous querying as in RFC 6762 section 5.2 |
 | `ttl_refresh` | TTL refresh queries + reconfirm + follow-up queries (no initial burst) | Keep known services alive; do not actively hunt for new ones |
 | `observe` | None | Passive listener; rely entirely on overheard multicast traffic |
 
@@ -183,8 +183,10 @@ processed, reported as `removed` then `added`), why the records of one packet
 give the same result in any order (across packets the monitor follows arrival time), and why a flush, a replacement or an
 eviction never reports a false loss. When several SRV records are cached for
 one instance, the lowest priority wins, then the highest weight, then the
-lowest target, then the lowest port; the service reports that SRV record's
-`priority` and `weight`, and the addresses of its target only. One TXT record
+lowest target, then the lowest port (a deterministic library choice; RFC 6763
+section 5 selects among equal priorities randomly in proportion to weight); the
+service reports that SRV record's `priority` and `weight`, and the addresses of its
+target only. One TXT record
 is used whole, never merged with another. `aggregate()` and `async_browse` use
 the same rules and treat the records they collect as one snapshot, in which a goodbye wins wherever it sits and the
 order of the records does not matter (see
@@ -212,7 +214,9 @@ Expired records are removed by a sweep that runs at least once a second, so a
 loss or an SRV removal is reported at most about a second after the record's
 deadline. A responder that disappears without a goodbye keeps its PTR cached
 for the PTR's whole TTL, so in `ttl_refresh` and `discover` mode the monitor
-reconfirms (RFC 6762 section 10.4): when the SRV record of a published
+reconfirms (RFC 6762 section 10.4 asks for two or more queries and a flush after ten
+seconds without a response; starting when an SRV record expires and the schedule are
+library choices): when the SRV record of a published
 instance expires by TTL while its PTR is still cached, PTR queries go out when
 the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with
 `loss_reason::timeout` ten seconds after the start unless a PTR answer, a
@@ -243,15 +247,17 @@ for an evicted SRV, TXT or address record wait for the deadline; see
 In `discover` mode the first PTR query for each watched type waits a random
 delay drawn from [`mdns_options::response_delay_min`, `response_delay_max`]
 (20 to 120 ms by default). The monitor then re-queries on an exponentially
-increasing schedule per RFC 6762 section 5.2:
+increasing schedule per RFC 6762 section 5.2, which requires at least one second
+between the first two queries and an increase by at least a factor of two (both
+MUST):
 
 - First re-query at `mdns_options::initial_interval` (default 1 s)
 - Each subsequent interval doubles (multiplier 2.0) until capped at
-  `mdns_options::max_interval` (default 1 hour)
+  `mdns_options::max_interval` (default 1 hour, the cap the section allows with a MAY)
 
 In `discover` and `ttl_refresh` modes, each newly-resolved service's SRV
 record TTL is tracked. Refresh queries are sent at 80%, 85%, 90%, and 95% of
-the wire TTL to prevent expiry; each one asks for the SRV and TXT of the
+the wire TTL to prevent expiry (the strategy RFC 6762 section 5.2 recommends); each one asks for the SRV and TXT of the
 instance and the A and AAAA of its SRV target, with the cached records above
 half their TTL as known answers. An instance tracked through
 `query_service_instance()` without a PTR is refreshed the same way. Thresholds
@@ -263,7 +269,7 @@ See [mDNS Options](mdns-options.md) for tuning details.
 ### Follow-up queries
 
 A responder may leave out the records that complete an instance, and RFC 6763
-section 12 requires a client to ask for what it needs (see
+section 12 requires a client to function without them by asking for what it needs (see
 [DNS-SD resolution](rfc/dns-sd.md#clients-work-without-additional-records-section-12)).
 In `discover` and `ttl_refresh` mode the monitor does so after each response:
 the SRV record of an instance a watched type's PTR names but that has none, its
@@ -271,7 +277,8 @@ TXT record when it has none (also for an otherwise complete instance), and the
 A and AAAA records of an SRV target without a cached address, never of the
 instance name. The first question goes out after the first-query delay, the next
 ones 1 s, 2 s and 4 s later, each question at most four times; due questions
-share packets and carry known answers, and at most 256 questions are pending. A
+share packets and carry known answers, and at most 256 questions are pending (the
+send count and the cap are library choices, not RFC values). A
 question that nobody answers is given up silently. `observe` mode sends no
 follow-up queries. The details and the pacing are in
 [service_monitor](api/service_monitor.md#follow-up-queries) and

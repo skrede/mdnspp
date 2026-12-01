@@ -101,7 +101,7 @@ See also: [examples/service_discovery/](../../examples/service_discovery/)
 | Implemented | Clients work without additional records (section 12) | Follow-up queries in the monitor (`discover` and `ttl_refresh`) and in `async_browse` for the SRV, TXT and address records a responder left out |
 | Library choice | Listing an instance named only by an SRV record | `aggregate()` and `async_browse` list it; the monitor lists an instance only with an SRV and an address. Not an RFC requirement |
 | Library choice | Follow-up send count and cap | A question is sent at most four times and at most 256 questions are pending. The spacing (first-query delay, then 1 s, 2 s and 4 s) follows the intervals of RFC 6762 section 5.2; the counts do not come from an RFC |
-| Implemented | Configurable per-record TTL | `service_options` per-type TTLs (`ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`); defaults follow RFC 6762 §10 (4500 s; 120 s for host-name-containing records) |
+| Implemented | Configurable per-record TTL | `service_options` per-type TTLs (`ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`); defaults are the TTLs RFC 6762 §10 recommends (SHOULD 120 s for records that carry a host name; 75 minutes, 4500 s, for the others) |
 
 ## In-Depth
 
@@ -175,7 +175,9 @@ listed once its SRV record and an address of the target are cached, and followed
 up like a browsed one. Until a PTR record names the instance its SRV record
 stands in for the PTR: an SRV goodbye or expiry ends it, after an SRV reconfirm
 in `discover` and `ttl_refresh` mode. A name nobody answers is given up silently
-after its follow-up questions. See
+after its follow-up questions. The SRV stand-in, its reconfirm and the silent
+give-up are library choices; RFC 6763 sections 4.2 and 5 ask only for the SRV and
+TXT query. See
 [service_monitor](../api/service_monitor.md#query_service_instance).
 
 ### One derivation for every resolver
@@ -197,14 +199,17 @@ browse treat their collected records as one snapshot:
   [TXT records](txt-records.md)).
 - A record with a TTL of zero is a goodbye (RFC 6762 section 10.1). Inside one
   packet or one snapshot (`aggregate()`, a browse) a goodbye wins over its record
-  wherever it sits; across packets the monitor follows arrival time.
+  wherever it sits; across packets the monitor follows arrival time. The RFC says
+  nothing about the order of records inside a packet, so that rule is a library
+  choice.
 
 The section 5 sentence on priority and weight, which the anchor rule follows:
 
 > In the event that more than one SRV is returned, clients MUST correctly interpret the priority and weight fields -- i.e., lower-numbered priority servers should be used in preference to higher-numbered priority servers, and servers with equal priority should be selected randomly in proportion to their relative weights.  However, in the overwhelmingly common case, a single advertised DNS-SD service instance is described by exactly one SRV record, and in this common case the priority and weight fields of the SRV record SHOULD both be set to zero.
 
-The anchor is a deterministic choice of one SRV record. Selecting among equal
-weights randomly, and trying the other SRV records when the anchor fails to
+The anchor is a deterministic library choice of one SRV record, where the RFC
+selects among equal priorities randomly in proportion to weight. Selecting among
+equal weights randomly, and trying the other SRV records when the anchor fails to
 connect, is left to the caller, who connects.
 
 ### Partial and complete instances
@@ -224,8 +229,9 @@ always one a client can connect to.
 
 ### Clients work without additional records (section 12)
 
-A responder should include the SRV, TXT and address records of an instance next
-to its PTR record, and need not:
+RFC 6763 section 12 recommends that a responder include the SRV, TXT and address
+records of an instance next to its PTR record (SHOULD), and does not require it of
+a responder:
 
 > Clients MUST be capable of functioning correctly with DNS servers (and Multicast DNS Responders) that fail to generate these additional records automatically, by issuing subsequent queries for any further record(s) they require.  The additional-record generation rules in this section are RECOMMENDED for improving network efficiency, but are not required for correctness.
 
@@ -251,9 +257,9 @@ records as known answers (RFC 6762 section 7.1); those of a browse carry none. S
 latest 30 seconds (`query_options::max_duration`) after it started even while relevant responses keep arriving; all
 three are library choices, not RFC requirements.
 
-Records are not authenticated (section 12: "it is the client's responsibility to
-determine whether or not to trust them"): any host on the link can answer a
-question, and the cache of a monitor is bounded. The `mdnspp-encrypt` policy (`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay window), used with `encrypt_options::accept_cleartext = false`, drops records from hosts that do not hold the key; it does not protect against a host that holds the key, nor while `accept_cleartext` is enabled (see the [threat model](../encrypt/threat-model.md)).
+Records are not authenticated. Section 12 says of additional records that "it is
+the client's responsibility to determine whether or not to trust them"; any host
+on the link can answer a question, and the cache of a monitor is bounded. The `mdnspp-encrypt` policy (`encrypted_policy<P>` with a pre-shared key, in encrypted or auth-only mode, with a replay window), used with `encrypt_options::accept_cleartext = false`, drops records from hosts that do not hold the key; it does not protect against a host that holds the key, nor while `accept_cleartext` is enabled (see the [threat model](../encrypt/threat-model.md)).
 
 ## See Also
 

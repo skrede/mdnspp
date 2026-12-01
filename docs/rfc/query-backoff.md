@@ -1,18 +1,22 @@
 # Continuous Querying and Backoff
 
 When a service monitor performs continuous querying it must not flood the
-network with repeated queries at a fixed rate. RFC 6762 section 5.2 requires
-exponential backoff: the first re-query fires after 1 second, then 2 s, 4 s,
-8 s, and so on up to a 60-minute ceiling. Additionally, active records close to
+network with repeated queries at a fixed rate. RFC 6762 section 5.2 requires the
+interval between the first two queries to be at least one second (MUST) and each
+further interval to grow by at least a factor of two (MUST); the library's default
+schedule is 1 s, then 2 s, 4 s, 8 s, and so on up to a 60-minute ceiling, which
+section 5.2 allows as a cap (MAY). Additionally, records of active interest close to
 expiry trigger TTL refresh queries once 80%, 85%, 90%, and 95% of their TTL has
-elapsed, each offset by a small random jitter to desynchronize simultaneous queriers.
+elapsed, each offset by a small random jitter to desynchronize simultaneous
+queriers. Section 5.2 recommends that strategy and the 2% variation (lowercase
+"should plan", "should be added"); neither is a MUST.
 
 **RFC Reference:** RFC 6762 section 5.2
 
 ## Example
 
 Backoff and TTL refresh are automatic when using `service_monitor`. The default
-`mdns_options` values are RFC-compliant:
+`mdns_options` values meet the section 5.2 minimums:
 
 ```cpp
 #include <mdnspp/defaults.h>
@@ -54,8 +58,8 @@ int main()
     mdnspp::context ctx;
 
     mdnspp::mdns_options mdns_opts{
-        .initial_interval = std::chrono::milliseconds{500}, // start at 0.5 s
-        .max_interval     = std::chrono::minutes{10},        // cap at 10 min
+        .initial_interval = std::chrono::seconds{2},  // start at 2 s (the RFC minimum is 1 s)
+        .max_interval     = std::chrono::minutes{10}, // cap at 10 min (the RFC's cap is 60 min)
         .backoff_multiplier = 2.0,
     };
 
@@ -76,7 +80,7 @@ See also: [examples/service_monitor/](../../examples/service_monitor/)
 | Implemented | Exponential backoff 1 s → 60 min | Configurable via `mdns_options` |
 | Implemented | Per-watch scheduling | Each watched type carries its own deadline; one timer fires at the earliest deadline and only due watches are queried |
 | Implemented | Randomized first-query delay (20–120 ms) | Per RFC 6762 section 5.2, drawn from `[response_delay_min, response_delay_max]` |
-| Implemented | TTL refresh queries at 80/85/90/95% | With 2% random jitter per threshold |
+| Implemented | TTL refresh queries at 80/85/90/95% | The strategy section 5.2 recommends, with the recommended 2% random jitter per threshold |
 | Implemented | Configurable backoff parameters | `initial_interval`, `max_interval`, `backoff_multiplier` |
 | Implemented | Client-side known-answer continuation (TC bit on queries) | Scheduled PTR queries, instance queries (TTL refresh, follow-ups, `query_service_instance()`) carry cached known answers, split across TC continuations when needed; see [tc-handling.md](tc-handling.md) |
 | Implemented | Follow-up queries for missing records | `discover` and `ttl_refresh` mode: SRV and TXT of an instance a PTR names, A and AAAA of an SRV target without an address; first-query delay, then 1 s, 2 s and 4 s, at most four sends per question |
@@ -94,7 +98,12 @@ the next interval:
 - **Subsequent calls:** multiplies the current interval by `opts.backoff_multiplier`
   (default 2.0) using floating-point arithmetic to avoid integer truncation at
   fractional multipliers (e.g., 1.5× of 1000 ms = 1500 ms, not 1000 ms).
-- **Cap:** the result is clamped to `opts.max_interval` (default 1 hour).
+- **Cap:** the result is clamped to `opts.max_interval` (default 1 hour, the cap
+  section 5.2 allows with a MAY; a lower cap is a library choice).
+
+A multiplier below 2.0 or an `initial_interval` below one second is accepted and
+departs from the section 5.2 MUSTs; validation rejects only a multiplier below
+1.0.
 
 The sequence with default options is: 1 s, 2 s, 4 s, 8 s, 16 s, 32 s, 64 s,
 128 s, 256 s, 512 s, 1024 s, … 3600 s (60 min, then constant).
@@ -105,7 +114,8 @@ the timer fires, only the watches whose deadlines have actually passed are
 advanced and queried — a refresh fire point or a second watched type never
 triggers a premature query for an unrelated watch, preserving the section
 5.2 minimum-one-second and doubling requirements per name. The first query
-of each watch is additionally delayed by a random 20–120 ms interval.
+of each watch is additionally delayed by a random 20–120 ms interval (a section 5.2
+SHOULD).
 
 ### TTL refresh scheduling
 
@@ -113,8 +123,8 @@ The monitor keeps one refresh schedule per tracked service instance, in the
 `discover` and `ttl_refresh` modes. Every SRV record with a positive TTL that
 arrives for the instance rebuilds it: `make_refresh_schedule` computes a set of
 absolute time points from the SRV record's wire TTL and the thresholds in
-`mdns_options::ttl_refresh_thresholds` (default: 0.80, 0.85, 0.90, 0.95). An
-empty threshold list builds no schedule.
+`mdns_options::ttl_refresh_thresholds` (default: 0.80, 0.85, 0.90, 0.95, the
+strategy section 5.2 recommends). An empty threshold list builds no schedule.
 
 For each threshold `t`, the fire time is:
 
@@ -123,8 +133,9 @@ fire_time = inserted_at + wire_ttl * t + jitter
 ```
 
 where `jitter` is uniform-random in `[0, wire_ttl * refresh_jitter_pct]`
-(default 2% of the wire TTL). Jitter desynchronizes simultaneous queriers that
-monitor the same record on the same network segment.
+(default 2% of the wire TTL, the variation section 5.2 recommends). Jitter
+desynchronizes simultaneous queriers that monitor the same record on the same
+network segment.
 
 The thresholds must be strictly increasing (each peer rejects any other list
 with `std::errc::invalid_argument`), and fire points are consumed in list order.
@@ -145,7 +156,8 @@ dropped until the next SRV record arrives.
 ### Follow-up queries
 
 A responder may answer a PTR query without the SRV, TXT and address records of
-the instance, and RFC 6763 section 12 makes the client responsible for asking.
+the instance, and RFC 6763 section 12 requires a client to function without those records by asking
+for them (MUST).
 In `discover` and `ttl_refresh` mode the monitor keeps one question per missing
 record: the SRV and the TXT of an instance a PTR record names, and the A and
 AAAA of an SRV target without a cached address. A question is sent after the
@@ -164,11 +176,15 @@ same way; if its questions give up with no SRV record cached, the monitor stops
 tracking the name.
 
 An instance tracked without a PTR whose SRV record expires is reconfirmed by SRV
-queries at 0, 1, 3 and 7 seconds with a ten-second deadline (RFC 6762
-section 10.4), and the follow-up questions do not ask the same SRV question
-meanwhile. `async_browse` paces its follow-ups the same way (see
+queries at 0, 1, 3 and 7 seconds with a ten-second deadline. RFC 6762 section 10.4
+asks for two or more queries (MUST) and a flush after ten seconds without a
+response (SHOULD); the SRV expiry as the trigger and the 0, 1, 3 and 7 second
+schedule are library choices. The follow-up questions do not ask the same SRV
+question meanwhile. `async_browse` paces its follow-ups the same way (see
 [service_discovery](../api/service_discovery.md#async_browse)). The monitor does
-not suppress a question because another host just asked it (RFC 6762 section 7.3).
+not suppress a question because another host just asked it: RFC 6762 section 7.3
+says a host SHOULD treat its own query as sent in that case, so not applying it is
+a library choice.
 
 ### Implementation references
 

@@ -155,7 +155,8 @@ for deduplication, whichever origin sent the record:
 A record with TTL 0 (RFC 6762 section 10.1) never creates an entry and never
 lengthens one. It matches a cached record by name, type, class and rdata, from
 any origin, and shortens that record's remaining lifetime to at most
-`cache_options::goodbye_grace` (one second by default). The entry reports
+`cache_options::goodbye_grace` (one second by default, the second the RFC says a
+querier SHOULD keep the record; another value is a library choice). The entry reports
 `cache_entry::goodbye == true` and keeps its original `wire_ttl`; `find()` and
 `snapshot()` still return it with a small `ttl_remaining`. A positive record of
 the same identity that arrives before the second has passed rescues it. The
@@ -173,7 +174,8 @@ record received within the last second and a record that would expire sooner
 anyway are left alone, and the deadline is a fixed second that never lengthens
 a lifetime and does not depend on `goodbye_grace`. A record of another class
 under the same name and type is left alone. The bit is ignored on PTR records,
-which are shared. `on_cache_flush` fires once, with the marked records, when at
+which are shared (the RFC says the bit MUST NOT be set on shared records; ignoring
+it on a received PTR is a library choice). `on_cache_flush` fires once, with the marked records, when at
 least one was marked. See [Cache-Flush Bit](rfc/cache-flush.md).
 
 ### Bound and eviction

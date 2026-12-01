@@ -76,7 +76,7 @@ TXT records are stored as `std::vector<service_txt>` in both `service_info::txt_
 | Implemented | TXT correlation in resolved_service | `resolved_service::txt_entries` populated by aggregate() |
 | Implemented | Keys compare case-insensitively (RFC 6763 §6.4) | ASCII case folding inside one record; the stored key keeps the case of its first occurrence |
 | Implemented | First occurrence of a key wins (RFC 6763 §6.4) | Later occurrences of the same key in one record are ignored |
-| Implemented | One TXT record per instance (RFC 6763 §6.8) | When several are cached, one is used whole, picked by content order; their keys are never merged |
+| Implemented | One TXT record per instance (RFC 6763 §6.8) | When several are cached, one is used whole, picked by content order (a library choice: §6.8 has a client select the variant that meets its needs); their keys are never merged |
 | Implemented | A new TXT record replaces the old one | Through the cache flush (RFC 6762 §10.2); a key the old record had disappears |
 | Implemented | Empty TXT as single zero byte (RFC 6763 §6.1) | A service with no TXT entries is announced with rdata consisting of one zero byte, never `RDLENGTH=0`; the TXT record is always present in PTR/ANY responses |
 | Implemented | Strings without a key (RFC 6763 §6.4) | Strings starting with `=` and zero-length strings are ignored on parse |
@@ -149,7 +149,8 @@ RFC 6763 §6.8: "Generally speaking, every DNS-SD service instance has exactly o
 the same name are variants, not fragments to merge. When several TXT records are cached for one instance, the one
 that comes first in content order (entries compared by key, then value, a missing value before any value) is used
 whole, so the result does not depend on the order in which the records arrived and keys of the other variants never
-appear.
+appear. Section 6.8 has a client select the most preferred variant that meets its needs; picking by content order is a
+library choice.
 
 A responder that changes its TXT record announces the new one with the cache-flush bit, which replaces the old one
 in the cache (RFC 6762 §10.2); a key the old record had is gone from the new result. Known limitation: the flush

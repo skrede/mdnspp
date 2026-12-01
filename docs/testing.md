@@ -57,7 +57,9 @@ Unit tests cover:
 - Cache operations: TTL expiry, refresh, goodbye retention, cache-flush marking
   from any sender, the size caps and capacity eviction, and invariants over
   seeded random operation sequences and every insertion order of a flush burst
-  (tests/unit/cache/: cache_*_test; ttl_refresh_test)
+  (tests/unit/cache/: cache_*_test; ttl_refresh_test); the index of the names
+  that cached records point to, kept in step through refreshes, goodbyes,
+  expiry, cache-flush supersession and eviction (cache_target_index_test)
 - Known-answer suppression and record ownership (tests/unit/server_detail/:
   server_known_answer_test, server_record_match_test)
 - Truncated-query handling of the service server (server_query_tc_test, and the
@@ -69,7 +71,11 @@ Unit tests cover:
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush
   replacement, packet-order permutations, the one-second expiry sweep,
-  eviction holds and reconfirm; the detail-tier monitor_*_test targets under
+  eviction holds and reconfirm; a user callback that destroys the monitor in
+  the middle of a batch, a sweep tick, a cache callback or an error report
+  (monitor_destroy_in_callback_test, monitor_destroy_in_sweep_test,
+  monitor_destroy_in_cache_callback_test, monitor_destroy_in_error_test); the
+  detail-tier monitor_*_test targets under
   tests/unit/monitor_detail/ cover the instance derivation, the diff and the
   reconciler; tests/unit/discovery/: discovery_*_test;
   tests/unit/service_aggregation/: service_aggregation_test,
@@ -89,12 +95,26 @@ Unit tests cover:
   follow-up queries, their timing and their caps (resolver_follow_up_test,
   resolver_follow_up_caps_test); explicit instance tracking with its loss,
   reconfirm and silent give-up (resolver_interest_test, resolver_interest_loss_test,
-  resolver_interest_reconfirm_test, resolver_interest_give_up_test); the bound on
-  per-instance state after every way an instance ends (resolver_state_bound_test);
+  resolver_interest_reconfirm_test, resolver_interest_give_up_test), and the TTL
+  refresh queries such an instance gets (resolver_interest_refresh_test); hiding an
+  instance that loses its SRV or its last address and showing it again, with the
+  removed and added events of every record type (resolver_hide_show_test); the
+  bound on per-instance state after every way an instance ends
+  (resolver_state_bound_test); the cost of handling one packet or deriving one
+  instance, counted in cached records read and independent of how many instances
+  are cached (resolver_monitor_cost_test, resolver_derive_cost_test); a span lookup built
+  record by record giving the same results as one built at once, in every order
+  (resolver_span_lookup_test); the default record TTLs of hand-built records
+  (resolver_default_ttl_test);
   name validation in the monitor, the groups and discovery (resolver_validation_test,
-  resolver_validation_queries_test, resolver_nic_validation_test); and browse
+  resolver_validation_queries_test, resolver_nic_validation_test); browse
   follow-ups, scope and bounds (resolver_browse_follow_up_test,
-  resolver_browse_scope_test, resolver_browse_bounds_test)
+  resolver_browse_scope_test, resolver_browse_bounds_test), the index that admits
+  only the records bearing on the browsed type (resolver_browse_index_test),
+  admission and its cost per packet (resolver_browse_admission_test); and the
+  deadline that ends a discovery operation or a query even while relevant
+  responses keep arriving (resolver_query_deadline_test for service discovery and
+  browse, resolver_query_deadline_querier_test for the querier)
 - Observer raw packet delivery (tests/unit/observer/: observer_*_test)
 - Querier query construction and result delivery (tests/unit/querier/:
   querier_*_test; query_backoff_test)
@@ -152,7 +172,8 @@ Unit tests cover:
   server went live finding it by querying on the test clock
   (nic_group_active_query_test), services united across families and NICs
   (nic_group_union_test), found, updated and lost fired once per NIC across
-  families (nic_group_family_events_test, nic_group_family_union_test), a
+  families (nic_group_family_events_test, nic_group_family_union_test), the state a
+  united removed or updated event carries (nic_group_family_union_diff_test), a
   failed first enumeration followed by a good one (nic_monitor_baseline_test),
   what counts as an interface change (nic_monitor_diff_test), and the Linux
   netlink drain over a scripted receive call, ending at the first ENOBUFS

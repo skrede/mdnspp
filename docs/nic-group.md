@@ -113,10 +113,13 @@ per-NIC server instance invokes the same shared callable. The callable runs on t
 executor; if that executor is driven from multiple threads, it may be invoked concurrently
 from different per-NIC instances.
 
-Per-NIC servers built by one group recognize each other's records (RFC 6762 section 14).
-When two interfaces of the host sit on one link, each per-NIC server hears the others'
-probes, probe answers and announcements; these are not conflicts, as the host that "sees
-its own Ethernet address records arrive on its wireless interface" knows them for its own.
+Per-NIC servers built by one group recognize each other's records. RFC 6762 section 14
+describes the case this serves, a host with two interfaces on one bridged link whose
+announcements arrive on each other; that servers of a group treat each other's records as
+no conflict is the library's way of handling it, not a requirement of the RFC. When two
+interfaces of the host sit on one link, each per-NIC server hears the others' probes, probe
+answers and announcements; these are not conflicts, as the host that "sees its own Ethernet
+address records arrive on its wireless interface" knows them for its own.
 Address records (A/AAAA) are shared by every server of the group, so services that share a
 hostname, or per-NIC servers that each advertise their own interface address
 (`service_info::make`), go live side by side. SRV and TXT records are shared only by the
@@ -279,7 +282,9 @@ recognize each other's records, so neither treats the other as a conflict. For a
 `service_info` that asks for automatic addresses (`service_info::make`), both advertise the
 interface's addresses of both families: the first IPv4 and the first IPv6 address of
 `network_interface::addresses` (RFC 6762 section 6.2: the addresses must be valid on the
-announcing link). The group takes them from the `network_interface` it was given, not from
+announcing link, and a response that carries a host's address records MUST include all
+addresses valid on that interface; advertising one address per family is a library
+choice that departs from that MUST). The group takes them from the `network_interface` it was given, not from
 the host's interface table, so a custom enumerator decides what is advertised. Addresses
 set in `service_info` are advertised as given.
 
@@ -347,8 +352,9 @@ Inside a group only server probes ask for unicast replies. Servers in a group th
 send their probes without the unicast-response bit, so a defense arrives by multicast and
 reaches the instance of the link it arrived on. The cost is that a defender that multicast
 the name within the last second may answer later than it would by unicast, which is the
-reason RFC 6762 §8.1 gives for probing with the unicast-response bit. A standalone server
-keeps the unicast-response bit in its probes.
+reason RFC 6762 §8.1 gives for probing with the unicast-response bit (a SHOULD, so a
+group's probes without it are a library choice). A standalone server keeps the
+unicast-response bit in its probes.
 
 Between processes the limit remains: a unicast reply reaches one process on the host, and
 RFC 6762 §15.1 describes the same limit for several responders sharing the port.

@@ -6,7 +6,9 @@ receiving cache shortens those records to a second and then drops them.
 Without goodbye packets, peers would hold stale records until their TTL
 expires — up to 4500 seconds by default.
 
-**RFC Reference:** RFC 6762 section 10.1
+**RFC Reference:** RFC 6762 section 10.1 (a host that knows its records are about
+to become invalid SHOULD send goodbye packets; a receiver SHOULD NOT delete at
+once), section 8.4 (goodbyes when rdata changes)
 
 ## Example
 
@@ -86,7 +88,8 @@ through `service_options::on_error` when set. The goodbye is sent from the
 
 ### Cache-side TTL 0 handling
 
-RFC 6762 §10.1 says what a receiver does with a goodbye:
+RFC 6762 §10.1 says what a receiver does with a goodbye (a SHOULD NOT, so the
+handling below is the recommended one):
 
 > Queriers receiving a Multicast DNS response with a TTL of zero SHOULD NOT immediately delete the record from the cache, but instead record a TTL of 1 and then delete the record one second later.  In the case of multiple Multicast DNS responders on the network described in Section 6.6 above, if one of the responders shuts down and incorrectly sends goodbye packets for its records, it gives the other cooperating responders one second to send out their own response to "rescue" the records before they expire and are deleted.
 
@@ -102,7 +105,7 @@ The second's purpose is the RFC's: a rescue window for cooperating responders. I
 
 ### Monitor loss
 
-A `service_monitor` reports the end of an instance when its PTR record leaves the cache. A PTR goodbye shortens the cached PTR; when its grace has passed and the sweep removes it, the monitor fires `on_lost(loss_reason::goodbye)`. A goodbye for the SRV record alone does not end the instance: the instance is hidden with `on_updated(removed, type)` for every record type it had, and it waits for its PTR. RFC 6762 §8.4 explains why a unique record's goodbye is optional while a shared record's is not:
+A `service_monitor` reports the end of an instance when its PTR record leaves the cache; that the PTR, and not the SRV record, ends an instance is a library choice. A PTR goodbye shortens the cached PTR; when its grace has passed and the sweep removes it, the monitor fires `on_lost(loss_reason::goodbye)`. A goodbye for the SRV record alone does not end the instance: the instance is hidden with `on_updated(removed, type)` for every record type it had, and it waits for its PTR. RFC 6762 §8.4 covers the goodbye that precedes an announcement of changed rdata: a shared record's is a MUST, a unique record's is a SHOULD omit:
 
 > In the case of shared records, a host MUST send a "goodbye" announcement with RR TTL zero (see Section 10.1, "Goodbye Packets") for the old rdata, to cause it to be deleted from peer caches, before announcing the new rdata.  In the case of unique records, a host SHOULD omit the "goodbye" announcement, since the cache-flush bit on the newly announced records will cause old rdata to be flushed from peer caches anyway.
 

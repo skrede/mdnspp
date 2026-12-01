@@ -99,7 +99,7 @@ Guides and API reference for the mdnspp C++20 mDNS/DNS-SD library.
   - [Goodbye](rfc/goodbye.md) -- RFC 6762 §10.1 goodbye packet handling
   - [Probing](rfc/probing.md) -- RFC 6762 §8 name uniqueness probing
   - [DNS-SD](rfc/dns-sd.md) -- RFC 6763 DNS-SD service discovery
-  - [Traffic Reduction](rfc/traffic-reduction.md) -- RFC 6762 §11 traffic reduction techniques
+  - [Traffic Reduction](rfc/traffic-reduction.md) -- RFC 6762 §5.2, §6 and §7.3 traffic reduction techniques
   - [Receive-Side TTL](rfc/receive-ttl.md) -- RFC 6762 §11 receive TTL verification (IP_RECVTTL, IP_PKTINFO)
   - [QU/QM Routing](rfc/quqm-routing.md) -- RFC 6762 §5.4 QU/QM response routing
   - [Negative Responses](rfc/negative-responses.md) -- RFC 6762 §6.1 NSEC negative responses

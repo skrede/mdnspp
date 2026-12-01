@@ -6,7 +6,9 @@ answer records that the server would otherwise send, those records are omitted
 from the response — or the response is skipped entirely if all records are
 suppressed.
 
-**RFC Reference:** RFC 6762 section 7.1
+**RFC Reference:** RFC 6762 section 7.1 (a responder MUST NOT answer a question
+whose answer is listed with at least half the correct TTL; a querier SHOULD NOT
+list a record with less than half of its original TTL left)
 
 ## Example
 
@@ -46,7 +48,8 @@ int main()
 }
 ```
 
-To disable suppression (not recommended):
+To disable suppression (not recommended: a responder that answers a listed known
+answer departs from the section 7.1 MUST NOT):
 
 ```cpp
 mdnspp::service_options opts{
@@ -102,7 +105,10 @@ The continuous `service_monitor` includes known answers in its scheduled PTR
 queries: cached PTR records whose remaining TTL exceeds
 `ka_suppression_fraction` (default 0.5) of their wire TTL are appended to
 the query's Answer section, allowing responding servers to suppress records
-the monitor already has. Queries exceeding
+the monitor already has. Section 7.1 asks a querier (SHOULD NOT) to leave out a
+record with less than half of its original TTL left; the monitor leaves out a
+record at exactly the fraction as well, and another fraction is a library
+choice. Queries exceeding
 `mdns_options::max_query_payload` are split into TC continuation packets
 (see [tc-handling.md](tc-handling.md)).
 
@@ -121,7 +127,8 @@ when their queries are built, so their queries, including the follow-up
 queries of `async_browse`, carry an empty Answer section — they never suppress
 any responder.
 
-The known-answer list is not capped.
+The known-answer list is not capped (a library choice; section 7.2 only
+describes how a list that does not fit continues in further packets).
 
 ### Relationship to duplicate answer suppression
 

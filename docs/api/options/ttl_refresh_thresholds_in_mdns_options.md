@@ -17,11 +17,11 @@ Values must be in the open interval `(0, 1)` and strictly increasing; a list tha
 - 4050 s (67.5 min) — 90% elapsed
 - 4275 s (71.25 min) — 95% elapsed
 
-Each fired query is jittered by `refresh_jitter_pct` to desynchronize simultaneous queriers.
+Each fired query is jittered by `refresh_jitter_pct` to desynchronize simultaneous queriers; RFC 6762 §5.2 recommends a random variation of 2% of the record TTL, and the default is that value.
 
 ## Why
 
-The RFC default of four thresholds covering the final 20% of the TTL window provides four chances to receive a refreshed record before expiry, tolerating up to three missed responses. This is appropriate for most deployments.
+The default follows the strategy RFC 6762 §5.2 recommends (a query at 80%, 85%, 90% and 95% of the record lifetime; the RFC words it as a recommendation, not a MUST). Four thresholds covering the final 20% of the TTL window provide four chances to receive a refreshed record before expiry, tolerating up to three missed responses. This is appropriate for most deployments.
 
 Reasons to adjust:
 

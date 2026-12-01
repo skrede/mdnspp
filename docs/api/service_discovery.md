@@ -80,7 +80,7 @@ void async_discover(std::string_view service_type, completion_handler on_done,
 
 Sends a PTR query for `service_type` to the mDNS multicast group and collects **raw DNS records** until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. The `on_done` handler receives all accumulated records (PTR, SRV, A, AAAA, TXT) as a flat vector. The query carries no known answers: a one-shot discovery starts with an empty result buffer, so its Answer section is always empty. Only records carried in response packets (QR=1) are collected — known-answer lists and probe proposals in query packets are ignored. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query; multicast (QM) queries are delayed by a random 20–120 ms interval per section 5.2.
 
-An invalid `service_type` (failing RFC 1035 §5.1 name validation) is rejected up front: the handler completes with `mdns_error::invalid_name` and no query is sent. The empty name and the root name (`"."`) are rejected the same way.
+An invalid `service_type` (failing name validation: escapes per RFC 1035 §5.1, length limits per RFC 1035 §2.3.4) is rejected up front: the handler completes with `mdns_error::invalid_name` and no query is sent. The empty name and the root name (`"."`) are rejected the same way.
 
 Use this when you need access to individual DNS records. To get fully-resolved services instead, use `async_browse`.
 
@@ -99,7 +99,7 @@ Higher-level alternative to `async_discover`. Sends the same PTR query, but inte
 - an instance of the browsed type without an SRV or a TXT record is asked for both;
 - an SRV target without an A or AAAA record is asked for both.
 
-The first follow-up of a question goes out after the random delay of RFC 6762 section 5.2 (`response_delay_min` to `response_delay_max` of [`mdns_options`](mdns_options.md), 20-120 ms by default), then again after 1 s, 2 s and 4 s: a question is sent four times at most. At most 256 questions are live at once (a library choice); a question that used its four sends no longer counts but is not asked again, and questions that did not fit (at most 256 are kept) are asked as slots free, oldest first, and skipped if their record has arrived. Questions are batched into multi-question packets that stay within `max_query_payload`, and a question whose record has arrived is not sent. A failed follow-up send is reported through `query_options::on_error` with the context `"follow-up send"`. `async_discover` and `async_enumerate_types` send no follow-up queries.
+The first follow-up of a question goes out after the random delay of RFC 6762 section 5.2 (`response_delay_min` to `response_delay_max` of [`mdns_options`](mdns_options.md), 20-120 ms by default), then again after 1 s, 2 s and 4 s: a question is sent four times at most (the schedule and the count are library choices; RFC 6762 section 5.2 sets only the minimum spacing). At most 256 questions are live at once (a library choice); a question that used its four sends no longer counts but is not asked again, and questions that did not fit (at most 256 are kept) are asked as slots free, oldest first, and skipped if their record has arrived. Questions are batched into multi-question packets that stay within `max_query_payload`, and a question whose record has arrived is not sent. A failed follow-up send is reported through `query_options::on_error` with the context `"follow-up send"`. `async_discover` and `async_enumerate_types` send no follow-up queries.
 
 **Silence.** The silence timeout restarts only when a received response is relevant: it carries a record owned by the browsed name, a record about an instance of the browsed type, an address of such an instance's SRV target, or the answer to a follow-up question. Sending a follow-up does not restart it. A responder that never answers its follow-ups therefore ends the browse at the silence timeout with its partial result (the instance name without hostname, port or addresses); with the default 3 s timeout that is after two follow-up sends. The browse also ends at `max_duration` after it started (see [`query_options`](query_options.md#max_duration)), so a host that keeps sending relevant records cannot keep it open.
 
@@ -263,8 +263,8 @@ expected<service_type_info, mdns_error> parse_service_type_checked(std::string_v
 ```
 
 Strict variant of `parse_service_type`. Returns `mdns_error::invalid_name`
-unless the name contains the three labels required by RFC 6763 (type,
-protocol, domain) and all of them are non-empty. (`mdnspp::expected`
+unless the name contains the three labels of a service type (type,
+protocol, domain; RFC 6763 §4.1.2) and all of them are non-empty. (`mdnspp::expected`
 resolves to `std::expected` when the standard library provides it.)
 
 ## Usage Example

@@ -161,7 +161,7 @@ void query_service_instance(std::string_view instance_name, std::error_code &ec)
 void query_service_instance(std::string_view instance_name);
 ```
 
-Resolves a specific service instance by name. The call tracks the instance under the service type taken from the labels after its first label, so an escaped dot (`\.`) stays inside the instance label. The type need not be watched. RFC 6763 describes resolving a saved name this way:
+Resolves a specific service instance by name. The call tracks the instance under the service type taken from the labels after its first label, so an escaped dot (`\.`) stays inside the instance label. The type need not be watched. RFC 6763 describes resolving a saved name this way (§4.2 and §5):
 
 > Once the user has selected the desired named instance, the Service Instance Name may then be used immediately, or saved away in some persistent user-preference data structure for future use, depending on what is appropriate for the application in question.
 
@@ -181,7 +181,7 @@ Resolves a specific service instance by name. The call tracks the instance under
 
 ### Request validation
 
-`watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` validate their name before anything is posted. A name is rejected with `mdns_error::invalid_name` when it fails RFC 1035 §5.1 presentation parsing (a bad escape, an empty label, a label over 63 octets, a name over 255 octets), and the empty name and the root name (`"."`) are always rejected. `query_service_instance()` also rejects a name with fewer than two labels, because the service type is taken from the labels after the instance label. An escaped dot (`\.`) stays inside its label and UTF-8 bytes are accepted. The error-code overloads set `ec` and return without posting; the throwing overloads wrap them and throw `std::system_error`. The `dns_name` constructors are unchanged and stay implicit; the validation lives in these entry points.
+`watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` validate their name before anything is posted. A name is rejected with `mdns_error::invalid_name` when it fails name validation (a bad escape, RFC 1035 §5.1; an empty label; a label over 63 octets or a name over 255 octets, RFC 1035 §2.3.4), and the empty name and the root name (`"."`) are always rejected. `query_service_instance()` also rejects a name with fewer than two labels, because the service type is taken from the labels after the instance label. An escaped dot (`\.`) stays inside its label and UTF-8 bytes are accepted. The error-code overloads set `ec` and return without posting; the throwing overloads wrap them and throw `std::system_error`. The `dns_name` constructors are unchanged and stay implicit; the validation lives in these entry points.
 
 ### Accessors
 
@@ -212,13 +212,13 @@ Fire-and-forget send failures and fatal receive errors are reported through the 
 
 The scheduler timer is armed for at most a second in every mode, whether or not the cache holds entries, and each wake removes the expired records and reports what their expiry means. A PTR expiry gives `on_lost`, any other expiry gives `on_updated` with `update_event::removed`, and the report follows the record's deadline by at most about a second. A `removed` event carries the superseded state (the record is still part of it) and an `added` event the new state; a changed TXT record is `removed` then `added` (see [Event contract](monitor_options.md#event-contract)).
 
-A responder that disappears without a goodbye leaves its PTR record cached for the PTR's whole TTL, which is long. In `ttl_refresh` and `discover` mode the monitor does not wait for it. When the SRV record of a visible published instance expires by TTL while the instance's PTR record is still cached, the monitor reconfirms the PTR, as RFC 6762 §10.4 describes:
+A responder that disappears without a goodbye leaves its PTR record cached for the PTR's whole TTL, which is long. In `ttl_refresh` and `discover` mode the monitor does not wait for it. When the SRV record of a visible published instance expires by TTL while the instance's PTR record is still cached, the monitor reconfirms the PTR, as RFC 6762 §10.4 describes (taking the SRV expiry as the hint to reconfirm is a library choice):
 
 > When the cache receives this hint that it should reconfirm some record, it MUST issue two or more queries for the resource record in dispute.  If no response is received within ten seconds, then, even though its TTL may indicate that it is not yet due to expire, that record SHOULD be promptly flushed from the cache.
 
 The same happens when an eviction hold ends with the SRV record still missing; see [Cache bound](#cache-bound).
 
-- A PTR query for the instance's service type goes out on the sweep that notices the expiry and again one, three and seven seconds after the first. The spacing is fixed and does not follow `mdns_options::initial_interval`, so at least two queries always precede the deadline. A later query can go out up to one sweep late.
+- A PTR query for the instance's service type goes out on the sweep that notices the expiry and again one, three and seven seconds after the first; the RFC rule above asks only for two or more queries and a ten-second deadline, so the schedule is a library choice. The spacing is fixed and does not follow `mdns_options::initial_interval`, so at least two queries always precede the deadline. A later query can go out up to one sweep late.
 - The disputed PTR record is left out of the known answers, so the responder is not told to stay silent. Instances of one service type that are under reconfirm share one query per tick.
 - Ten seconds after the start, if no SRV record of the instance exists and the PTR is still cached, the PTR is removed from the cache (an `on_expired` supplied in `copts` receives it) and the monitor reports `on_lost(loss_reason::timeout)`. A responder that died without a goodbye is therefore lost about its SRV TTL plus ten seconds after its last refresh, not after its PTR TTL.
 - A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving the cache, or `unwatch()` ends the reconfirm. An SRV goodbye does not start one: it is reported as the SRV's removal and the instance waits for its PTR.
@@ -248,14 +248,14 @@ The timing follows RFC 6762 §5.2:
 > Therefore, when retransmitting Multicast DNS queries to implement this kind of continuous monitoring, the interval between the first two queries MUST be at least one second, the intervals between successive queries MUST increase by at least a factor of two, and the querier MUST implement Known-Answer Suppression, as described below in Section 7.1.
 
 - The first question of an instance goes out after the first-query delay, a random time between `mdns_options::response_delay_min` and `response_delay_max` (20 to 120 ms by default). All questions that one response created share that delay.
-- The next questions follow one, two and four seconds later, so a question goes out at most four times, at about 0, 1, 3 and 7 seconds. The spacing is fixed and does not follow `mdns_options::initial_interval`. A later send can go out up to one sweep late.
+- The next questions follow one, two and four seconds later, so a question goes out at most four times, at about 0, 1, 3 and 7 seconds (the count is a library choice; the RFC rule above sets only the minimum spacing). The spacing is fixed and does not follow `mdns_options::initial_interval`. A later send can go out up to one sweep late.
 - Every question due at one moment is packed with the others into as few queries as `mdns_options::max_query_payload` allows, each question once even when several instances share it (the address questions of instances on one host). A query carries the cached records that answer its questions as known answers when more than `ka_suppression_fraction` of their TTL remains (RFC 6762 §7.1), continued in truncated packets as in RFC 6762 §7.2. A response with a hundred PTR records and nothing else therefore costs a handful of queries, not one per instance.
 - A question stops as soon as the record is cached or the instance stops being tracked (its PTR expired or received a goodbye, the type was unwatched). A question that was sent four times without an answer is given up silently: it fires no event and reports no error, the instance stays unlisted, and a later answer that completes it lists it as usual. A PTR that arrives again does not start the questions anew. The one exception is an instance named only by `query_service_instance()` that has no SRV record cached when its questions give up: the monitor stops tracking it, and a later answer for it is not reported.
 - At most 256 questions are live at once (a library choice). A question that used its four sends is retired: it no longer counts against the 256, but it is not asked again while its instance stays tracked, so a repeated PTR cannot start it anew. Questions that did not fit are kept, at most 256 of them, and asked as slots free, oldest first and after the first-query delay, without waiting for another response; a kept question whose record has arrived meanwhile is dropped instead of asked. A need beyond the kept 256 waits for the next response that touches its instance.
 - An instance that lost its SRV by expiry is asked for its SRV while the PTR reconfirm runs; a PTR answer without an SRV leaves it unlisted until the SRV arrives.
 - `observe` mode sends no follow-up queries.
 
-The monitor does not suppress a question because another host asked the same question a moment earlier (RFC 6762 §7.3, duplicate question suppression); it sends its own.
+RFC 6762 §7.3 says a host SHOULD treat its own query as sent when it sees another host send the same question with no known answers it would not also list (duplicate question suppression). The monitor does not apply that: it does not suppress a question because another host asked the same one a moment earlier, and sends its own.
 
 ## Records the monitor caches
 

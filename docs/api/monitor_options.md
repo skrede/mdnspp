@@ -105,11 +105,11 @@ The PTR record is a shared record: any number of responders may publish a PTR un
 
 > In the case of shared records, a host MUST send a "goodbye" announcement with RR TTL zero (see Section 10.1, "Goodbye Packets") for the old rdata, to cause it to be deleted from peer caches, before announcing the new rdata.  In the case of unique records, a host SHOULD omit the "goodbye" announcement, since the cache-flush bit on the newly announced records will cause old rdata to be flushed from peer caches anyway.
 
-A host that replaces its SRV, TXT or address records therefore announces the new records with the cache-flush bit and sends no goodbye. The monitor reads that as a change of the instance, not as its loss. The bit is never valid on a shared record (RFC 6762 §10.2):
+A host that follows the SHOULD announces the new SRV, TXT or address records with the cache-flush bit and sends no goodbye. The monitor reads that as a change of the instance, not as its loss; that reading is a library choice. The bit is never valid on a shared record (RFC 6762 §10.2):
 
 > The cache-flush bit MUST NOT ever be set in any shared resource record.  To do so would cause all the other shared versions of this resource record with different rdata from different responders to be immediately deleted from all the caches on the network.
 
-The cache ignores the bit on a PTR record, so a cache-flush announcement can never end an instance.
+The cache ignores the bit on a PTR record, so a cache-flush announcement can never end an instance. That guard is a library choice against a sender that breaks the rule above.
 
 ### An instance no PTR names
 
@@ -137,7 +137,7 @@ A retarget replaces the addresses: only the addresses of the new target are list
 
 ### Replacement and packet order
 
-A cache-flush announcement hides the records it supersedes at once. When another origin announces an SRV, TXT or address record that replaces older records of the same name and type, the older records are no longer used the moment the packet is processed, although the cache keeps them for one more second (RFC 6762 §10.2). The change is reported as `removed` then `added` right away, not a second later. A superseded record that is received again within that second counts again beside its replacement, and any resulting change is reported. When several SRV records are cached for one instance, the one with the lowest priority is used, then the highest weight, then the lowest target, then the lowest port.
+A cache-flush announcement hides the records it supersedes at once. When another origin announces an SRV, TXT or address record that replaces older records of the same name and type, the older records are no longer used the moment the packet is processed, although the cache keeps them for one more second (RFC 6762 §10.2). The change is reported as `removed` then `added` right away, not a second later. A superseded record that is received again within that second counts again beside its replacement, and any resulting change is reported. When several SRV records are cached for one instance, the one with the lowest priority is used, then the highest weight, then the lowest target, then the lowest port. This deterministic choice is a library choice: RFC 6763 §5 has a client select among servers of equal priority at random in proportion to their weights.
 
 The records of one response are applied together: every record with a positive TTL first, then the goodbyes, so a goodbye wins over its own record whatever their order in the packet. One set of events is reported per response, and the events of several instances changed in one response come in instance-name order. The state and the events do not depend on the order of the records inside the packet.
 
@@ -151,7 +151,7 @@ RFC 6762 §10.4 describes the reconfirm:
 
 > When the cache receives this hint that it should reconfirm some record, it MUST issue two or more queries for the resource record in dispute.  If no response is received within ten seconds, then, even though its TTL may indicate that it is not yet due to expire, that record SHOULD be promptly flushed from the cache.
 
-In `ttl_refresh` and `discover` mode, an SRV record that expires by TTL while the PTR stays starts a reconfirm of that instance: PTR queries for its service type go out when the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with `timeout` after ten seconds without an answer. A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving or `unwatch()` ends the reconfirm. An SRV goodbye does not start one. An instance that no PTR names (see [An instance no PTR names](#an-instance-no-ptr-names)) is reconfirmed the same way by SRV queries for its instance name when its SRV record expires by TTL; an SRV answer lists it again with `on_updated(added, type)` for every record type it has and ten seconds without one lose it with `timeout`. `observe` mode transmits nothing, so it never reconfirms. See [service_monitor](service_monitor.md#expiry-and-reconfirm).
+In `ttl_refresh` and `discover` mode, an SRV record that expires by TTL while the PTR stays starts a reconfirm of that instance: PTR queries for its service type go out when the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with `timeout` after ten seconds without an answer. Taking the SRV expiry as the hint to reconfirm and the schedule of the queries are library choices within that rule. A PTR answer with a TTL above zero, a returning SRV record, the PTR leaving or `unwatch()` ends the reconfirm. An SRV goodbye does not start one. An instance that no PTR names (see [An instance no PTR names](#an-instance-no-ptr-names)) is reconfirmed the same way by SRV queries for its instance name when its SRV record expires by TTL; an SRV answer lists it again with `on_updated(added, type)` for every record type it has and ten seconds without one lose it with `timeout`. `observe` mode transmits nothing, so it never reconfirms. See [service_monitor](service_monitor.md#expiry-and-reconfirm).
 
 ## Usage Example
 

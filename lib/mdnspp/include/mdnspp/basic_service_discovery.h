@@ -78,6 +78,8 @@ public:
 
     timer_type &follow_up_timer_for_test() noexcept { return this->m_browse.timer(); }
 
+    timer_type &deadline_timer_for_test() noexcept { return this->m_deadline.timer(); }
+
     std::size_t browse_reads_for_test() const noexcept { return this->m_browse.reads(); }
 
     void async_discover(std::string_view service_type, completion_handler on_done,
@@ -135,6 +137,7 @@ public:
         {
             delay_timer().cancel();
             this->m_browse.cancel();
+            this->m_deadline.cancel();
             if(this->m_loop)
                 this->m_loop->stop();
             this->m_operation.complete_pending(std::make_error_code(std::errc::operation_canceled));

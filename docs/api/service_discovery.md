@@ -53,7 +53,7 @@ explicit basic_service_discovery(executor_type ex,
                                  mdns_options mdns_opts = {});
 ```
 
-Constructs the service discovery from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, and silence timeout), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. non-positive `silence_timeout`).
+Constructs the service discovery from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. non-positive `silence_timeout` or `max_duration`).
 
 ### Non-throwing
 
@@ -78,7 +78,7 @@ void async_discover(std::string_view service_type, completion_handler on_done,
                     response_mode mode = response_mode::multicast);
 ```
 
-Sends a PTR query for `service_type` to the mDNS multicast group and collects **raw DNS records** until the silence timeout expires. The `on_done` handler receives all accumulated records (PTR, SRV, A, AAAA, TXT) as a flat vector. The query carries no known answers: a one-shot discovery starts with an empty result buffer, so its Answer section is always empty. Only records carried in response packets (QR=1) are collected — known-answer lists and probe proposals in query packets are ignored. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query; multicast (QM) queries are delayed by a random 20–120 ms interval per section 5.2.
+Sends a PTR query for `service_type` to the mDNS multicast group and collects **raw DNS records** until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. The `on_done` handler receives all accumulated records (PTR, SRV, A, AAAA, TXT) as a flat vector. The query carries no known answers: a one-shot discovery starts with an empty result buffer, so its Answer section is always empty. Only records carried in response packets (QR=1) are collected — known-answer lists and probe proposals in query packets are ignored. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query; multicast (QM) queries are delayed by a random 20–120 ms interval per section 5.2.
 
 An invalid `service_type` (failing RFC 1035 §5.1 name validation) is rejected up front: the handler completes with `mdns_error::invalid_name` and no query is sent. The empty name and the root name (`"."`) are rejected the same way.
 
@@ -101,7 +101,7 @@ Higher-level alternative to `async_discover`. Sends the same PTR query, but inte
 
 The first follow-up of a question goes out after the random delay of RFC 6762 section 5.2 (`response_delay_min` to `response_delay_max` of [`mdns_options`](mdns_options.md), 20-120 ms by default), then again after 1 s, 2 s and 4 s: a question is sent four times at most. At most 256 questions are pending at once, questions are batched into multi-question packets that stay within `max_query_payload`, and a question whose record has arrived is not sent. A failed follow-up send is reported through `query_options::on_error` with the context `"follow-up send"`. `async_discover` and `async_enumerate_types` send no follow-up queries.
 
-**Silence.** The silence timeout restarts only when a received response is relevant: it carries a record owned by the browsed name, a record about an instance of the browsed type, an address of such an instance's SRV target, or the answer to a follow-up question. Sending a follow-up does not restart it. A responder that never answers its follow-ups therefore ends the browse at the silence timeout with its partial result (the instance name without hostname, port or addresses); with the default 3 s timeout that is after two follow-up sends.
+**Silence.** The silence timeout restarts only when a received response is relevant: it carries a record owned by the browsed name, a record about an instance of the browsed type, an address of such an instance's SRV target, or the answer to a follow-up question. Sending a follow-up does not restart it. A responder that never answers its follow-ups therefore ends the browse at the silence timeout with its partial result (the instance name without hostname, port or addresses); with the default 3 s timeout that is after two follow-up sends. The browse also ends at `max_duration` after it started (see [`query_options`](query_options.md#max_duration)), so a host that keeps sending relevant records cannot keep it open.
 
 **Admission.** A browse collects only the records of a response that bear on the browsed type: a record owned by the browsed name, an SRV or TXT record of an instance a PTR record of the browsed name names or whose service type is the browsed name, an address of the SRV target of such an instance, and the answer to a follow-up question. The other records of a relevant packet are neither collected, reported through `on_record` nor counted. A browse keeps at most 4096 records (a library choice); at the cap further records, goodbyes included, are dropped and do not restart the silence wait.
 
@@ -118,7 +118,7 @@ void async_enumerate_types(enumerate_handler on_done,
                            response_mode mode = response_mode::multicast);
 ```
 
-DNS-SD service type enumeration (RFC 6763 section 9). Queries `_services._dns-sd._udp.local.` and collects PTR responses until the silence timeout expires. Each PTR response is parsed into a [`service_type_info`](#service_type_info) value. The `on_done` handler receives the complete list of discovered service types.
+DNS-SD service type enumeration (RFC 6763 section 9). Queries `_services._dns-sd._udp.local.` and collects PTR responses until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. Each PTR response is parsed into a [`service_type_info`](#service_type_info) value. The `on_done` handler receives the complete list of discovered service types.
 
 Subject to the same one-operation-per-instance rule as `async_discover` and `async_browse`.
 
@@ -168,7 +168,7 @@ ctx.run();
 
 ### Completion
 
-When the silence timeout elapses, the receive loop and the pending first-query delay are stopped and the handler completes once with a default-constructed (success) `std::error_code`.
+When the silence timeout elapses, or `max_duration` has passed since the operation started (whichever comes first; this holds for `async_discover`, `async_discover_subtype`, `async_browse` and `async_enumerate_types` alike), the receive loop and the pending first-query delay are stopped and the handler completes once with a default-constructed (success) `std::error_code`. Silence, the deadline and `stop()` share one completion: whichever comes first completes the operation, and the others find nothing pending. A host that keeps sending relevant records can therefore no longer keep an operation open past `max_duration`.
 
 ### stop
 
@@ -212,7 +212,7 @@ const timer_type&  delay_timer() const noexcept;
       timer_type&  follow_up_timer_for_test() noexcept;
 ```
 
-`timer()` drives the silence timeout of the receive loop; `delay_timer()` holds the random 20--120 ms delay before a multicast (QM) query is sent (RFC 6762 section 5.2). `follow_up_timer_for_test()` returns the timer that schedules the follow-up queries of a browse; it exists for tests.
+`timer()` drives the silence timeout of the receive loop; `delay_timer()` holds the random 20--120 ms delay before a multicast (QM) query is sent (RFC 6762 section 5.2). `follow_up_timer_for_test()` returns the timer that schedules the follow-up queries of a browse and `deadline_timer_for_test()` the timer that ends an operation at `max_duration`; both exist for tests.
 
 ## async_discover vs async_browse
 

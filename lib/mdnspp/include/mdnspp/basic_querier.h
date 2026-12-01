@@ -73,6 +73,8 @@ public:
     const timer_type &delay_timer() const noexcept { return this->m_sender.timer(); }
     timer_type &delay_timer() noexcept { return this->m_sender.timer(); }
 
+    timer_type &deadline_timer_for_test() noexcept { return this->m_deadline.timer(); }
+
     void async_query(std::string_view name, dns_type qtype, completion_handler on_done,
                      response_mode mode = response_mode::multicast)
     {
@@ -101,6 +103,7 @@ public:
         base::stop([this]()
         {
             this->m_sender.timer().cancel();
+            this->m_deadline.cancel();
 
             if(this->m_loop)
             {

@@ -12,11 +12,12 @@ Each page covers **What** the field controls, **Why** you would change it from t
 
 ## Start here
 
-Five options account for most real-world configuration; everything else in this directory is RFC tuning that ships with RFC-compliant defaults.
+Six options account for most real-world configuration; everything else in this directory is RFC tuning that ships with RFC-compliant defaults.
 
 | Option | Where | Why it matters |
 |--------|-------|----------------|
 | [`query_options::silence_timeout`](../query_options.md#silence_timeout) | querier, service_discovery | How long a one-shot operation waits for stragglers before completing (default 3 s). |
+| [`query_options::max_duration`](../query_options.md#max_duration) | querier, service_discovery | The longest a one-shot operation runs however often relevant packets restart the silence wait (default 30 s, a library choice). |
 | [`monitor_options::mode`](../monitor_options.md#monitor_mode) | service_monitor | Passive observation vs TTL refresh vs full active discovery. |
 | [`socket_options::interface_address`](../../socket-options.md) | every peer | Which network interface to bind; unset lets the OS routing table choose (frequently wrong on multi-homed/VPN hosts). |
 | [`socket_options::multicast_loopback`](../../socket-options.md) | every peer | Default `enabled`; required for same-host discovery between processes. |

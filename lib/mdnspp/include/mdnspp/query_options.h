@@ -15,6 +15,7 @@ struct query_options
     record_callback on_record{};
     error_handler on_error{};
     std::chrono::milliseconds silence_timeout{3000};
+    std::chrono::milliseconds max_duration{30000};
 };
 
 }

@@ -53,7 +53,7 @@ explicit basic_querier(executor_type ex,
                        mdns_options mdns_opts = {});
 ```
 
-Constructs the querier from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, and silence timeout), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. non-positive `silence_timeout`).
+Constructs the querier from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. non-positive `silence_timeout` or `max_duration`).
 
 ### Non-throwing
 
@@ -83,6 +83,7 @@ Sends a DNS query for `name` with record type `qtype` to the mDNS multicast grou
 Completion semantics:
 
 - **Natural completion** (silence timeout elapsed): `on_done` fires with `std::error_code{}` and the accumulated results.
+- **Deadline** (`max_duration` elapsed since the query started, even though relevant responses keep restarting the silence wait): `on_done` fires with `std::error_code{}` and the accumulated results, so a host that keeps answering cannot keep the query open. Silence, the deadline and `stop()` complete the query once; whichever comes first wins.
 - **`stop()` before natural completion**: `on_done` fires with `std::errc::operation_canceled` and the results accumulated so far.
 - **Destruction with a pending operation**: `on_done` is invoked with `std::errc::operation_canceled` before teardown — never silently dropped.
 - **Invalid `name`** (failing RFC 1035 §5.1 validation): the handler completes with `mdns_error::invalid_name`; no query is sent.
@@ -132,7 +133,7 @@ const timer_type&  delay_timer() const noexcept;
       timer_type&  delay_timer()       noexcept;
 ```
 
-The querier uses two timers: `timer()` for the silence timeout on the receive loop, and `delay_timer()` for the random QM delay before sending (`response_delay_min` to `response_delay_max`, 20--120 ms by default).
+The querier uses two timers: `timer()` for the silence timeout on the receive loop, and `delay_timer()` for the random QM delay before sending (`response_delay_min` to `response_delay_max`, 20--120 ms by default). `deadline_timer_for_test()` returns the timer that ends the query at `max_duration`; it exists for tests.
 
 ## Supporting Types
 

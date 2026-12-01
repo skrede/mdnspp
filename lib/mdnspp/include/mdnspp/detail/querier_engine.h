@@ -4,6 +4,7 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/recv_loop.h"
 #include "mdnspp/detail/querier_send.h"
+#include "mdnspp/detail/query_deadline.h"
 #include "mdnspp/detail/querier_packets.h"
 #include "mdnspp/detail/basic_mdns_peer_base.h"
 
@@ -41,7 +42,9 @@ protected:
         , m_query_type(dns_type::none)
         , m_query_mode(response_mode::multicast)
         , m_silence_timeout(opts.silence_timeout)
+        , m_max_duration(opts.max_duration)
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->qu_history(), m_on_error)
+        , m_deadline(ex, this->m_stopped, this->m_alive)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
     {
@@ -54,7 +57,9 @@ protected:
         , m_query_type(dns_type::none)
         , m_query_mode(response_mode::multicast)
         , m_silence_timeout(opts.silence_timeout)
+        , m_max_duration(opts.max_duration)
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->qu_history(), m_on_error)
+        , m_deadline(ex, this->m_stopped, this->m_alive)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
     {
@@ -85,6 +90,7 @@ protected:
                 if(m_on_error)
                     m_on_error(ec, "receive");
             });
+        m_deadline.start(m_max_duration, [this]() { fire_completion(); });
 
         if(mode == response_mode::unicast)
             start_unicast_query();
@@ -95,7 +101,9 @@ protected:
     dns_type m_query_type;
     response_mode m_query_mode;
     std::chrono::milliseconds m_silence_timeout;
+    std::chrono::milliseconds m_max_duration;
     querier_sender<P> m_sender;
+    query_deadline<P> m_deadline;
     dns_name m_query_name;
     error_handler m_on_error;
     record_callback m_on_record;
@@ -105,7 +113,7 @@ protected:
 private:
     std::error_code validate() const noexcept
     {
-        if(m_silence_timeout.count() <= 0)
+        if(m_silence_timeout.count() <= 0 || m_max_duration.count() <= 0)
             return std::make_error_code(std::errc::invalid_argument);
         return validate_mdns_options(this->m_mdns_opts);
     }
@@ -136,6 +144,7 @@ private:
     {
         this->m_loop->stop();
         m_sender.timer().cancel();
+        m_deadline.cancel();
         if(auto h = std::exchange(m_on_completion, nullptr); h)
             h(std::error_code{}, m_results);
     }

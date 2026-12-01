@@ -4,9 +4,10 @@
 
 `query_options` controls the behavior of a querier or service discovery
 instance: an optional per-record callback invoked as records arrive, an
-optional error handler, and a silence timeout that determines how long to
-wait after the last relevant packet before completing. Construct with
-`query_options{}` and the silence timeout is 3 seconds with no callbacks.
+optional error handler, a silence timeout that determines how long to
+wait after the last relevant packet before completing, and a maximum duration
+that bounds the whole operation. Construct with `query_options{}` and the
+silence timeout is 3 seconds, the maximum duration 30 seconds, with no callbacks.
 
 **Header:**
 
@@ -31,6 +32,7 @@ struct query_options
     record_callback on_record{};
     error_handler on_error{};
     std::chrono::milliseconds silence_timeout{3000};
+    std::chrono::milliseconds max_duration{30000};
 };
 
 }
@@ -45,6 +47,7 @@ struct query_options
 | `on_record` | `record_callback` | `{}` (none) | Called once per parsed DNS record of each relevant response, one that carries at least one record named after the query (the queried name, or the service type for service discovery), with the sender endpoint and record variant. Records of other responses are not reported. A browse reports only the records it admits (see [`async_browse`](service_discovery.md#async_browse)). |
 | `on_error` | `error_handler` | `{}` (none) | Called on fire-and-forget send failures and fatal receive errors with the error code and a context string (e.g. `"query send"`, `"receive"`). |
 | `silence_timeout` | `std::chrono::milliseconds` | `3000` (3 seconds) | How long to wait after the last relevant packet before completing. Must be positive: the peer constructors validate the options and reject a non-positive timeout with `std::errc::invalid_argument`. |
+| `max_duration` | `std::chrono::milliseconds` | `30000` (30 seconds) | The longest an operation runs, counted from its start, however often relevant packets restart the silence wait. Must be positive: the peer constructors reject a non-positive value with `std::errc::invalid_argument`. The default is a library choice. |
 
 ### on_record
 
@@ -96,6 +99,25 @@ longer timeout catches slow devices but delays completion.
 
 ```cpp
 mdnspp::query_options opts{.silence_timeout = std::chrono::seconds(5)};
+```
+
+### max_duration
+
+A one-shot operation ends at the silence timeout or at `max_duration` after it
+started, whichever comes first, and then completes with what it collected and a
+default-constructed (success) `std::error_code`. Without the bound a host on
+the link that keeps sending relevant records would keep the operation open
+without end, because every relevant packet restarts the silence wait. It
+applies to every operation that takes `query_options`: the querier's
+`async_query` and the `async_discover`, `async_discover_subtype`,
+`async_browse` and `async_enumerate_types` operations of the service
+discovery. The number of results is not capped, only the time.
+
+**Default:** `30000ms` (30 seconds) &mdash; about ten default silence windows
+and well past the last browse follow-up; a library choice, not an RFC value.
+
+```cpp
+mdnspp::query_options opts{.max_duration = std::chrono::seconds(10)};
 ```
 
 ## Usage Examples

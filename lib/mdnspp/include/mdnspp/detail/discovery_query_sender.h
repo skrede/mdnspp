@@ -2,10 +2,13 @@
 #define HPP_GUARD_MDNSPP_DETAIL_DISCOVERY_QUERY_SENDER_H
 
 #include "mdnspp/detail/dns_enums.h"
+#include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/qu_history.h"
 #include "mdnspp/detail/policy_clock.h"
 
 #include "mdnspp/policy.h"
+#include "mdnspp/records.h"
+#include "mdnspp/dns_name.h"
 #include "mdnspp/endpoint.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/callback_types.h"
@@ -61,6 +64,18 @@ public:
             return;
         }
         send_delayed(std::move(query_bytes), context);
+    }
+
+    void send_ptr(const dns_name &type, std::span<const mdns_record_variant> known_answers, response_mode mode)
+    {
+        send(build_dns_query(type, dns_type::ptr, known_answers, mode), mode, "query send");
+    }
+
+    void send_enumeration(response_mode mode)
+    {
+        static constexpr std::string_view meta_name = "_services._dns-sd._udp.local";
+
+        send(build_dns_query(meta_name, dns_type::ptr, mode), mode, "enumerate send");
     }
 
 private:

@@ -417,6 +417,10 @@ the root name are rejected with `mdns_error::invalid_name` (the throwing overloa
 `std::system_error`, the `std::error_code &` overload sets the code) and are neither stored
 nor forwarded. `basic_dynamic_nic_group` validates before and after `start()`.
 
+The group compares service types as DNS names, case-insensitive and with the trailing dot ignored, for the types it
+replays into monitors built later. An `unwatch()` in any spelling therefore removes the type, and two spellings of one
+type are one watch.
+
 `nic_monitor_options::poll_interval` (default 5 s) controls the fallback polling rate
 used on platforms without a native backend.
 

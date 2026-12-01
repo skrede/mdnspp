@@ -3,13 +3,16 @@
 
 #include "mdnspp/detail/name_validation.h"
 
+#include "mdnspp/dns_name.h"
+
+#include <set>
 #include <mutex>
-#include <string>
 #include <string_view>
 #include <system_error>
-#include <unordered_set>
 
 namespace mdnspp::detail {
+
+using watch_names = std::set<dns_name>;
 
 class nic_group_watches
 {
@@ -36,7 +39,7 @@ public:
         if(auto ec = validate_dns_name(name, 1))
             return ec;
         std::lock_guard lock(mutex);
-        m_names.erase(std::string(name));
+        m_names.erase(dns_name(name));
         slots.for_each_monitor([name](auto &inst)
         {
             inst.unwatch(name);
@@ -44,13 +47,13 @@ public:
         return {};
     }
 
-    const std::unordered_set<std::string> &names() const noexcept
+    const watch_names &names() const noexcept
     {
         return m_names;
     }
 
 private:
-    std::unordered_set<std::string> m_names;
+    watch_names m_names;
 };
 
 }

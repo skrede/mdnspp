@@ -15,12 +15,10 @@
 #include <array>
 #include <tuple>
 #include <memory>
-#include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
 #include <type_traits>
-#include <unordered_set>
 
 namespace mdnspp::detail {
 
@@ -47,7 +45,7 @@ public:
         prepare_peer_options(std::make_index_sequence<sizeof...(Peers)>{});
     }
 
-    bool build(instance_tuple &instances, const target_type &target, const std::unordered_set<std::string> &watches)
+    bool build(instance_tuple &instances, const target_type &target, const watch_names &watches)
     {
         constexpr auto peers = std::make_index_sequence<sizeof...(Peers)>{};
         if(!create_instances(instances, target, peers))
@@ -106,15 +104,14 @@ private:
     }
 
     template <std::size_t... Is>
-    static void start_instances(instance_tuple &instances, const std::unordered_set<std::string> &watches,
+    static void start_instances(instance_tuple &instances, const watch_names &watches,
                                 std::index_sequence<Is...>)
     {
         (start_peer_instances(std::get<Is>(instances), watches), ...);
     }
 
     template <typename Peer>
-    static void start_peer_instances(std::vector<std::unique_ptr<Peer>> &instances,
-                                     const std::unordered_set<std::string> &watches)
+    static void start_peer_instances(std::vector<std::unique_ptr<Peer>> &instances, const watch_names &watches)
     {
         for(auto &inst : instances)
             start_peer(*inst, watches);

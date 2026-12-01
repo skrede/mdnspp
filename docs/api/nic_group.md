@@ -224,6 +224,9 @@ The name is validated before any state changes. An invalid, empty or root name s
 `mdns_error::invalid_name` (the throwing overload throws `std::system_error` with that code) and is
 neither stored, forwarded to an existing monitor nor replayed into a monitor built later; a valid name clears `ec`.
 
+Service types are compared as DNS names: the comparison is case-insensitive and a trailing dot is ignored, so two
+spellings of one type are one watch and are replayed into a later monitor once.
+
 | Parameter | Description |
 |-----------|-------------|
 | `service_type` | Fully-qualified DNS-SD service type, e.g. `"_http._tcp.local."` |
@@ -241,6 +244,8 @@ void unwatch(std::string_view service_type)
 Deregisters interest in a service type across all per-interface `basic_service_monitor`
 instances. Only available when `basic_service_monitor` is in the `Peers` pack. Thread-safe.
 A name `watch()` would reject is rejected the same way, with `mdns_error::invalid_name`.
+The type is matched as a DNS name (case-insensitive, trailing dot ignored), so an `unwatch()` in any spelling removes
+the type from monitors built later.
 
 ---
 

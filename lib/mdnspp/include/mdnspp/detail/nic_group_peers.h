@@ -6,6 +6,7 @@
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/nic_family_union.h"
 #include "mdnspp/detail/interface_resolve.h"
+#include "mdnspp/detail/nic_group_watches.h"
 #include "mdnspp/detail/nic_family_routing.h"
 #include "mdnspp/detail/advertised_addresses.h"
 #include "mdnspp/detail/nic_group_server_callbacks.h"
@@ -29,12 +30,10 @@
 #include "mdnspp/basic_service_monitor.h"
 
 #include <memory>
-#include <string>
 #include <cstddef>
 #include <utility>
 #include <string_view>
 #include <system_error>
-#include <unordered_set>
 
 namespace mdnspp::detail {
 
@@ -174,21 +173,21 @@ private:
 };
 
 template <policy_like P>
-void start_peer(basic_service_monitor<P> &inst, const std::unordered_set<std::string> &watches)
+void start_peer(basic_service_monitor<P> &inst, const watch_names &watches)
 {
     for(const auto &svc_type : watches)
-        inst.watch(svc_type);
+        inst.watch(svc_type.str());
     inst.async_start();
 }
 
 template <policy_like P>
-void start_peer(basic_service_server<P> &inst, const std::unordered_set<std::string> &)
+void start_peer(basic_service_server<P> &inst, const watch_names &)
 {
     inst.async_start();
 }
 
 template <policy_like P>
-void start_peer(basic_observer<P> &inst, const std::unordered_set<std::string> &)
+void start_peer(basic_observer<P> &inst, const watch_names &)
 {
     inst.async_observe();
 }

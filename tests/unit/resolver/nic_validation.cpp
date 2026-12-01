@@ -3,8 +3,11 @@
 #include "mdnspp/mdns_error.h"
 #include "mdnspp/observer_options.h"
 
+#include "mdnspp/detail/nic_group_watches.h"
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <mutex>
 #include <string>
 #include <vector>
 #include <system_error>
@@ -26,6 +29,13 @@ void require_invalid_name(Call call)
         REQUIRE(e.code() == mdns_error::invalid_name);
     }
 }
+
+struct no_slots
+{
+    template <typename Call>
+    void for_each_monitor(Call)
+    {}
+};
 
 std::vector<std::string> rejected_names()
 {
@@ -69,6 +79,34 @@ TEST_CASE("a rejected group name is never stored and a valid watch still resolve
     CHECK_FALSE(ec);
     CHECK(found.size() == 2);
     grp.stop();
+}
+
+TEST_CASE("an unwatch in another spelling removes the type from monitors built later", "[resolver_nic_validation]")
+{
+    group_fixture f;
+    found_list found;
+    monitor_group grp{f.executor, f.recording_grp_opts(found), one_monitor()};
+
+    grp.watch("_test._tcp.local");
+    grp.unwatch("_TEST._tcp.local.");
+    grp.start();
+    f.executor.drain();
+    announced_service svc{f};
+
+    CHECK(found.empty());
+    grp.stop();
+}
+
+TEST_CASE("two spellings of one type are one replayed watch", "[resolver_nic_validation]")
+{
+    mdnspp::detail::nic_group_watches watches;
+    no_slots slots;
+    std::mutex mutex;
+
+    CHECK_FALSE(watches.add("_test._tcp.local", slots, mutex));
+    CHECK_FALSE(watches.add("_TEST._tcp.local.", slots, mutex));
+
+    CHECK(watches.names().size() == 1);
 }
 
 TEST_CASE("a valid group watch clears the error code", "[resolver_nic_validation]")

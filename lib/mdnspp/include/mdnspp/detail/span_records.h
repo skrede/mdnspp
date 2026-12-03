@@ -9,14 +9,12 @@
 
 #include <map>
 #include <string>
-#include <vector>
 #include <variant>
-#include <algorithm>
 #include <string_view>
 
 namespace mdnspp::detail {
 
-using record_index = std::map<dns_name, std::vector<cached_record>>;
+using record_index = std::map<mdns_record_variant, cached_record, record_identity_order>;
 
 inline const std::string &owner_spelling(const mdns_record_variant &rec)
 {
@@ -51,15 +49,17 @@ inline cached_record cached_from(const mdns_record_variant &rec)
                                                .wire_ttl = extract_ttl(rec)}};
 }
 
-inline void admit(std::vector<cached_record> &bucket, const mdns_record_variant &rec)
+inline bool admit(record_index &index, const mdns_record_variant &rec)
 {
-    auto twin = std::ranges::find_if(bucket, [&](const cached_record &cached) {
-        return record_identity_equal(cached.entry.record, rec);
-    });
-    if (twin == bucket.end())
-        bucket.push_back(cached_from(rec));
-    else if (outranks(rec, twin->entry.record))
-        *twin = cached_from(rec);
+    auto at = index.lower_bound(rec);
+    if (at == index.end() || index.key_comp()(rec, at->first))
+    {
+        index.emplace_hint(at, rec, cached_from(rec));
+        return true;
+    }
+    if (outranks(rec, at->second.entry.record))
+        at->second = cached_from(rec);
+    return false;
 }
 
 }

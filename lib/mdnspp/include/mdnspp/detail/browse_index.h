@@ -24,6 +24,9 @@ namespace mdnspp::detail {
 // Library choice: the monitor cache's default total.
 inline constexpr std::size_t browse_record_capacity = 4096;
 
+// Library choice: a host's first changes of address presence re-plan the instances bound to it, later ones do not.
+inline constexpr uint8_t browse_host_flip_limit = 4;
+
 class browse_index
 {
     static constexpr uint8_t stage_count = 3;
@@ -33,6 +36,7 @@ public:
         : m_type()
         , m_lookup()
         , m_hosts()
+        , m_flips()
         , m_admitted(0)
     {
     }
@@ -42,6 +46,7 @@ public:
         m_type = std::move(type);
         m_lookup = span_lookup();
         m_hosts.clear();
+        m_flips.clear();
         m_admitted = 0;
     }
 
@@ -77,6 +82,7 @@ private:
     dns_name m_type;
     span_lookup m_lookup;
     std::map<dns_name, std::set<dns_name>> m_hosts;
+    std::map<dns_name, uint32_t> m_flips;
     std::size_t m_admitted;
 
     static uint8_t stage_of(const mdns_record_variant &rec)
@@ -142,10 +148,10 @@ private:
             m_hosts[srv.srv_name].insert(srv.name);
     }
 
-    void note_address(const dns_name &host, bool had_address, std::set<dns_name> &touched) const
+    void note_address(const dns_name &host, bool had_address, std::set<dns_name> &touched)
     {
         auto bound = m_hosts.find(host);
-        if(bound != m_hosts.end() && had_address != addressed(host))
+        if(bound != m_hosts.end() && had_address != addressed(host) && m_flips[host]++ < browse_host_flip_limit)
             touched.insert(bound->second.begin(), bound->second.end());
     }
 };

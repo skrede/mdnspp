@@ -4,6 +4,7 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/hash_combine.h"
+#include "mdnspp/detail/record_rdata_order.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
@@ -91,6 +92,63 @@ inline bool record_identity_equal(const mdns_record_variant &a, const mdns_recor
 {
     return extract_name_type(a) == extract_name_type(b) && rdata_equal(a, b);
 }
+
+struct record_type_probe
+{
+    const dns_name &name;
+    dns_type type;
+};
+
+struct record_target_probe
+{
+    const dns_name &name;
+    const dns_name &target;
+};
+
+inline std::weak_ordering record_identity_compare(const mdns_record_variant &rec, const record_type_probe &probe)
+{
+    if (auto cmp = record_owner(rec) <=> probe.name; cmp != 0)
+        return cmp;
+    return record_type(rec) <=> probe.type;
+}
+
+inline std::weak_ordering record_identity_compare(const mdns_record_variant &rec, const record_target_probe &probe)
+{
+    if (auto cmp = record_identity_compare(rec, record_type_probe{probe.name, dns_type::ptr}); cmp != 0)
+        return cmp;
+    return std::get<record_ptr>(rec).ptr_name <=> probe.target;
+}
+
+inline std::weak_ordering record_identity_compare(const mdns_record_variant &lhs, const mdns_record_variant &rhs)
+{
+    if (auto cmp = record_identity_compare(lhs, record_type_probe{record_owner(rhs), record_type(rhs)}); cmp != 0)
+        return cmp;
+    if (auto cmp = rdata_order(lhs, rhs); cmp != 0)
+        return cmp;
+    return record_class(lhs) <=> record_class(rhs);
+}
+
+struct record_identity_order
+{
+    using is_transparent = void;
+
+    bool operator()(const mdns_record_variant &lhs, const mdns_record_variant &rhs) const
+    {
+        return record_identity_compare(lhs, rhs) < 0;
+    }
+
+    template <typename Probe>
+    bool operator()(const mdns_record_variant &rec, const Probe &probe) const
+    {
+        return record_identity_compare(rec, probe) < 0;
+    }
+
+    template <typename Probe>
+    bool operator()(const Probe &probe, const mdns_record_variant &rec) const
+    {
+        return record_identity_compare(rec, probe) > 0;
+    }
+};
 
 }
 

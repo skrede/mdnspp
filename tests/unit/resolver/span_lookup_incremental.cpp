@@ -143,6 +143,27 @@ TEST_CASE("names and has answer by key", "[resolver_span_lookup]")
     CHECK_FALSE(lookup.has(beta, dns_type::srv));
 }
 
+TEST_CASE("a span lookup keys a record by name, type, data and class and ignores ASCII case in names",
+          "[resolver_span_lookup]")
+{
+    auto srv = srv_record(alpha, "alpha.local", 80, 120);
+    auto upper = srv_record("ALPHA._http._tcp.local", "alpha.local", 80, 120);
+    auto internet = ptr_record(type, alpha, 4500);
+    internet.rclass = dns_class::in;
+
+    span_lookup lookup;
+    CHECK(lookup.add(srv));
+    CHECK_FALSE(lookup.add(upper));
+    CHECK(lookup.add(internet));
+    CHECK(lookup.add(ptr_record(type, alpha, 4500)));
+    CHECK(lookup.names(type, alpha));
+    CHECK(lookup.add(goodbye(upper)));
+    CHECK_FALSE(lookup.add(goodbye(srv)));
+    CHECK_FALSE(lookup.add(srv));
+    CHECK(lookup.find(type, dns_type::ptr).size() == 2);
+    CHECK(lookup.find(alpha, dns_type::srv).empty());
+}
+
 TEST_CASE("a span lookup counts the records it ingests and returns", "[resolver_span_lookup]")
 {
     auto lookup = built_from({ptr_record(type, alpha, 4500), srv_record(alpha, "alpha.local", 80, 120),

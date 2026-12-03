@@ -14,7 +14,6 @@
 #include <vector>
 #include <cstddef>
 #include <variant>
-#include <iterator>
 #include <algorithm>
 
 namespace mdnspp::detail {
@@ -37,22 +36,20 @@ public:
             add(rec);
     }
 
-    void add(const mdns_record_variant &rec)
+    bool add(const mdns_record_variant &rec)
     {
         ++m_reads;
         if (is_goodbye(rec))
-            retire(rec);
-        else if (!is_cancelled(rec, m_goodbyes))
-            admit(m_index[extract_name_type(rec).name], rec);
+            return retire(rec);
+        return !is_cancelled(rec, m_goodbyes) && admit(m_index, rec);
     }
 
     std::vector<cached_record> find(const dns_name &name, dns_type type) const
     {
+        auto [first, last] = m_index.equal_range(record_type_probe{name, type});
         std::vector<cached_record> matches;
-        if (auto bucket = m_index.find(name); bucket != m_index.end())
-            std::ranges::copy_if(bucket->second, std::back_inserter(matches), [type](const cached_record &cached) {
-                return record_type(cached.entry.record) == type;
-            });
+        for (; first != last; ++first)
+            matches.push_back(first->second);
         m_reads += matches.size();
         return matches;
     }
@@ -60,9 +57,8 @@ public:
     std::vector<dns_name> instances() const
     {
         std::vector<dns_name> names;
-        for (const auto &[owner, bucket] : m_index)
-            for (const auto &cached : bucket)
-                note_instance(names, cached.entry.record);
+        for (const auto &[key, cached] : m_index)
+            note_instance(names, cached.entry.record);
         names = sorted_by_spelling(std::move(names));
         m_reads += names.size();
         return names;
@@ -70,15 +66,14 @@ public:
 
     bool names(const dns_name &owner, const dns_name &target) const
     {
-        return holds(owner, [&target](const cached_record &cached) {
-            const auto *ptr = std::get_if<record_ptr>(&cached.entry.record);
-            return ptr && ptr->ptr_name == target;
-        });
+        ++m_reads;
+        return m_index.find(record_target_probe{owner, target}) != m_index.end();
     }
 
     bool has(const dns_name &name, dns_type type) const
     {
-        return holds(name, [type](const cached_record &cached) { return record_type(cached.entry.record) == type; });
+        ++m_reads;
+        return m_index.find(record_type_probe{name, type}) != m_index.end();
     }
 
     bool tombstoned(const dns_name &instance) const
@@ -95,24 +90,12 @@ private:
     mutable std::size_t m_reads;
     std::set<dns_name> m_tombstones;
 
-    void retire(const mdns_record_variant &goodbye)
+    bool retire(const mdns_record_variant &goodbye)
     {
-        auto owner = extract_name_type(goodbye).name;
-        m_goodbyes[owner].push_back(goodbye);
         if (const auto *ptr = std::get_if<record_ptr>(&goodbye))
             m_tombstones.insert(ptr->ptr_name);
-        if (auto bucket = m_index.find(owner); bucket != m_index.end())
-            std::erase_if(bucket->second, [&goodbye](const cached_record &cached) {
-                return record_identity_equal(cached.entry.record, goodbye);
-            });
-    }
-
-    template <typename Pred>
-    bool holds(const dns_name &owner, Pred &&pred) const
-    {
-        ++m_reads;
-        auto bucket = m_index.find(owner);
-        return bucket != m_index.end() && std::ranges::any_of(bucket->second, pred);
+        m_index.erase(goodbye);
+        return m_goodbyes.insert(goodbye).second;
     }
 
     void note_instance(std::vector<dns_name> &names, const mdns_record_variant &rec) const

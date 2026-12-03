@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_QUERY_DEADLINE_H
 
 #include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/recv_loop.h"
 
 #include "mdnspp/policy.h"
 
@@ -11,6 +12,20 @@
 #include <system_error>
 
 namespace mdnspp::detail {
+
+inline bool query_duration_in_range(std::chrono::milliseconds duration) noexcept
+{
+    return duration.count() > 0 && duration <= infinite_silence_timeout;
+}
+
+// The limit is the receive loop's stand-in for no timeout; a longer wait could overflow a nanosecond steady clock.
+inline std::error_code validate_query_durations(std::chrono::milliseconds silence_timeout,
+                                                std::chrono::milliseconds max_duration) noexcept
+{
+    if(query_duration_in_range(silence_timeout) && query_duration_in_range(max_duration))
+        return {};
+    return std::make_error_code(std::errc::invalid_argument);
+}
 
 template <policy_like P>
 class query_deadline

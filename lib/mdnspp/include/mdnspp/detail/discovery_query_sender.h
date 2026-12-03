@@ -16,6 +16,7 @@
 #include <span>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <random>
 #include <vector>
 #include <cstddef>
@@ -38,7 +39,8 @@ public:
 
     discovery_query_sender(executor_type ex, socket_type &socket, const endpoint &destination,
                            const mdns_options &opts, const std::atomic<bool> &stopped,
-                           qu_history<policy_clock_t<P>> &history, error_handler &on_error)
+                           const std::shared_ptr<bool> &alive, qu_history<policy_clock_t<P>> &history,
+                           error_handler &on_error)
         : m_timer(ex)
         , m_rng(std::random_device{}())
         , m_socket(socket)
@@ -46,6 +48,7 @@ public:
         , m_opts(opts)
         , m_destination(destination)
         , m_stopped(stopped)
+        , m_alive(alive)
         , m_history(history)
     {
     }
@@ -86,6 +89,7 @@ private:
     const mdns_options &m_opts;
     const endpoint &m_destination;
     const std::atomic<bool> &m_stopped;
+    const std::shared_ptr<bool> &m_alive;
     qu_history<policy_clock_t<P>> &m_history;
 
     void send_now(std::span<const std::byte> bytes, std::string_view context)
@@ -105,9 +109,9 @@ private:
             static_cast<int32_t>(m_opts.response_delay_max.count()));
         m_timer.expires_after(std::chrono::milliseconds(dist(m_rng)));
         m_timer.async_wait(
-            [this, bytes = std::move(query_bytes), context](std::error_code ec)
+            [this, guard = std::weak_ptr<bool>(m_alive), bytes = std::move(query_bytes), context](std::error_code ec)
             {
-                if(ec || m_stopped.load(std::memory_order_acquire))
+                if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire))
                     return;
                 send_now(std::span<const std::byte>(bytes), context);
             });

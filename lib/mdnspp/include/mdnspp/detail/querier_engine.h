@@ -43,7 +43,8 @@ protected:
         , m_query_mode(response_mode::multicast)
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
-        , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->qu_history(), m_on_error)
+        , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_alive,
+                   this->qu_history(), m_on_error)
         , m_deadline(ex, this->m_stopped, this->m_alive)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
@@ -58,7 +59,8 @@ protected:
         , m_query_mode(response_mode::multicast)
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
-        , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->qu_history(), m_on_error)
+        , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_alive,
+                   this->qu_history(), m_on_error)
         , m_deadline(ex, this->m_stopped, this->m_alive)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
@@ -113,9 +115,8 @@ protected:
 private:
     std::error_code validate() const noexcept
     {
-        if(m_silence_timeout.count() <= 0 || m_max_duration.count() <= 0)
-            return std::make_error_code(std::errc::invalid_argument);
-        return validate_mdns_options(this->m_mdns_opts);
+        const std::error_code ec = validate_query_durations(m_silence_timeout, m_max_duration);
+        return ec ? ec : validate_mdns_options(this->m_mdns_opts);
     }
 
     void init_query_state(std::string qname, dns_type qtype, response_mode mode)

@@ -14,6 +14,7 @@
 
 #include <span>
 #include <chrono>
+#include <memory>
 #include <random>
 #include <vector>
 #include <cstddef>
@@ -34,7 +35,8 @@ public:
     using timer_type = typename P::timer_type;
 
     querier_sender(executor_type ex, socket_type &socket, const endpoint &destination, const mdns_options &opts,
-                   qu_history<policy_clock_t<P>> &history, error_handler &on_error)
+                   const std::shared_ptr<bool> &alive, qu_history<policy_clock_t<P>> &history,
+                   error_handler &on_error)
         : m_sent(false)
         , m_suppressed(false)
         , m_timer(ex)
@@ -43,6 +45,7 @@ public:
         , m_on_error(on_error)
         , m_opts(opts)
         , m_destination(destination)
+        , m_alive(alive)
         , m_history(history)
     {
     }
@@ -83,11 +86,12 @@ public:
         std::uniform_int_distribution<int32_t> dist(static_cast<int32_t>(m_opts.response_delay_min.count()),
                                                     static_cast<int32_t>(m_opts.response_delay_max.count()));
         m_timer.expires_after(std::chrono::milliseconds(dist(m_rng)));
-        m_timer.async_wait([this, name = std::move(name), type](std::error_code ec)
-        {
-            if(!ec && !m_suppressed)
-                send_now(name, type, response_mode::multicast);
-        });
+        m_timer.async_wait(
+            [this, guard = std::weak_ptr<bool>(m_alive), name = std::move(name), type](std::error_code ec)
+            {
+                if(!guard.expired() && !ec && !m_suppressed)
+                    send_now(name, type, response_mode::multicast);
+            });
     }
 
 private:
@@ -99,6 +103,7 @@ private:
     error_handler &m_on_error;
     const mdns_options &m_opts;
     const endpoint &m_destination;
+    const std::shared_ptr<bool> &m_alive;
     qu_history<policy_clock_t<P>> &m_history;
 };
 

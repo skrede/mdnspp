@@ -112,6 +112,12 @@ public:
             m_receive.inject_error(ec);
     }
 
+    // Models a backend that posts completions: a receive queued before close() still reports success.
+    detail::move_only_function<void()> receive_completion(recv_metadata meta, std::vector<std::byte> packet)
+    {
+        return m_receive.receive_completion(std::move(meta), std::move(packet));
+    }
+
     bool has_pending_receive() const noexcept { return m_receive.has_pending(); }
 
     void send(const endpoint &dest, std::span<const std::byte> data)

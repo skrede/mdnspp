@@ -75,6 +75,17 @@ public:
         handler(ec, recv_metadata{}, std::span<std::byte>{});
     }
 
+    detail::move_only_function<void()> receive_completion(recv_metadata meta, std::vector<std::byte> packet)
+    {
+        auto handler = std::exchange(m_receive_cb, nullptr);
+        if(!handler)
+            return {};
+        return [h = std::move(handler), meta = std::move(meta), packet = std::move(packet)]() mutable
+        {
+            h(std::error_code{}, meta, std::span<std::byte>(packet));
+        };
+    }
+
     void cancel() noexcept { m_receive_cb = nullptr; }
     bool has_pending() const noexcept { return m_receive_cb != nullptr; }
     bool empty() const noexcept { return m_items.empty(); }

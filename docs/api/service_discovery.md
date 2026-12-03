@@ -53,7 +53,7 @@ explicit basic_service_discovery(executor_type ex,
                                  mdns_options mdns_opts = {});
 ```
 
-Constructs the service discovery from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. non-positive `silence_timeout` or `max_duration`).
+Constructs the service discovery from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. a `silence_timeout` or `max_duration` that is not positive or exceeds 365 days).
 
 ### Non-throwing
 
@@ -171,6 +171,8 @@ ctx.run();
 ### Completion
 
 When the silence timeout elapses, or `max_duration` has passed since the operation started (whichever comes first; this holds for `async_discover`, `async_discover_subtype`, `async_browse` and `async_enumerate_types` alike), the receive loop and the pending first-query delay are stopped and the handler completes once with a default-constructed (success) `std::error_code`. Silence, the deadline and `stop()` share one completion: whichever comes first completes the operation, and the others find nothing pending. A host that keeps sending relevant records can therefore no longer keep an operation open past `max_duration`.
+
+The completion handler may destroy the `service_discovery`. Work the backend has already queued for it (a silence, receive or delayed-send completion, which an asio backend still runs with success after the timer or socket was cancelled) then finds the object gone and does nothing.
 
 ### stop
 

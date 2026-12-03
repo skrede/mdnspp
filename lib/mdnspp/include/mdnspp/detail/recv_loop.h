@@ -82,14 +82,17 @@ public:
 private:
     // The packet, silence and error callbacks may stop the loop re-entrantly,
     // so every function that arms the socket or the timer checks m_stopped first.
+    // A backend may still run a handler it queued with success before the loop was destroyed,
+    // so every handler checks the loop's weak token before touching it.
     void arm_receive()
     {
         if(m_stopped.load(std::memory_order_acquire))
             return;
         m_socket.async_receive(
-            [this](std::error_code ec, const recv_metadata &meta, std::span<std::byte> data)
+            [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec, const recv_metadata &meta,
+                                                         std::span<std::byte> data)
             {
-                if(m_stopped.load(std::memory_order_acquire))
+                if(guard.expired() || m_stopped.load(std::memory_order_acquire))
                     return;
                 if(ec)
                     on_receive_error(ec);
@@ -137,9 +140,9 @@ private:
         m_silence_pending = true;
         m_timer.expires_after(delay);
         m_timer.async_wait(
-            [this](std::error_code ec)
+            [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
             {
-                if(ec || m_stopped.load(std::memory_order_acquire))
+                if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire))
                     return;
                 m_silence_pending = false;
                 m_on_silence();
@@ -154,9 +157,9 @@ private:
             return;
         m_timer.expires_after(transient_backoff_delay(m_transient_failures));
         m_timer.async_wait(
-            [this](std::error_code ec)
+            [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
             {
-                if(ec || m_stopped.load(std::memory_order_acquire))
+                if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire))
                     return;
                 if(m_silence_pending)
                 {

@@ -46,8 +46,8 @@ struct query_options
 |-------|------|---------|-------------|
 | `on_record` | `record_callback` | `{}` (none) | Called once per parsed DNS record of each relevant response, one that carries at least one record named after the query (the queried name, or the service type for service discovery), with the sender endpoint and record variant. Records of other responses are not reported. A browse reports only the records it admits (see [`async_browse`](service_discovery.md#async_browse)). |
 | `on_error` | `error_handler` | `{}` (none) | Called on fire-and-forget send failures and fatal receive errors with the error code and a context string (e.g. `"query send"`, `"receive"`). |
-| `silence_timeout` | `std::chrono::milliseconds` | `3000` (3 seconds) | How long to wait after the last relevant packet before completing. Must be positive: the peer constructors validate the options and reject a non-positive timeout with `std::errc::invalid_argument`. |
-| `max_duration` | `std::chrono::milliseconds` | `30000` (30 seconds) | The longest an operation runs, counted from its start, however often relevant packets restart the silence wait. Must be positive: the peer constructors reject a non-positive value with `std::errc::invalid_argument`. The default is a library choice. |
+| `silence_timeout` | `std::chrono::milliseconds` | `3000` (3 seconds) | How long to wait after the last relevant packet before completing. Must be positive and at most 365 days: the peer constructors validate the options and reject any other value with `std::errc::invalid_argument`. |
+| `max_duration` | `std::chrono::milliseconds` | `30000` (30 seconds) | The longest an operation runs, counted from its start, however often relevant packets restart the silence wait. Must be positive and at most 365 days: the peer constructors reject any other value with `std::errc::invalid_argument`. The default and the limit are library choices. |
 
 ### on_record
 
@@ -97,6 +97,8 @@ longer timeout catches slow devices but delays completion.
 
 **Default:** `3000ms` (3 seconds) &mdash; a conventional mDNS default.
 
+**Limit:** at most 365 days, the same limit as `max_duration` (see below).
+
 ```cpp
 mdnspp::query_options opts{.silence_timeout = std::chrono::seconds(5)};
 ```
@@ -115,6 +117,14 @@ discovery. The number of results is not capped, only the time.
 
 **Default:** `30000ms` (30 seconds) &mdash; about ten default silence windows
 and well past the last browse follow-up; a library choice, not an RFC value.
+
+**Limit:** at most 365 days, a library choice: it is the receive loop's own
+stand-in for no timeout, and a longer wait could overflow the clock a timer
+computes its deadline with. A larger value, `std::chrono::milliseconds::max()`
+included, is rejected with `std::errc::invalid_argument` by the constructors of
+the querier and the service discovery. To end an operation by silence only,
+set a long `max_duration` within the limit, for example
+`std::chrono::hours(24 * 365)`.
 
 ```cpp
 mdnspp::query_options opts{.max_duration = std::chrono::seconds(10)};

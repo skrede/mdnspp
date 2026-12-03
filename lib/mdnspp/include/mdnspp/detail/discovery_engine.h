@@ -119,6 +119,11 @@ protected:
         });
     }
 
+    void complete_pending(std::error_code ec)
+    {
+        m_operation.complete_pending(ec, [this]() { return m_browse.services(); });
+    }
+
     std::chrono::milliseconds m_silence_timeout;
     std::chrono::milliseconds m_max_duration;
     discovery_query_sender<P> m_sender;
@@ -157,7 +162,7 @@ private:
         m_sender.timer().cancel();
         m_browse.cancel();
         m_deadline.cancel();
-        m_operation.complete_naturally();
+        m_operation.complete_naturally([this]() { return m_browse.services(); });
     }
 
     void send_ptr_query(std::string svc_type, response_mode mode)

@@ -11,7 +11,6 @@
 #include "mdnspp/resolved_service.h"
 
 #include <set>
-#include <span>
 #include <vector>
 #include <variant>
 #include <algorithm>
@@ -46,13 +45,11 @@ inline std::vector<dns_name> scoped_instances(const span_lookup &lookup, const d
     return scoped;
 }
 
-inline std::vector<resolved_service> browse_results(std::span<const mdns_record_variant> records,
-                                                    const dns_name &type)
+inline std::vector<resolved_service> browse_results(const span_lookup &lookup, const dns_name &type)
 {
-    span_lookup lookup{records};
     auto instances = scoped_instances(lookup, type);
     std::set<dns_name> scoped(instances.begin(), instances.end());
-    auto services = mdnspp::aggregate(records);
+    auto services = aggregate_lookup(lookup);
     std::erase_if(services, [&](const resolved_service &service) { return !scoped.contains(service.instance_name); });
     return services;
 }

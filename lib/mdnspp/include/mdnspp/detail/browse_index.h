@@ -29,8 +29,6 @@ inline constexpr uint8_t browse_host_flip_limit = 4;
 
 class browse_index
 {
-    static constexpr uint8_t stage_count = 3;
-
 public:
     browse_index()
         : m_type()
@@ -69,10 +67,7 @@ public:
             for(std::size_t i = 0; i < batch.size() && m_admitted < browse_record_capacity; ++i)
             {
                 if(stage_of(batch[i]) == stage && relevant(batch[i], pending))
-                {
-                    take(batch[i], touched);
-                    taken[i] = true;
-                }
+                    taken[i] = take(batch[i], touched);
             }
         }
         return in_batch_order(std::move(batch), taken);
@@ -84,6 +79,8 @@ private:
     std::map<dns_name, std::set<dns_name>> m_hosts;
     std::map<dns_name, uint32_t> m_flips;
     std::size_t m_admitted;
+
+    static constexpr uint8_t stage_count = 3;
 
     static uint8_t stage_of(const mdns_record_variant &rec)
     {
@@ -125,11 +122,12 @@ private:
         return m_lookup.has(host, dns_type::a) || m_lookup.has(host, dns_type::aaaa);
     }
 
-    void take(const mdns_record_variant &rec, std::set<dns_name> &touched)
+    bool take(const mdns_record_variant &rec, std::set<dns_name> &touched)
     {
         auto key = extract_name_type(rec);
         bool had_address = stage_of(rec) == 2 && addressed(key.name);
-        m_lookup.add(rec);
+        if(!m_lookup.add(rec))
+            return false;
         ++m_admitted;
         if(stage_of(rec) == 2)
             note_address(key.name, had_address, touched);
@@ -139,6 +137,7 @@ private:
             note_target(*srv, touched);
         else if(key.type == dns_type::txt)
             touched.insert(key.name);
+        return true;
     }
 
     void note_target(const record_srv &srv, std::set<dns_name> &touched)

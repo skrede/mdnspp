@@ -53,7 +53,7 @@ public:
         // The posted stop() teardown is dropped by the expired alive guard;
         // complete a still-pending handler with operation_canceled instead of
         // silently dropping it.
-        this->m_operation.complete_pending(std::make_error_code(std::errc::operation_canceled));
+        this->complete_pending(std::make_error_code(std::errc::operation_canceled));
     }
 
     explicit basic_service_discovery(executor_type ex,
@@ -97,7 +97,7 @@ public:
     {
         if(this->template reject<resolved_service>(this->query_misuse(service_type), on_done))
             return;
-        this->m_operation.start_browse(dns_name(service_type), std::move(on_done));
+        this->m_operation.start_browse(std::move(on_done));
         this->do_browse(std::string(service_type), mode);
     }
 
@@ -140,7 +140,7 @@ public:
             this->m_deadline.cancel();
             if(this->m_loop)
                 this->m_loop->stop();
-            this->m_operation.complete_pending(std::make_error_code(std::errc::operation_canceled));
+            this->complete_pending(std::make_error_code(std::errc::operation_canceled));
         });
     }
 };

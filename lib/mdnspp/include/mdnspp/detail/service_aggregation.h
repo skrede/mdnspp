@@ -11,23 +11,31 @@
 #include <vector>
 #include <utility>
 
-namespace mdnspp {
+namespace mdnspp::detail {
 
-inline std::vector<resolved_service> aggregate(std::span<const mdns_record_variant> records)
+inline std::vector<resolved_service> aggregate_lookup(const span_lookup &lookup)
 {
-    detail::span_lookup lookup{records};
     auto find = [&lookup](const dns_name &name, dns_type type) { return lookup.find(name, type); };
 
     std::vector<resolved_service> services;
     for (const auto &instance : lookup.instances())
     {
-        auto txt = detail::picked_txt(instance, find);
-        if (auto service = detail::service_from(instance, find, txt))
+        auto txt = picked_txt(instance, find);
+        if (auto service = service_from(instance, find, txt))
             services.push_back(std::move(*service));
         else
-            services.push_back(detail::partial_from(instance, txt));
+            services.push_back(partial_from(instance, txt));
     }
     return services;
+}
+
+}
+
+namespace mdnspp {
+
+inline std::vector<resolved_service> aggregate(std::span<const mdns_record_variant> records)
+{
+    return detail::aggregate_lookup(detail::span_lookup{records});
 }
 
 }

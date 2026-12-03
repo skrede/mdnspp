@@ -103,7 +103,7 @@ The first follow-up of a question goes out after the random delay of RFC 6762 se
 
 **Silence.** The silence timeout restarts only when a received response is relevant: it carries a record owned by the browsed name, a record about an instance of the browsed type, an address of such an instance's SRV target, or the answer to a follow-up question. Sending a follow-up does not restart it. A responder that never answers its follow-ups therefore ends the browse at the silence timeout with its partial result (the instance name without hostname, port or addresses); with the default 3 s timeout that is after two follow-up sends. The browse also ends at `max_duration` after it started (see [`query_options`](query_options.md#max_duration)), so a host that keeps sending relevant records cannot keep it open.
 
-**Admission.** A browse collects only the records of a response that bear on the browsed type: a record owned by the browsed name, an SRV or TXT record of an instance a PTR record of the browsed name names or whose service type is the browsed name, an address of the SRV target of such an instance, and the answer to a follow-up question. The other records of a relevant packet are neither collected, reported through `on_record` nor counted. A browse keeps at most 4096 records (a library choice); at the cap further records, goodbyes included, are dropped and do not restart the silence wait.
+**Admission.** A browse collects only the records of a response that bear on the browsed type: a record owned by the browsed name, an SRV or TXT record of an instance a PTR record of the browsed name names or whose service type is the browsed name, an address of the SRV target of such an instance, and the answer to a follow-up question. The other records of a relevant packet are neither collected, reported through `on_record` nor counted. A record identical to one already collected (same name, type, class and data), a repeated goodbye and a record a collected goodbye cancels are neither collected nor reported, use no part of the cap and do not restart the silence wait; the result uses the longest lifetime seen for a record. A browse keeps at most 4096 records (a library choice); at the cap further records, goodbyes included, are dropped and do not restart the silence wait.
 
 **Address changes.** The address records of a host re-plan the follow-ups of the instances that target it for the first four changes of whether the host has an address (a library choice); later changes leave those plans as they are, so a host that alternates an address and its goodbye cannot make every packet re-plan all its instances. The result still lists every collected address.
 
@@ -182,7 +182,7 @@ The completion handler may destroy the `service_discovery`. Work the backend has
 void stop();
 ```
 
-Idempotent; posts teardown to the executor. The pending completion handler fires with `std::errc::operation_canceled` and the partial results accumulated so far. If `async_browse` was used, the services of the browsed type are aggregated from the raw records before invoking the handler. If `async_enumerate_types` was used, the enumerated types collected so far are delivered. Destruction with a pending operation likewise completes the handler with `operation_canceled` before teardown — pending handlers are never silently dropped.
+Idempotent; posts teardown to the executor. The pending completion handler fires with `std::errc::operation_canceled` and the partial results accumulated so far. If `async_browse` was used, the services of the browsed type are derived from the records the browse holds before invoking the handler. If `async_enumerate_types` was used, the enumerated types collected so far are delivered. Destruction with a pending operation likewise completes the handler with `operation_canceled` before teardown — pending handlers are never silently dropped.
 
 ### Error reporting
 
@@ -194,7 +194,7 @@ Fire-and-forget send failures and fatal receive errors are reported through the 
 const std::vector<mdns_record_variant>& results() const noexcept;
 ```
 
-Returns accumulated raw records. Populated during either `async_discover` or `async_browse`; a browse holds only the records it admitted (see Admission under `async_browse`). The buffer remains valid after completion; the completion handler receives a copy.
+Returns accumulated raw records. Populated during either `async_discover` or `async_browse`; a browse holds only the records it admitted, each once (see Admission under `async_browse`). The buffer remains valid after completion; the completion handler receives a copy.
 
 Thread safety: the buffer is mutated on the executor thread while the operation is in flight. Read it only after completion or from the executor thread.
 

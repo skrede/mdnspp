@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_BROWSE_SESSION_H
 
 #include "mdnspp/detail/browse_index.h"
+#include "mdnspp/detail/browse_scope.h"
 #include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/service_view.h"
 #include "mdnspp/detail/query_backoff.h"
@@ -16,6 +17,7 @@
 #include "mdnspp/endpoint.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/callback_types.h"
+#include "mdnspp/resolved_service.h"
 
 #include <set>
 #include <span>
@@ -76,6 +78,8 @@ public:
     }
 
     void cancel() { m_timer.cancel(); }
+
+    std::vector<resolved_service> services() const { return browse_results(m_index.lookup(), m_type); }
 
     std::vector<mdns_record_variant> admit(std::vector<mdns_record_variant> batch)
     {

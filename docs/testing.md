@@ -23,6 +23,12 @@ real network I/O with controllable in-process fakes:
   reports the configured `socket_options::interface_index` (0 when unset), so a
   peer over a mock configured with an index applies the interface rule to
   multicast whose `recv_ifindex` differs.
+  `receive_completion(meta, packet)` takes the pending receive as a completion
+  with success that the test runs later, the receive counterpart of
+  `mock_timer::expire()`: a backend that posts completions has queued the
+  receive before the handler's owner is destroyed or the socket is closed, and
+  the completion still runs afterwards. It returns an empty callable when no
+  receive is pending.
 - `mock_timer` — supports manual `fire()` and `cancel()` for deterministic
   timer control. `expire()` hands out the pending wait as a success completion
   that the test runs later; a following `expires_after` or `cancel` cannot
@@ -59,7 +65,13 @@ Unit tests cover:
   seeded random operation sequences and every insertion order of a flush burst
   (tests/unit/cache/: cache_*_test; ttl_refresh_test); the index of the names
   that cached records point to, kept in step through refreshes, goodbyes,
-  expiry, cache-flush supersession and eviction (cache_target_index_test)
+  expiry, cache-flush supersession and eviction (cache_target_index_test); the
+  cap on the records of one name and type, 32 by default, and which record a
+  full set gives up (cache_rrset_cap_test, cache_rrset_evict_test); and the
+  eviction order that keeps an eviction from walking the records of other
+  origins, pinned by what an eviction examines with 1000 and with 3000 records
+  held and by the order's moves on refresh, goodbye and cache-flush
+  (cache_evict_cost_test)
 - Known-answer suppression and record ownership (tests/unit/server_detail/:
   server_known_answer_test, server_record_match_test)
 - Truncated-query handling of the service server (server_query_tc_test, and the
@@ -77,7 +89,9 @@ Unit tests cover:
   monitor_destroy_in_cache_callback_test, monitor_destroy_in_error_test); the
   detail-tier monitor_*_test targets under
   tests/unit/monitor_detail/ cover the instance derivation, the diff and the
-  reconciler; tests/unit/discovery/: discovery_*_test;
+  reconciler, among them monitor_snapshot_publish_test, which pins that a
+  re-announcement renewing only a lifetime publishes no new snapshot;
+  tests/unit/discovery/: discovery_*_test;
   tests/unit/service_aggregation/: service_aggregation_test,
   service_aggregation_correlation_test)
 - Resolver behavior: the `resolver_*_test` family in tests/unit/resolver/, registered
@@ -111,10 +125,27 @@ Unit tests cover:
   follow-ups, scope and bounds (resolver_browse_follow_up_test,
   resolver_browse_scope_test, resolver_browse_bounds_test), the index that admits
   only the records bearing on the browsed type (resolver_browse_index_test),
-  admission and its cost per packet (resolver_browse_admission_test); and the
-  deadline that ends a discovery operation or a query even while relevant
+  admission and its cost per packet (resolver_browse_admission_test); the cost of
+  a record, a goodbye or an address change in a browse that has collected many
+  records, and the limit on address presence changes per host
+  (resolver_browse_scan_cost_test); a record collected once whatever the number
+  of copies, and the browse result derived from the collected records at
+  completion, stop and destruction (resolver_browse_refresh_test); the bound on
+  the records one sender may place in a browse (resolver_browse_origin_cap_test),
+  in a discovery operation (resolver_collect_caps_test), in a query
+  (resolver_collect_caps_querier_test) and in a type enumeration
+  (resolver_enumerate_types_test, which also pins the case-insensitive list of
+  types); the share of the live follow-up questions one sender may hold in the
+  monitor and in a browse (resolver_follow_up_share_test); the cost of a
+  repeated address record of a host many instances target, and the updates a new
+  address makes (resolver_fan_out_cost_test); and the deadline that ends a
+  discovery operation or a query even while relevant
   responses keep arriving (resolver_query_deadline_test for service discovery and
-  browse, resolver_query_deadline_querier_test for the querier)
+  browse, resolver_query_deadline_querier_test for the querier), the limit of 365
+  days on `max_duration` and `silence_timeout` (resolver_query_deadline_limits_test),
+  and a completion handler that destroys the discovery or the querier while work
+  queued in the same pass still runs (resolver_query_deadline_destroy_test,
+  resolver_query_deadline_destroy_querier_test)
 - Observer raw packet delivery (tests/unit/observer/: observer_*_test)
 - Querier query construction and result delivery (tests/unit/querier/:
   querier_*_test; query_backoff_test)
@@ -271,6 +302,27 @@ To run a specific test file:
 ```bash
 ctest --test-dir build -R dns_name_validation_test
 ```
+
+### Cost tests and test accessors
+
+A cost test does not time anything. It counts the work a call does and compares
+the count for two input sizes: the cost of handling one packet with 1000
+records collected equals the cost with 100. The counts are seams for tests, not
+performance claims, and they carry no absolute value.
+
+- `service_monitor::cache_reads_for_test()` counts the cached records and
+  target-index owners the monitor's lookups return, so a lookup that returns
+  every record it examines counts each of them.
+- `service_discovery::browse_reads_for_test()` counts the records the browse's
+  span lookup examines (a record added, the records a find returns, one for a
+  keyed question) and the instances its address changes re-plan.
+
+Every `*_for_test` accessor of the monitor, the discovery and the querier reads
+state the executor's thread writes: the counters, the timers, the follow-up,
+interest, reconfirm and hold counts. Call them on that thread, between
+completions, as the tests do; none of them is synchronized. The counters stay
+plain integers in the hot paths for that reason, and making one of them atomic
+would hide the rule rather than keep it.
 
 ## Protocol integration tests (inproc)
 

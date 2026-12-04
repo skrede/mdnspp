@@ -84,7 +84,7 @@ See also: [examples/service_monitor/](../../examples/service_monitor/)
 | Implemented | Configurable backoff parameters | `initial_interval`, `max_interval`, `backoff_multiplier` |
 | Implemented | Client-side known-answer continuation (TC bit on queries) | Scheduled PTR queries, instance queries (TTL refresh, follow-ups, `query_service_instance()`) carry cached known answers, split across TC continuations when needed; see [tc-handling.md](tc-handling.md) |
 | Implemented | Follow-up queries for missing records | `discover` and `ttl_refresh` mode: SRV and TXT of an instance a PTR names, A and AAAA of an SRV target without an address; first-query delay, then 1 s, 2 s and 4 s, at most four sends per question |
-| Library choice | Follow-up send count and capacity | Four sends per question, 256 live questions and 256 kept for when slots free; the spacing follows the section 5.2 intervals, the counts are not RFC values |
+| Library choice | Follow-up send count and capacity | Four sends per question, 256 live questions (at most 64 of the 256 for one sender address) and 256 kept for when slots free; the spacing follows the section 5.2 intervals, the counts are not RFC values |
 
 ## In-Depth
 
@@ -171,7 +171,15 @@ several instances need it, and a question stops when its record is cached or
 the instance ends. At most 256 questions are live (a library choice): a question
 that used its four sends no longer counts but is not asked again while its
 instance stays tracked, and questions that did not fit are kept, at most 256, and
-asked as slots free. `observe` mode sends none. `query_service_instance()` of a name no PTR names is followed up in the
+asked as slots free. One sender address holds at most 64 of the 256 live
+questions (a library choice, charged to the sender of the packet that first
+created the instance's questions), so one responder with many unanswered
+PTR-only instances cannot take every slot; its further questions wait for its
+own to be spent, and promotion of kept questions stays within the share. When
+the 256 kept questions are full, a question of a lightly loaded sender takes the
+place of the youngest kept question of the sender holding the most. RFC 6762
+section 5.2 sets only the spacing of the questions, so none of these counts or
+shares is an RFC value. `observe` mode sends none. `query_service_instance()` of a name no PTR names is followed up in the
 same way; if its questions give up with no SRV record cached, the monitor stops
 tracking the name.
 

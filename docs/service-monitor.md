@@ -159,7 +159,13 @@ for (const auto &svc : live)
 ```
 
 Each `resolved_service` in the snapshot has `wire_ttl` (the original TTL from
-the wire) and `ttl_remaining` (time until the SRV record expires) populated.
+the wire) and `ttl_remaining` (the SRV record's remaining lifetime) populated.
+The snapshot is replaced only when an instance appears, disappears or its listed
+state changes (host name, port, priority, weight, wire TTL, TXT entries,
+addresses), so `ttl_remaining` is the value as of the last change of that state,
+not as of the call. This is a library choice: republishing on every
+re-announcement would copy every listed service per packet. A re-announcement
+that only renews the SRV or TXT lifetime publishes nothing and fires no event.
 
 The snapshot is safe to read from any thread without holding any lock &mdash; it
 uses a mutex-guarded `shared_ptr` swap internally. It is updated before the
@@ -191,6 +197,13 @@ is used whole, never merged with another. `aggregate()` and `async_browse` use
 the same rules and treat the records they collect as one snapshot, in which a goodbye wins wherever it sits and the
 order of the records does not matter (see
 [DNS-SD resolution](rfc/dns-sd.md#resolution-sections-42-and-5)).
+
+An address record updates the instances whose SRV targets its host only when the
+host's address set changes: an address that is new, one that supersedes the
+host's others through the cache-flush bit, or one that expires. A repeated
+address record, such as the re-announcement of a cached address, derives nothing
+again, republishes nothing and leaves `ttl_remaining` of the instances on that
+host as it was. This is the library's behavior, not a rule of the RFC.
 
 ### Visibility
 
@@ -231,7 +244,15 @@ reconfirms and waits for the PTR's expiry or goodbye. See
 ### Cache bound
 
 The monitor's cache is bounded (`cache_options::max_entries` 4096 and
-`max_entries_per_origin` 1024 by default). When it is full, the records of
+`max_entries_per_origin` 1024 by default). A third cap,
+`max_entries_per_rrset` (32 by default, a library choice), bounds the records of
+one name, type and class, such as the addresses of one host or the TXT variants
+of one instance, so a derivation reads at most that many of them. A PTR set is
+exempt: RFC 6762 section 10.2 says "The cache-flush bit MUST NOT ever be set in
+any shared resource record.", a PTR is shared, and the PTR set of a service type
+holds one record per instance on the link, so only the other two caps bound it
+(see [max_entries_per_rrset](api/options/max_entries_per_rrset_in_cache_options.md)).
+When the cache is full, the records of
 published instances are evicted last, and an eviction becomes no event by itself:
 the instance stays listed with its last-known state until the evicted record is
 announced again, the PTR of its own service type leaves the cache, a goodbye
@@ -277,8 +298,11 @@ TXT record when it has none (also for an otherwise complete instance), and the
 A and AAAA records of an SRV target without a cached address, never of the
 instance name. The first question goes out after the first-query delay, the next
 ones 1 s, 2 s and 4 s later, each question at most four times; due questions
-share packets and carry known answers, and at most 256 questions are pending (the
-send count and the cap are library choices, not RFC values). A
+share packets and carry known answers, and at most 256 questions are pending, of
+which one sender address holds at most 64, so one responder with many unanswered
+PTR-only instances cannot take every slot and another sender's instance is asked
+at its first due point (the send count, the cap and the share are library
+choices, not RFC values). A
 question that nobody answers is given up silently. `observe` mode sends no
 follow-up queries. The details and the pacing are in
 [service_monitor](api/service_monitor.md#follow-up-queries) and

@@ -53,7 +53,7 @@ explicit basic_querier(executor_type ex,
                        mdns_options mdns_opts = {});
 ```
 
-Constructs the querier from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. non-positive `silence_timeout` or `max_duration`).
+Constructs the querier from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. a `silence_timeout` or `max_duration` that is not positive or exceeds 365 days, a library choice; see [`query_options`](query_options.md#max_duration)).
 
 ### Non-throwing
 
@@ -87,6 +87,7 @@ Completion semantics:
 - **Deadline** (`max_duration` elapsed since the query started, even though relevant responses keep restarting the silence wait): `on_done` fires with `std::error_code{}` and the accumulated results, so a host that keeps answering cannot keep the query open. Silence, the deadline and `stop()` complete the query once; whichever comes first wins.
 - **`stop()` before natural completion**: `on_done` fires with `std::errc::operation_canceled` and the results accumulated so far.
 - **Destruction with a pending operation**: `on_done` is invoked with `std::errc::operation_canceled` before teardown — never silently dropped.
+- **Destruction from the completion handler**: `on_done` may destroy the querier. Work the backend has already queued for it (a silence, receive or delayed-send completion, which an asio backend still runs with success after the timer or socket was cancelled) then finds the object gone and does nothing.
 - **Invalid `name`** (failing name validation: escapes per RFC 1035 §5.1, length limits per RFC 1035 §2.3.4): the handler completes with `mdns_error::invalid_name`; no query is sent.
 
 `async_query` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running query is unaffected. Construct a new instance per query.

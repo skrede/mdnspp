@@ -15,11 +15,14 @@ using namespace mdnspp;
 using namespace mdnspp::test_support;
 using namespace browse_support;
 
-constexpr std::size_t record_cap = 4096;
-
 std::string numbered(std::size_t i)
 {
     return "I" + std::to_string(i) + "._http._tcp.local";
+}
+
+std::string sender_for(std::size_t index, std::size_t per_sender)
+{
+    return "192.0.2." + std::to_string(index / per_sender + 1);
 }
 
 std::vector<std::byte> srv_packet(std::size_t first, std::size_t count, const std::string &target)
@@ -47,7 +50,10 @@ std::size_t reads_for_one_txt(std::size_t instances)
     browse_rig rig;
     rig.browse();
     for(std::size_t first = 0; first < instances; first += 30)
-        rig.inject(triples_packet(first, std::min<std::size_t>(30, instances - first)));
+    {
+        auto count = std::min<std::size_t>(30, instances - first);
+        rig.inject_from(sender_for(first, 300), triples_packet(first, count));
+    }
     REQUIRE(rig.sd.results().size() == 3 * instances);
 
     auto before = rig.sd.browse_reads_for_test();
@@ -93,21 +99,6 @@ TEST_CASE("a relevant packet's unrelated records are not collected", "[resolver_
     CHECK(reported == 1);
 }
 
-TEST_CASE("a browse stops collecting at its record cap", "[resolver_browse_admission]")
-{
-    browse_rig rig;
-    rig.browse();
-    for(std::size_t first = 0; first < 6000; first += 100)
-        rig.inject(srv_packet(first, 100, host));
-    CHECK(rig.sd.results().size() == record_cap);
-
-    auto restarts = rig.sd.timer().cancel_count();
-    rig.inject(srv_packet(6000, 10, host));
-
-    CHECK(rig.sd.results().size() == record_cap);
-    CHECK(rig.sd.timer().cancel_count() == restarts);
-}
-
 TEST_CASE("an address of a host only another type's SRV targets is not collected", "[resolver_browse_admission]")
 {
     browse_rig rig;
@@ -136,7 +127,7 @@ TEST_CASE("an address flood for a host many in-scope SRVs target reads the same 
     browse_rig rig;
     rig.browse();
     for(std::size_t first = 0; first < 2000; first += 100)
-        rig.inject(srv_packet(first, 100, host));
+        rig.inject_from(sender_for(first, 1000), srv_packet(first, 100, host));
 
     reads_for_address(rig, "192.0.2.1");
     auto second = reads_for_address(rig, "192.0.2.2");

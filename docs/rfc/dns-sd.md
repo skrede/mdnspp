@@ -253,9 +253,9 @@ records as known answers (RFC 6762 section 7.1); those of a browse carry none. S
 [service_monitor](../api/service_monitor.md#follow-up-queries) and
 [service_discovery](../api/service_discovery.md#async_browse).
 
-`async_browse` keeps only the records that bear on the browsed type and at most 4096 of them, and ends at the
-latest 30 seconds (`query_options::max_duration`) after it started even while relevant responses keep arriving; all
-three are library choices, not RFC requirements.
+`async_browse` keeps only the records that bear on the browsed type, at most 4096 of them and at most 1024 from
+one sender address, and ends at the latest 30 seconds (`query_options::max_duration`) after it started even while
+relevant responses keep arriving; all four are library choices, not RFC requirements.
 
 Records are not authenticated. Section 12 says of additional records that "it is
 the client's responsibility to determine whether or not to trust them"; any host

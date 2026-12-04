@@ -25,6 +25,7 @@
 #include <chrono>
 #include <memory>
 #include <random>
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -81,10 +82,10 @@ public:
 
     std::vector<resolved_service> services() const { return browse_results(m_index.lookup(), m_type); }
 
-    std::vector<mdns_record_variant> admit(std::vector<mdns_record_variant> batch)
+    std::vector<mdns_record_variant> admit(std::vector<mdns_record_variant> batch, const std::string &origin)
     {
         std::set<dns_name> touched;
-        auto admitted = m_index.admit(std::move(batch), m_pending.counts(), touched);
+        auto admitted = m_index.admit(std::move(batch), origin, m_pending.counts(), touched);
         if(admitted.empty())
             return admitted;
         auto first_due = clock_type::now() + initial_query_delay(m_rng, m_opts);

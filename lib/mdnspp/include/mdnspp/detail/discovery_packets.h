@@ -99,7 +99,7 @@ bool collect_browsed(const endpoint &sender, std::span<const std::byte> data, Se
 {
     if(!is_response_packet(data))
         return false;
-    auto admitted = session.admit(collect_records(data, sender));
+    auto admitted = session.admit(collect_records(data, sender), sender.address);
     if(admitted.empty())
         return false;
     append_relevant(sender, std::move(admitted), on_record, results);

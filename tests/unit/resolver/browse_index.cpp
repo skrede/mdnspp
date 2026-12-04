@@ -21,7 +21,8 @@ using namespace mdnspp::test_support;
 using mdnspp::detail::browse_index;
 using mdnspp::detail::question_counts;
 using mdnspp::detail::question_key;
-using mdnspp::detail::browse_record_capacity;
+using mdnspp::detail::collected_origin_share;
+using mdnspp::detail::collected_record_capacity;
 
 const char *const type = "_http._tcp.local";
 const char *const subtype = "_printer._sub._http._tcp.local";
@@ -35,11 +36,20 @@ struct admission
     std::set<dns_name> touched;
 };
 
-admission admit(browse_index &index, std::vector<mdns_record_variant> batch, const question_counts &pending = {})
+admission admit(browse_index &index, std::vector<mdns_record_variant> batch, const question_counts &pending = {},
+                const std::string &origin = {})
 {
     admission result;
-    result.admitted = index.admit(std::move(batch), pending, result.touched);
+    result.admitted = index.admit(std::move(batch), origin, pending, result.touched);
     return result;
+}
+
+std::vector<mdns_record_variant> distinct_srvs(std::size_t first, std::size_t count)
+{
+    std::vector<mdns_record_variant> batch;
+    for(std::size_t i = first; i < first + count; ++i)
+        batch.push_back(srv_record("I" + std::to_string(i) + "._http._tcp.local", host, 80, 120));
+    return batch;
 }
 
 browse_index index_of(const char *name)
@@ -74,15 +84,17 @@ TEST_CASE("the index admits a packet's SRV through the packet's own PTR and its 
     CHECK(index.in_scope(dns_name{alpha}));
 }
 
-TEST_CASE("the index admits nothing past its capacity", "[resolver_browse_index]")
+TEST_CASE("the index admits a share of one origin and a total over all origins", "[resolver_browse_index]")
 {
     auto index = index_of(type);
-    std::vector<mdns_record_variant> batch;
-    for(std::size_t i = 0; i < browse_record_capacity + 5; ++i)
-        batch.push_back(srv_record("I" + std::to_string(i) + "._http._tcp.local", host, 80, 120));
 
-    CHECK(admit(index, std::move(batch)).admitted.size() == browse_record_capacity);
-    CHECK(admit(index, {srv_record(alpha, host, 80, 120)}).admitted.empty());
+    auto first = admit(index, distinct_srvs(0, collected_origin_share + 5), {}, "one");
+    CHECK(first.admitted.size() == collected_origin_share);
+    CHECK(admit(index, {srv_record(alpha, host, 80, 120)}, {}, "one").admitted.empty());
+
+    for(std::size_t origin = 1; origin < collected_record_capacity / collected_origin_share; ++origin)
+        admit(index, distinct_srvs(origin * 2000, collected_origin_share), {}, std::to_string(origin));
+    CHECK(admit(index, {srv_record(alpha, host, 80, 120)}, {}, "late").admitted.empty());
 }
 
 TEST_CASE("the index ignores a record of another type's instance", "[resolver_browse_index]")

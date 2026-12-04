@@ -4,6 +4,7 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/span_lookup.h"
 #include "mdnspp/detail/browse_scope.h"
+#include "mdnspp/detail/origin_quota.h"
 #include "mdnspp/detail/browse_pending.h"
 #include "mdnspp/detail/follow_up_needs.h"
 #include "mdnspp/detail/record_identity.h"
@@ -13,6 +14,7 @@
 
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -20,9 +22,6 @@
 #include <variant>
 
 namespace mdnspp::detail {
-
-// Library choice: the monitor cache's default total.
-inline constexpr std::size_t browse_record_capacity = 4096;
 
 // Library choice: a host's first changes of address presence re-plan the instances bound to it, later ones do not.
 inline constexpr uint8_t browse_host_flip_limit = 4;
@@ -35,7 +34,7 @@ public:
         , m_lookup()
         , m_hosts()
         , m_flips()
-        , m_admitted(0)
+        , m_quota(collected_record_capacity, collected_origin_share)
     {
     }
 
@@ -45,7 +44,7 @@ public:
         m_lookup = span_lookup();
         m_hosts.clear();
         m_flips.clear();
-        m_admitted = 0;
+        m_quota.clear();
     }
 
     const span_lookup &lookup() const noexcept { return m_lookup; }
@@ -58,16 +57,16 @@ public:
 
     // Names are admitted before services and services before addresses, so a record that depends on another of its
     // own packet finds it whatever their order on the wire.
-    std::vector<mdns_record_variant> admit(std::vector<mdns_record_variant> batch, const question_counts &pending,
-                                           std::set<dns_name> &touched)
+    std::vector<mdns_record_variant> admit(std::vector<mdns_record_variant> batch, const std::string &origin,
+                                           const question_counts &pending, std::set<dns_name> &touched)
     {
         std::vector<bool> taken(batch.size(), false);
         for(uint8_t stage = 0; stage < stage_count; ++stage)
         {
-            for(std::size_t i = 0; i < batch.size() && m_admitted < browse_record_capacity; ++i)
+            for(std::size_t i = 0; i < batch.size() && m_quota.admits(origin); ++i)
             {
                 if(stage_of(batch[i]) == stage && relevant(batch[i], pending))
-                    taken[i] = take(batch[i], touched);
+                    taken[i] = take(batch[i], origin, touched);
             }
         }
         return in_batch_order(std::move(batch), taken);
@@ -78,7 +77,7 @@ private:
     span_lookup m_lookup;
     std::map<dns_name, std::set<dns_name>> m_hosts;
     std::map<dns_name, uint32_t> m_flips;
-    std::size_t m_admitted;
+    origin_quota m_quota;
 
     static constexpr uint8_t stage_count = 3;
 
@@ -122,13 +121,13 @@ private:
         return m_lookup.has(host, dns_type::a) || m_lookup.has(host, dns_type::aaaa);
     }
 
-    bool take(const mdns_record_variant &rec, std::set<dns_name> &touched)
+    bool take(const mdns_record_variant &rec, const std::string &origin, std::set<dns_name> &touched)
     {
         auto key = extract_name_type(rec);
         bool had_address = stage_of(rec) == 2 && addressed(key.name);
         if(!m_lookup.add(rec))
             return false;
-        ++m_admitted;
+        m_quota.take(origin);
         if(stage_of(rec) == 2)
             note_address(key.name, had_address, touched);
         else if(const auto *ptr = std::get_if<record_ptr>(&rec))

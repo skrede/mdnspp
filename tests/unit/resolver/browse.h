@@ -5,6 +5,7 @@
 #include "support/response_packets.h"
 
 #include "mdnspp/dns_name.h"
+#include "mdnspp/endpoint.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/query_options.h"
 #include "mdnspp/socket_options.h"
@@ -15,6 +16,7 @@
 #include "mdnspp/testing/mock_policy.h"
 
 #include <chrono>
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -62,6 +64,12 @@ struct browse_rig
     void inject(std::vector<std::byte> packet)
     {
         sd.socket().inject_receive(sd.socket().default_metadata(), std::move(packet));
+        ex.drain_posted();
+    }
+
+    void inject_from(const std::string &address, std::vector<std::byte> packet)
+    {
+        sd.socket().inject_receive(mdnspp::endpoint{address, 5353}, std::move(packet));
         ex.drain_posted();
     }
 

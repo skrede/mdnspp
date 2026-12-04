@@ -143,7 +143,8 @@ private:
            && is_duplicate_question(cdata, m_query_name, m_query_type))
             m_sender.suppress();
 
-        return take_relevant_response(cdata, meta.sender, m_query_name, m_on_record, m_results, m_quota);
+        return take_relevant_response(cdata, meta.sender, m_query_name, m_on_record, m_results, m_quota,
+                                      this->m_alive);
     }
 
     void fire_completion()

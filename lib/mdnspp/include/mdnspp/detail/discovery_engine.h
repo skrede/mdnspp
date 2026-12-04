@@ -96,7 +96,7 @@ protected:
         start_receiving([this](const recv_metadata &meta, std::span<std::byte> data) -> bool
         {
             return collect_discovered(meta.sender, data, m_service_type, m_on_record, m_operation.results(),
-                                      m_operation.quota());
+                                      m_operation.quota(), this->m_alive);
         });
     }
 
@@ -175,7 +175,7 @@ private:
 
     bool on_browse_packet(const endpoint &sender, std::span<std::byte> data)
     {
-        return collect_browsed(sender, data, m_browse, m_on_record, m_operation.results());
+        return collect_browsed(sender, data, m_browse, m_on_record, m_operation.results(), this->m_alive);
     }
 };
 

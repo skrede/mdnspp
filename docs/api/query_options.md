@@ -44,7 +44,7 @@ struct query_options
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `on_record` | `record_callback` | `{}` (none) | Called once per parsed DNS record of each relevant response, one that carries at least one record named after the query (the queried name, or the service type for service discovery), with the sender endpoint and record variant. Records of other responses are not reported. A browse reports only the records it admits, each collected record once (see [`async_browse`](service_discovery.md#async_browse)). Records past an operation's bound (1024 from one sender address and 4096 in total, for a discovery, a query and a browse alike) are not reported. |
+| `on_record` | `record_callback` | `{}` (none) | Called once per parsed DNS record of each relevant response, one that carries at least one record named after the query (the queried name, or the service type for service discovery), with the sender endpoint and record variant. Records of other responses are not reported. A browse reports only the records it admits, each collected record once (see [`async_browse`](service_discovery.md#async_browse)). Records past an operation's bound (1024 from one sender address and 4096 in total, for a discovery, a query and a browse alike) are not reported. The callback may destroy the discovery or querier that calls it (see [`on_record`](#on_record)). |
 | `on_error` | `error_handler` | `{}` (none) | Called on fire-and-forget send failures and fatal receive errors with the error code and a context string (e.g. `"query send"`, `"receive"`). |
 | `silence_timeout` | `std::chrono::milliseconds` | `3000` (3 seconds) | How long to wait after the last relevant packet before completing. Must be positive and at most 365 days: the peer constructors validate the options and reject any other value with `std::errc::invalid_argument`. |
 | `max_duration` | `std::chrono::milliseconds` | `30000` (30 seconds) | The longest an operation runs, counted from its start, however often relevant packets restart the silence wait. Must be positive and at most 365 days: the peer constructors reject any other value with `std::errc::invalid_argument`. The default and the limit are library choices. |
@@ -56,6 +56,12 @@ table above). The
 callback receives the sender endpoint (address and port) and the record
 variant. Use this for streaming output &mdash; printing or processing records as
 they arrive rather than waiting for the final result set.
+
+`on_record` may destroy the `service_discovery` or `querier` that calls it. The
+remaining records of that packet are then neither reported nor collected,
+nothing further is received, and the destructor completes the pending operation
+with `std::errc::operation_canceled`, as any destruction with a pending
+operation does.
 
 **Default:** None (records are still accumulated internally).
 
@@ -76,6 +82,12 @@ mdnspp::query_options opts{
 Called when a fire-and-forget send fails or the receive loop encounters a
 fatal error. The error code describes the failure; the string view names the
 failure site. Without a handler, these errors are silently ignored.
+
+An `on_error` that reports a failed browse follow-up send (`"follow-up send"`) or
+a failed querier query sent after its delay (`"query send"` of a multicast
+query) may destroy its owner. A callback invoked during an `async_*` call itself
+must not destroy the object; this applies to `on_error` reporting a failed
+unicast (QU) query, which is sent inside the call. No other context is covered.
 
 **Default:** None.
 

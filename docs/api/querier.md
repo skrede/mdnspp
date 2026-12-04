@@ -88,6 +88,8 @@ Completion semantics:
 - **`stop()` before natural completion**: `on_done` fires with `std::errc::operation_canceled` and the results accumulated so far.
 - **Destruction with a pending operation**: `on_done` is invoked with `std::errc::operation_canceled` before teardown — never silently dropped.
 - **Destruction from the completion handler**: `on_done` may destroy the querier. Work the backend has already queued for it (a silence, receive or delayed-send completion, which an asio backend still runs with success after the timer or socket was cancelled) then finds the object gone and does nothing.
+- **Destruction from `on_record`**: `on_record` may destroy the querier. The remaining records of that packet are neither reported nor collected, nothing further is received, and `on_done` fires with `std::errc::operation_canceled`.
+- **Destruction from `on_error`**: an `on_error` that reports a failed multicast query send (sent after the delay) may destroy the querier, which then completes `on_done` with `std::errc::operation_canceled`. An `on_error` invoked during `async_query` itself (a failed unicast query, sent inside the call) must not destroy the querier.
 - **Invalid `name`** (failing name validation: escapes per RFC 1035 §5.1, length limits per RFC 1035 §2.3.4): the handler completes with `mdns_error::invalid_name`; no query is sent.
 
 `async_query` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running query is unaffected. Construct a new instance per query.

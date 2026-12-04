@@ -157,8 +157,13 @@ private:
         std::vector<query_question> questions;
         for(const auto &key : due.questions)
             questions.push_back({key.name, key.type, {}});
+        const std::weak_ptr<bool> alive(m_alive);
         for(const auto &packet : build_multi_query(questions, m_opts.max_query_payload))
+        {
             send(packet);
+            if(alive.expired())
+                return;
+        }
         arm();
     }
 

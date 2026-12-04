@@ -14,6 +14,7 @@
 #include "mdnspp/callback_types.h"
 
 #include <span>
+#include <memory>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -85,13 +86,13 @@ inline bool is_duplicate_question(std::span<const std::byte> data, const dns_nam
 
 inline bool take_relevant_response(std::span<const std::byte> data, const endpoint &sender, const dns_name &name,
                                    record_callback &on_record, std::vector<mdns_record_variant> &results,
-                                   origin_quota &quota)
+                                   origin_quota &quota, std::weak_ptr<bool> alive)
 {
     if(!is_response_packet(data))
         return false;
 
     std::vector<mdns_record_variant> batch = collect_records(data, sender);
-    return any_record_named(batch, name) && append_admitted(sender, batch, on_record, results, quota);
+    return any_record_named(batch, name) && append_admitted(sender, batch, on_record, results, quota, alive);
 }
 
 }

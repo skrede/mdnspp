@@ -74,11 +74,11 @@ public:
         const std::vector<std::byte> query = build_dns_query(name, type, mode);
         std::error_code ec;
         m_socket.send(m_destination, std::span<const std::byte>(query), ec);
+        m_sent = true;
         if(!ec)
             m_history.record_sent(query);
         else if(m_on_error)
             m_on_error(ec, "query send");
-        m_sent = true;
     }
 
     void send_delayed(dns_name name, dns_type type)

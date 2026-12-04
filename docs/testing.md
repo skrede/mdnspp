@@ -146,7 +146,10 @@ Unit tests cover:
   days on `max_duration` and `silence_timeout` (resolver_query_deadline_limits_test),
   and a completion handler that destroys the discovery or the querier while work
   queued in the same pass still runs (resolver_query_deadline_destroy_test,
-  resolver_query_deadline_destroy_querier_test)
+  resolver_query_deadline_destroy_querier_test), an `on_record` that destroys a
+  discovery, a browse or a querier, and a send error handler that destroys a
+  browse or a querier (resolver_callback_destroy_test,
+  resolver_callback_destroy_querier_test)
 - Observer raw packet delivery (tests/unit/observer/: observer_*_test)
 - Querier query construction and result delivery (tests/unit/querier/:
   querier_*_test; query_backoff_test)

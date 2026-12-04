@@ -12,6 +12,7 @@
 #include "mdnspp/callback_types.h"
 
 #include <span>
+#include <memory>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -52,19 +53,24 @@ inline bool any_record_named(const std::vector<mdns_record_variant> &batch, cons
 }
 
 inline void append_relevant(const endpoint &sender, std::vector<mdns_record_variant> batch, record_callback &on_record,
-                            std::vector<mdns_record_variant> &results)
+                            std::vector<mdns_record_variant> &results, const std::weak_ptr<bool> &alive)
 {
     if(on_record)
     {
         for(const auto &rec : batch)
+        {
             on_record(sender, rec);
+            if(alive.expired())
+                return;
+        }
     }
     results.insert(results.end(), std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));
 }
 
+// on_record may destroy the owner; nothing is touched once alive has expired.
 inline bool append_admitted(const endpoint &sender, std::vector<mdns_record_variant> &batch,
                             record_callback &on_record, std::vector<mdns_record_variant> &results,
-                            origin_quota &quota)
+                            origin_quota &quota, const std::weak_ptr<bool> &alive)
 {
     bool collected = false;
     for(auto &rec : batch)
@@ -72,7 +78,11 @@ inline bool append_admitted(const endpoint &sender, std::vector<mdns_record_vari
         if(!quota.admits(sender.address))
             break;
         if(on_record)
+        {
             on_record(sender, rec);
+            if(alive.expired())
+                return false;
+        }
         results.push_back(std::move(rec));
         quota.take(sender.address);
         collected = true;
@@ -82,24 +92,25 @@ inline bool append_admitted(const endpoint &sender, std::vector<mdns_record_vari
 
 inline bool collect_discovered(const endpoint &sender, std::span<const std::byte> data, const dns_name &type,
                                record_callback &on_record, std::vector<mdns_record_variant> &results,
-                               origin_quota &quota)
+                               origin_quota &quota, std::weak_ptr<bool> alive)
 {
     if(!is_response_packet(data))
         return false;
     auto batch = collect_records(data, sender);
-    return any_record_named(batch, type) && append_admitted(sender, batch, on_record, results, quota);
+    return any_record_named(batch, type) && append_admitted(sender, batch, on_record, results, quota, alive);
 }
 
 template <typename Session>
 bool collect_browsed(const endpoint &sender, std::span<const std::byte> data, Session &session,
-                     record_callback &on_record, std::vector<mdns_record_variant> &results)
+                     record_callback &on_record, std::vector<mdns_record_variant> &results,
+                     std::weak_ptr<bool> alive)
 {
     if(!is_response_packet(data))
         return false;
     auto admitted = session.admit(collect_records(data, sender), sender.address);
     if(admitted.empty())
         return false;
-    append_relevant(sender, std::move(admitted), on_record, results);
+    append_relevant(sender, std::move(admitted), on_record, results, alive);
     return true;
 }
 

@@ -94,8 +94,8 @@ private:
             update_published(m_published, touch.instance, derived, events);
         else
             publish_if_resolved(m_published, touch.instance, type, derived, events);
-        m_follow_ups.after_reconcile(touch.instance, type, derived, m_view.tracked(touch.instance, derived),
-                                     m_reconfirm.pending(touch.instance), now);
+        m_follow_ups.after_reconcile(touch.instance, type, touch.origin, derived,
+                                     m_view.tracked(touch.instance, derived), m_reconfirm.pending(touch.instance), now);
     }
 
     void track_refresh(const instance_touch &touch, const derived_instance &derived)

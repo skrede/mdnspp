@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <random>
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -57,8 +58,8 @@ public:
     {
     }
 
-    void after_reconcile(const dns_name &instance, const dns_name &type, const derived_instance &derived,
-                         bool tracked, bool srv_reconfirming, time_point now)
+    void after_reconcile(const dns_name &instance, const dns_name &type, const std::string &origin,
+                         const derived_instance &derived, bool tracked, bool srv_reconfirming, time_point now)
     {
         if(!monitor_schedule<Clock>::refreshes(m_opts.mode))
             return;
@@ -68,7 +69,7 @@ public:
         if(needs.empty())
             forget(instance);
         else
-            wake_if_earlier([&] { m_table.plan(instance, type, needs, first_due(now)); });
+            wake_if_earlier([&] { m_table.plan(instance, type, origin, needs, first_due(now)); });
     }
 
     void on_sweep()

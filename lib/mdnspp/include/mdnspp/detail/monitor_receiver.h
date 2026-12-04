@@ -45,7 +45,7 @@ public:
         auto before = snapshot_hosts(records, m_reconciler.lookup());
         if(!insert_all(records, sender))
             return false;
-        touched_instances touched;
+        touched_instances touched(sender.address);
         for(const mdns_record_variant &rec : records)
             touch_inserted(touched, rec);
         touch_changed_hosts(touched, before, m_reconciler.lookup());

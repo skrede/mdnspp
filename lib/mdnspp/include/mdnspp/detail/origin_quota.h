@@ -22,18 +22,28 @@ public:
     {
     }
 
-    bool admits(const std::string &origin) const
-    {
-        if(m_total >= m_capacity)
-            return false;
-        auto held = m_held.find(origin);
-        return held == m_held.end() || held->second < m_share;
-    }
+    bool admits(const std::string &origin) const { return m_total < m_capacity && held_by(origin) < m_share; }
 
     void take(const std::string &origin)
     {
         ++m_held[origin];
         ++m_total;
+    }
+
+    void release(const std::string &origin)
+    {
+        auto held = m_held.find(origin);
+        if(held->second == 1)
+            m_held.erase(held);
+        else
+            --held->second;
+        --m_total;
+    }
+
+    std::size_t held_by(const std::string &origin) const
+    {
+        auto held = m_held.find(origin);
+        return held == m_held.end() ? 0 : held->second;
     }
 
     void clear()

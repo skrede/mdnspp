@@ -9,6 +9,7 @@
 #include "mdnspp/monitor_options.h"
 
 #include <map>
+#include <string>
 #include <vector>
 #include <cstdint>
 #include <utility>
@@ -20,8 +21,9 @@ namespace mdnspp::detail {
 
 struct instance_touch
 {
-    explicit instance_touch(dns_name name)
+    instance_touch(dns_name name, std::string source)
         : instance(std::move(name))
+        , origin(std::move(source))
         , ptr_loss()
         , srv_refresh_ttl()
         , srv_expired(false)
@@ -34,6 +36,7 @@ struct instance_touch
     }
 
     dns_name instance;
+    std::string origin;
     std::optional<loss_reason> ptr_loss;
     std::optional<uint32_t> srv_refresh_ttl;
     bool srv_expired;
@@ -49,19 +52,24 @@ struct instance_touch
 class touched_instances
 {
 public:
-    touched_instances()
+    explicit touched_instances(std::string origin = std::string())
         : m_items()
         , m_hosts()
+        , m_origin(std::move(origin))
     {
     }
 
-    instance_touch &touch(const dns_name &instance)
+    instance_touch &touch(const dns_name &instance) { return touch(instance, m_origin); }
+
+    instance_touch &touch(const dns_name &instance, const std::string &origin)
     {
         auto it = m_items.find(instance);
         if(it == m_items.end())
-            it = m_items.emplace(instance, instance_touch(instance)).first;
+            it = m_items.emplace(instance, instance_touch(instance, origin)).first;
         return it->second;
     }
+
+    const std::string &origin() const noexcept { return m_origin; }
 
     void note_host(const dns_name &host, address_lists lists) { m_hosts.insert_or_assign(host, std::move(lists)); }
 
@@ -74,6 +82,7 @@ public:
 private:
     std::map<dns_name, instance_touch> m_items;
     std::map<dns_name, address_lists> m_hosts;
+    std::string m_origin;
 };
 
 // A released hold is reconciled as an SRV expiry, so an SRV still missing starts a reconfirm as its expiry would have.
@@ -86,10 +95,10 @@ inline touched_instances touch_released(const std::vector<dns_name> &instances)
 }
 
 template <typename Lookup>
-void touch_targeting(touched_instances &touched, const dns_name &host, const Lookup &lookup)
+void touch_targeting(touched_instances &touched, const dns_name &host, const Lookup &lookup, const std::string &origin)
 {
     for(const auto &instance : lookup.instances_targeting(host))
-        touched.touch(instance);
+        touched.touch(instance, origin);
 }
 
 inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr)
@@ -118,19 +127,19 @@ inline void touch_inserted(touched_instances &touched, const mdns_record_variant
     }, rec);
 }
 
-inline void touch_lost_ptr(touched_instances &touched, const record_ptr &ptr, bool goodbye)
+inline void touch_lost_ptr(touched_instances &touched, const record_ptr &ptr, const cache_entry &entry)
 {
-    auto &touch = touched.touch(ptr.ptr_name);
+    auto &touch = touched.touch(ptr.ptr_name, entry.origin.address);
     touch.ptr_lost_owners.push_back(ptr.name);
     bool already_goodbye = touch.ptr_loss == loss_reason::goodbye;
-    touch.ptr_loss = (goodbye || already_goodbye) ? loss_reason::goodbye : loss_reason::timeout;
+    touch.ptr_loss = (entry.goodbye || already_goodbye) ? loss_reason::goodbye : loss_reason::timeout;
 }
 
-inline void touch_lost_srv(touched_instances &touched, const record_srv &srv, bool goodbye)
+inline void touch_lost_srv(touched_instances &touched, const record_srv &srv, const cache_entry &entry)
 {
-    auto &touch = touched.touch(srv.name);
+    auto &touch = touched.touch(srv.name, entry.origin.address);
     touch.srv_expired = true;
-    touch.srv_goodbye |= goodbye;
+    touch.srv_goodbye |= entry.goodbye;
 }
 
 template <typename Lookup>
@@ -139,13 +148,13 @@ void touch_expired(touched_instances &touched, const cache_entry &entry, const L
     std::visit([&](const auto &r) {
         using record = std::remove_cvref_t<decltype(r)>;
         if constexpr(std::is_same_v<record, record_ptr>)
-            touch_lost_ptr(touched, r, entry.goodbye);
+            touch_lost_ptr(touched, r, entry);
         else if constexpr(std::is_same_v<record, record_srv>)
-            touch_lost_srv(touched, r, entry.goodbye);
+            touch_lost_srv(touched, r, entry);
         else if constexpr(std::is_same_v<record, record_txt>)
-            touched.touch(r.name);
+            touched.touch(r.name, entry.origin.address);
         else
-            touch_targeting(touched, r.name, lookup);
+            touch_targeting(touched, r.name, lookup, entry.origin.address);
     }, entry.record);
 }
 

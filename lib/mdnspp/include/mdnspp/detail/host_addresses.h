@@ -76,7 +76,7 @@ void touch_changed_hosts(touched_instances &touched, const std::map<dns_name, ad
     {
         auto current = host_lists(host, lookup);
         if(current != previous)
-            touch_targeting(touched, host, lookup);
+            touch_targeting(touched, host, lookup, touched.origin());
         touched.note_host(host, std::move(current));
     }
 }

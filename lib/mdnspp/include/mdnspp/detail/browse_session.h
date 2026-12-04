@@ -90,7 +90,7 @@ public:
             return admitted;
         auto first_due = clock_type::now() + initial_query_delay(m_rng, m_opts);
         for(const auto &instance : touched)
-            plan_instance(instance, first_due);
+            plan_instance(instance, origin, first_due);
         arm();
         return admitted;
     }
@@ -116,7 +116,7 @@ private:
         return follow_up_needs(instance, resolve_instance(instance, find));
     }
 
-    void plan_instance(const dns_name &instance, time_point first_due)
+    void plan_instance(const dns_name &instance, const std::string &origin, time_point first_due)
     {
         if(!m_index.in_scope(instance))
         {
@@ -126,7 +126,7 @@ private:
         }
         auto needs = needs_of(instance, m_index.lookup());
         ++m_replanned;
-        m_table.plan(instance, m_type, needs, first_due);
+        m_table.plan(instance, m_type, origin, needs, first_due);
         m_pending.hold(instance, std::move(needs));
     }
 

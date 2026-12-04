@@ -10,6 +10,7 @@
 #include "mdnspp/mdns_options.h"
 
 #include <map>
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <iterator>
@@ -18,6 +19,8 @@
 namespace mdnspp::detail {
 
 inline constexpr std::size_t follow_up_capacity = 256;
+// Library choice: a quarter of the live questions, as the record cache's per-origin cap is a quarter of its total.
+inline constexpr std::size_t follow_up_origin_share = 64;
 
 struct follow_up_due
 {
@@ -34,16 +37,16 @@ class follow_up_table
 public:
     follow_up_table()
         : m_instances()
-        , m_dues()
+        , m_dues(follow_up_capacity, follow_up_origin_share)
         , m_backlog(follow_up_capacity)
         , m_spacing(fixed_query_spacing())
     {
     }
 
-    void plan(const dns_name &instance, const dns_name &type, const std::vector<question_key> &needs,
-              time_point first_due)
+    void plan(const dns_name &instance, const dns_name &type, const std::string &origin,
+              const std::vector<question_key> &needs, time_point first_due)
     {
-        auto &item = m_instances.try_emplace(instance, type).first->second;
+        auto &item = m_instances.try_emplace(instance, type, origin).first->second;
         item.retain(needs, m_dues);
         m_backlog.retain(instance, needs);
         for(const auto &need : needs)
@@ -91,14 +94,14 @@ public:
         return result;
     }
 
-    // A pending promotion is due now; the clock's epoch stands for a point always in the past.
+    // A possible promotion is due now; the clock's epoch stands for a point always in the past.
     std::optional<time_point> next_due() const
     {
-        if(m_dues.size() < follow_up_capacity && m_backlog.size() > 0)
+        if(m_backlog.any_eligible([this](const std::string &origin) { return m_dues.admits(origin); }))
             return time_point{};
         if(m_dues.empty())
             return std::nullopt;
-        return *m_dues.begin();
+        return m_dues.first();
     }
 
     std::size_t size() const noexcept
@@ -119,12 +122,19 @@ private:
 
     void admit(const dns_name &instance, instance_type &item, const question_key &need, time_point first_due)
     {
-        if(item.contains(need) || m_backlog.contains(instance, need))
+        if(item.contains(need) || m_backlog.contains(instance, need, item.origin()))
             return;
-        if(m_dues.size() < follow_up_capacity)
+        if(m_dues.admits(item.origin()))
             item.add(need, first_due, m_dues);
         else
-            m_backlog.add(instance, need);
+            m_backlog.add(instance, need, item.origin(),
+                          [this](const kept_question &shed) { release_unused(shed.instance); });
+    }
+
+    void release_unused(const dns_name &instance)
+    {
+        if(auto found = m_instances.find(instance); found != m_instances.end() && unused(instance, found->second))
+            m_instances.erase(found);
     }
 
     bool unused(const dns_name &instance, const instance_type &item) const
@@ -135,11 +145,9 @@ private:
     template <typename Satisfied>
     void promote(time_point first_due, Satisfied &satisfied)
     {
-        while(m_dues.size() < follow_up_capacity)
+        auto admits = [this](const std::string &origin) { return m_dues.admits(origin); };
+        while(auto next = m_backlog.pop_oldest(admits))
         {
-            auto next = m_backlog.pop_oldest();
-            if(!next)
-                return;
             auto found = m_instances.find(next->instance);
             if(!satisfied(next->question))
                 found->second.add(next->question, first_due, m_dues);

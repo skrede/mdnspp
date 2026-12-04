@@ -78,8 +78,8 @@ TEST_CASE("250 PTR-only instances are all asked within the key cap and the paylo
 {
     browse_rig rig;
     rig.browse();
-    for(std::size_t first = 0; first < 250; first += 50)
-        rig.inject(many_ptrs(first, 50));
+    for(std::size_t first = 0; first < 250; first += 25)
+        rig.inject_from("192.0.2." + std::to_string(first / 25 + 1), many_ptrs(first, 25));
 
     run_follow_ups_until(rig, seconds{60});
 

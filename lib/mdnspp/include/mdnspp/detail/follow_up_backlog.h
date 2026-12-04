@@ -1,8 +1,8 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_FOLLOW_UP_BACKLOG_H
 #define HPP_GUARD_MDNSPP_DETAIL_FOLLOW_UP_BACKLOG_H
 
+#include "mdnspp/detail/origin_quota.h"
 #include "mdnspp/detail/follow_up_needs.h"
-#include "mdnspp/detail/record_cache_evict.h"
 
 #include "mdnspp/dns_name.h"
 

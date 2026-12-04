@@ -4,12 +4,34 @@
 #include <map>
 #include <string>
 #include <cstddef>
+#include <unordered_map>
 
 namespace mdnspp::detail {
 
 // Library choice: the record cache's default max_entries and max_entries_per_origin.
 inline constexpr std::size_t collected_record_capacity = 4096;
 inline constexpr std::size_t collected_origin_share = 1024;
+
+using origin_counts = std::unordered_map<std::string, std::size_t>;
+
+inline bool heavier_origin(const origin_counts::value_type &a, const origin_counts::value_type &b,
+                           const std::string &inserting)
+{
+    if(a.second != b.second)
+        return a.second > b.second;
+    return a.first == inserting || (b.first != inserting && a.first < b.first);
+}
+
+inline std::string largest_origin(const origin_counts &counts, const std::string &inserting)
+{
+    auto best = counts.end();
+    for(auto it = counts.begin(); it != counts.end(); ++it)
+    {
+        if(best == counts.end() || heavier_origin(*it, *best, inserting))
+            best = it;
+    }
+    return best == counts.end() ? inserting : best->first;
+}
 
 class origin_quota
 {

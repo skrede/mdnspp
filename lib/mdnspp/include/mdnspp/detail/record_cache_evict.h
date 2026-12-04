@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_RECORD_CACHE_EVICT_H
 
 #include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/origin_quota.h"
 #include "mdnspp/detail/record_cache_slot.h"
 
 #include "mdnspp/records.h"
@@ -9,7 +10,6 @@
 #include <string>
 #include <cstddef>
 #include <iterator>
-#include <unordered_map>
 
 namespace mdnspp::detail {
 
@@ -21,27 +21,6 @@ struct cache_caps
 };
 
 using pinned_predicate = move_only_function<bool(const mdns_record_variant &)>;
-
-using origin_counts = std::unordered_map<std::string, std::size_t>;
-
-inline bool outranks(const origin_counts::value_type &a, const origin_counts::value_type &b,
-                     const std::string &inserting)
-{
-    if(a.second != b.second)
-        return a.second > b.second;
-    return a.first == inserting || (b.first != inserting && a.first < b.first);
-}
-
-inline std::string largest_origin(const origin_counts &counts, const std::string &inserting)
-{
-    auto best = counts.end();
-    for(auto it = counts.begin(); it != counts.end(); ++it)
-    {
-        if(best == counts.end() || outranks(*it, *best, inserting))
-            best = it;
-    }
-    return best == counts.end() ? inserting : best->first;
-}
 
 template <typename TimePoint>
 bool evicts_before(const record_cache_slot<TimePoint> &a, const record_cache_slot<TimePoint> &b)

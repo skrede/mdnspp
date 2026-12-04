@@ -172,8 +172,12 @@ the instance ends. At most 256 questions are live (a library choice): a question
 that used its four sends no longer counts but is not asked again while its
 instance stays tracked, and questions that did not fit are kept, at most 256, and
 asked as slots free. One sender address holds at most 64 of the 256 live
-questions (a library choice, charged to the sender of the packet that first
-created the instance's questions), so one responder with many unanswered
+questions (a library choice). Every question of an instance is charged to the
+sender whose packet first planned a question for it, until the instance holds
+none, and the monitor's own questions (after `watch()`, after
+`query_service_instance()` and when an eviction hold ends) are charged to one
+local sender with the same share; a browse has no local sender, as every
+question comes from an admitted packet. So one responder with many unanswered
 PTR-only instances cannot take every slot; its further questions wait for its
 own to be spent, and promotion of kept questions stays within the share. When
 the 256 kept questions are full, a question of a lightly loaded sender takes the

@@ -310,7 +310,11 @@ share packets and carry known answers, and at most 256 questions are pending, of
 which one sender address holds at most 64, so one responder with many unanswered
 PTR-only instances cannot take every slot and another sender's instance is asked
 at its first due point (the send count, the cap and the share are library
-choices, not RFC values). A
+choices, not RFC values). The questions the monitor plans on its own (after
+`watch()`, after `query_service_instance()` and when an eviction hold ends) are
+charged to one local sender with the same share as any sender address, and an
+instance's questions stay charged to the sender whose packet first planned a
+question for it. A
 question that nobody answers is given up silently. `observe` mode sends no
 follow-up queries. The details and the pacing are in
 [service_monitor](api/service_monitor.md#follow-up-queries) and

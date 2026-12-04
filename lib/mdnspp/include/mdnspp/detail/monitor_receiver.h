@@ -37,10 +37,14 @@ public:
     // Only responses (QR=1) are consumed: records in queries are known-answer lists of other queriers
     // (RFC 6762 section 7.1) or probe proposals, which must not be cached (section 8.2). Responses carry
     // answers in the Answer and Additional sections only, so their Authority section is ignored too.
-    // Goodbyes are inserted after the positive records, so a goodbye wins over its own record in any packet order.
     bool handle_packet(const endpoint &sender, std::span<std::byte> data)
     {
-        auto records = response_records(sender, data);
+        return handle_records(sender, response_records(sender, data));
+    }
+
+    // Goodbyes are inserted after the positive records, so a goodbye wins over its own record in any packet order.
+    bool handle_records(const endpoint &sender, std::vector<mdns_record_variant> records)
+    {
         std::ranges::stable_partition(records, [](const mdns_record_variant &rec) { return !goodbye(rec); });
         auto before = snapshot_hosts(records, m_reconciler.lookup());
         if(!insert_all(records, sender))

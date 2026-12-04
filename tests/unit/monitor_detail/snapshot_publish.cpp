@@ -25,6 +25,21 @@ struct listed_rig : reconcile_rig
     decltype(rec.snapshot()) before;
 };
 
+struct hidden_rig : listed_rig
+{
+    hidden_rig()
+    {
+        receive({make_a_record("host.local.", "192.0.2.10", 0)});
+        advance_and_sweep(1s);
+        REQUIRE(rec.services().empty());
+        hidden = rec.snapshot();
+        events = log.size();
+    }
+
+    decltype(rec.snapshot()) hidden;
+    std::size_t events;
+};
+
 }
 
 TEST_CASE("a re-announced SRV of a listed instance publishes no new snapshot", "[monitor_snapshot_publish]")
@@ -74,14 +89,40 @@ TEST_CASE("a changed TXT publishes a new snapshot that lists the new entries", "
 
 TEST_CASE("an instance that becomes visible again publishes a new snapshot", "[monitor_snapshot_publish]")
 {
-    listed_rig rig;
-    rig.receive({make_a_record("host.local.", "192.0.2.10", 0)});
-    rig.advance_and_sweep(1s);
-    REQUIRE(rig.rec.services().empty());
-    auto hidden = rig.rec.snapshot();
+    hidden_rig rig;
 
     rig.receive({make_a_record("host.local.", "192.0.2.11")});
 
-    CHECK(rig.rec.snapshot() != hidden);
+    CHECK(rig.rec.snapshot() != rig.hidden);
     CHECK(rig.rec.services().size() == 1);
+}
+
+TEST_CASE("an unlisted instance whose SRV is announced again publishes no new snapshot", "[monitor_snapshot_publish]")
+{
+    hidden_rig rig;
+
+    rig.receive({make_srv(instance_name, "host.local.", 8080)});
+
+    CHECK(rig.rec.snapshot() == rig.hidden);
+    CHECK(rig.log.size() == rig.events);
+}
+
+TEST_CASE("an unlisted instance whose TXT is announced again publishes no new snapshot", "[monitor_snapshot_publish]")
+{
+    hidden_rig rig;
+
+    rig.receive({make_txt(instance_name, {service_txt{"path", "/"}})});
+
+    CHECK(rig.rec.snapshot() == rig.hidden);
+    CHECK(rig.log.size() == rig.events);
+}
+
+TEST_CASE("an unlisted instance whose PTR is announced again publishes no new snapshot", "[monitor_snapshot_publish]")
+{
+    hidden_rig rig;
+
+    rig.receive({make_ptr_record(service_type, instance_name)});
+
+    CHECK(rig.rec.snapshot() == rig.hidden);
+    CHECK(rig.log.size() == rig.events);
 }

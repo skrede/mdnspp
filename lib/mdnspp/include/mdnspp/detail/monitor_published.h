@@ -73,9 +73,10 @@ public:
         auto it = m_instances.find(instance);
         if(it == m_instances.end())
             return;
+        const bool changed = it->second.visible || it->second.target != target;
         move_target(it->second, target);
         it->second.visible = false;
-        m_changed = true;
+        m_changed = m_changed || changed;
     }
 
     std::optional<published_instance> erase(const dns_name &instance)

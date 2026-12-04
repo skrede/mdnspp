@@ -90,7 +90,8 @@ Unit tests cover:
   detail-tier monitor_*_test targets under
   tests/unit/monitor_detail/ cover the instance derivation, the diff and the
   reconciler, among them monitor_snapshot_publish_test, which pins that a
-  re-announcement renewing only a lifetime publishes no new snapshot;
+  re-announcement renewing only a lifetime publishes no new snapshot and that
+  an instance that is not listed, announced again, publishes nothing;
   tests/unit/discovery/: discovery_*_test;
   tests/unit/service_aggregation/: service_aggregation_test,
   service_aggregation_correlation_test)

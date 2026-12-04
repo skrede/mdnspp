@@ -160,12 +160,20 @@ for (const auto &svc : live)
 
 Each `resolved_service` in the snapshot has `wire_ttl` (the original TTL from
 the wire) and `ttl_remaining` (the SRV record's remaining lifetime) populated.
-The snapshot is replaced only when an instance appears, disappears or its listed
+The snapshot is replaced when an instance appears, disappears or its listed
 state changes (host name, port, priority, weight, wire TTL, TXT entries,
-addresses), so `ttl_remaining` is the value as of the last change of that state,
-not as of the call. This is a library choice: republishing on every
-re-announcement would copy every listed service per packet. A re-announcement
-that only renews the SRV or TXT lifetime publishes nothing and fires no event.
+addresses), and also when an instance that is not listed ends or its SRV names a
+new target, which republishes the same content once. A re-announcement that
+changes none of these, of a listed instance or of one that is not listed,
+publishes nothing and fires no event. This is a library choice: republishing on
+every re-announcement would copy every listed service per packet.
+`ttl_remaining` is the SRV's remaining lifetime when the monitor last derived the
+instance (a record of it arrived or expired) before the snapshot was last
+replaced. A re-announcement that changes nothing listed refreshes the stored
+value without replacing the snapshot, so the next replacement, whatever instance
+causes it, carries the newer value. The value is therefore not as of the call and
+can be newer than the instance's last listed change; an instance that is not
+listed keeps the state it was last listed with.
 
 The snapshot is safe to read from any thread without holding any lock &mdash; it
 uses a mutex-guarded `shared_ptr` swap internally. It is updated before the

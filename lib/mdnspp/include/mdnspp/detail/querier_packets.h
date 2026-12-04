@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/byte_order.h"
+#include "mdnspp/detail/origin_quota.h"
 #include "mdnspp/detail/discovery_packets.h"
 
 #include "mdnspp/records.h"
@@ -17,7 +18,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
-#include <iterator>
 
 namespace mdnspp::detail {
 
@@ -84,23 +84,14 @@ inline bool is_duplicate_question(std::span<const std::byte> data, const dns_nam
 }
 
 inline bool take_relevant_response(std::span<const std::byte> data, const endpoint &sender, const dns_name &name,
-                                   record_callback &on_record, std::vector<mdns_record_variant> &results)
+                                   record_callback &on_record, std::vector<mdns_record_variant> &results,
+                                   origin_quota &quota)
 {
     if(!is_response_packet(data))
         return false;
 
     std::vector<mdns_record_variant> batch = collect_records(data, sender);
-    bool relevant = any_record_named(batch, name);
-    if(relevant)
-    {
-        if(on_record)
-        {
-            for(const auto &rec : batch)
-                on_record(sender, rec);
-        }
-        results.insert(results.end(), std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));
-    }
-    return relevant;
+    return any_record_named(batch, name) && append_admitted(sender, batch, on_record, results, quota);
 }
 
 }

@@ -95,7 +95,8 @@ protected:
         send_ptr_query(std::move(svc_type), mode);
         start_receiving([this](const recv_metadata &meta, std::span<std::byte> data) -> bool
         {
-            return collect_discovered(meta.sender, data, m_service_type, m_on_record, m_operation.results());
+            return collect_discovered(meta.sender, data, m_service_type, m_on_record, m_operation.results(),
+                                      m_operation.quota());
         });
     }
 
@@ -111,11 +112,11 @@ protected:
 
     void do_enumerate(response_mode mode)
     {
-        m_operation.enumerated_types().clear();
+        m_operation.types().clear();
         m_sender.send_enumeration(mode);
         start_receiving([this](const recv_metadata &meta, std::span<std::byte> data) -> bool
         {
-            return collect_enumerated(meta.sender, data, m_operation.enumerated_types());
+            return collect_enumerated(meta.sender, data, m_operation.types());
         });
     }
 
@@ -167,7 +168,7 @@ private:
 
     void send_ptr_query(std::string svc_type, response_mode mode)
     {
-        m_operation.results().clear();
+        m_operation.reset_collected();
         m_service_type = dns_name(std::move(svc_type));
         m_sender.send_ptr(m_service_type, std::span<const mdns_record_variant>(m_operation.results()), mode);
     }

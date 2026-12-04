@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/recv_loop.h"
+#include "mdnspp/detail/origin_quota.h"
 #include "mdnspp/detail/querier_send.h"
 #include "mdnspp/detail/query_deadline.h"
 #include "mdnspp/detail/querier_packets.h"
@@ -48,6 +49,7 @@ protected:
         , m_deadline(ex, this->m_stopped, this->m_alive)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
+        , m_quota(collected_record_capacity, collected_origin_share)
     {
         throw_on_error(validate());
     }
@@ -64,6 +66,7 @@ protected:
         , m_deadline(ex, this->m_stopped, this->m_alive)
         , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
+        , m_quota(collected_record_capacity, collected_origin_share)
     {
         if(!ec)
             ec = validate();
@@ -111,6 +114,7 @@ protected:
     record_callback m_on_record;
     querier_completion_handler m_on_completion;
     std::vector<mdns_record_variant> m_results;
+    origin_quota m_quota;
 
 private:
     std::error_code validate() const noexcept
@@ -122,6 +126,7 @@ private:
     void init_query_state(std::string qname, dns_type qtype, response_mode mode)
     {
         m_results.clear();
+        m_quota.clear();
         m_query_name = dns_name(std::move(qname));
         m_query_type = qtype;
         m_query_mode = mode;
@@ -138,7 +143,7 @@ private:
            && is_duplicate_question(cdata, m_query_name, m_query_type))
             m_sender.suppress();
 
-        return take_relevant_response(cdata, meta.sender, m_query_name, m_on_record, m_results);
+        return take_relevant_response(cdata, meta.sender, m_query_name, m_on_record, m_results, m_quota);
     }
 
     void fire_completion()

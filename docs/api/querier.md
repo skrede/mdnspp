@@ -82,6 +82,7 @@ Sends a DNS query for `name` with record type `qtype` to the mDNS multicast grou
 
 Completion semantics:
 
+- **Bounds**: a query keeps at most 1024 records from one sender address (the address without the port) and at most 4096 in total, counting every record of a relevant response, duplicates included; both are library choices equal to the record cache's default caps. A record past either bound is not collected, is not reported through `on_record` and does not restart the silence wait.
 - **Natural completion** (silence timeout elapsed): `on_done` fires with `std::error_code{}` and the accumulated results.
 - **Deadline** (`max_duration` elapsed since the query started, even though relevant responses keep restarting the silence wait): `on_done` fires with `std::error_code{}` and the accumulated results, so a host that keeps answering cannot keep the query open. Silence, the deadline and `stop()` complete the query once; whichever comes first wins.
 - **`stop()` before natural completion**: `on_done` fires with `std::errc::operation_canceled` and the results accumulated so far.

@@ -7,6 +7,7 @@
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/sibling_records.h"
+#include "mdnspp/detail/server_own_history.h"
 #include "mdnspp/detail/server_record_match.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
@@ -31,14 +32,16 @@ enum class probe_verdict : uint8_t
 };
 
 // RFC 6762 section 9 never treats identical rdata as inconsistent, so a record equal to ours or published by a
-// group member is no conflict although section 8.1 counts any answer while probing.
-inline bool response_conflicts(std::span<const std::byte> data, const service_info &info,
-                               const sibling_membership &siblings)
+// group member is no conflict although section 8.1 counts any answer while probing. An identity we announced in
+// the last ten seconds is still ours.
+template <typename Clock>
+bool response_conflicts(std::span<const std::byte> data, const service_info &info, const sibling_membership &siblings,
+                        const announced_history<Clock> &announced)
 {
     bool conflict = false;
     walk_dns_frame(data, endpoint{}, [&](mdns_record_variant rv)
     {
-        if(siblings.owns(rv) || record_matches_ours(rv, info))
+        if(siblings.owns(rv) || record_matches_ours(rv, info) || announced.recognizes(rv))
             return;
         std::visit([&](const auto &rec)
         {
@@ -73,30 +76,32 @@ inline probe_verdict tiebreak(std::span<const std::byte> probe, const service_in
 
 // A response is checked against RFC 6762 section 8.1; a query carrying an authority section is a
 // simultaneous probe (section 8.2).
-inline probe_verdict classify_probing_packet(std::span<const std::byte> data, const service_info &info,
-                                             const sibling_membership &siblings)
+template <typename Clock>
+probe_verdict classify_probing_packet(std::span<const std::byte> data, const service_info &info,
+                                      const sibling_membership &siblings, const announced_history<Clock> &announced)
 {
     if(data.size() < 12)
         return probe_verdict::none;
 
     uint16_t flags = read_u16_be(data.data() + 2);
     if(flags & 0x8000)
-        return response_conflicts(data, info, siblings) ? probe_verdict::conflict : probe_verdict::none;
+        return response_conflicts(data, info, siblings, announced) ? probe_verdict::conflict : probe_verdict::none;
 
     uint16_t nscount = read_u16_be(data.data() + 8);
-    if(nscount == 0 || !response_conflicts(data, info, siblings))
+    if(nscount == 0 || !response_conflicts(data, info, siblings, announced))
         return probe_verdict::none;
     return tiebreak(data, info);
 }
 
 // RFC 6762 section 9: while announcing or live, a record with our unique name and different rdata that no other
 // server of our group publishes (section 14).
-inline bool live_conflict(const std::vector<mdns_record_variant> &records, const service_info &info,
-                          const sibling_membership &siblings)
+template <typename Clock>
+bool live_conflict(const std::vector<mdns_record_variant> &records, const service_info &info,
+                   const sibling_membership &siblings, const announced_history<Clock> &announced)
 {
     for(const auto &rec : records)
     {
-        if(record_conflicts_ours(rec, info) && !siblings.owns(rec))
+        if(record_conflicts_ours(rec, info) && !siblings.owns(rec) && !announced.recognizes(rec))
             return true;
     }
     return false;

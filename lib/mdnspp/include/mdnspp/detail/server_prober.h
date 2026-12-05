@@ -66,7 +66,7 @@ public:
 
     void on_probing_packet(std::span<const std::byte> data)
     {
-        switch(classify_probing_packet(data, m_ctx.info, m_ctx.siblings))
+        switch(classify_probing_packet(data, m_ctx.info, m_ctx.siblings, m_ctx.own_history))
         {
         case probe_verdict::conflict:
             handle_conflict(conflict_type::name_conflict);
@@ -83,7 +83,7 @@ public:
     // Returns whether the records held a conflict, which has then been handled.
     bool screen(const std::vector<mdns_record_variant> &records)
     {
-        if(!live_conflict(records, m_ctx.info, m_ctx.siblings))
+        if(!live_conflict(records, m_ctx.info, m_ctx.siblings, m_ctx.own_history))
             return false;
         handle_conflict(conflict_type::name_conflict);
         return true;

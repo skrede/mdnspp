@@ -93,7 +93,10 @@ private:
         m_ctx.validate_addresses();
         auto response = build_dns_response(m_ctx.info, dns_type::any, m_ctx.opts);
         if(!response.empty())
+        {
             m_multicast.send_stamped(response, "announcement send");
+            m_ctx.own_history.record(m_ctx.info);
+        }
         send_enumeration_announcements();
     }
 

@@ -9,6 +9,7 @@
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/transport_traits.h"
 #include "mdnspp/detail/interface_resolve.h"
+#include "mdnspp/detail/server_own_history.h"
 #include "mdnspp/detail/advertised_addresses.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
@@ -68,6 +69,7 @@ public:
         , binding(std::move(bound_to))
         , pa_state()
         , siblings(std::move(registry), element)
+        , own_history()
         , mdns_opts(mdns)
         , m_socket(socket)
         , m_multicast(multicast)
@@ -142,6 +144,7 @@ public:
     interface_binding binding;
     probe_announce_state pa_state;
     sibling_membership siblings;
+    announced_history<policy_clock_t<P>> own_history;
     const mdns_options &mdns_opts;
 
 private:

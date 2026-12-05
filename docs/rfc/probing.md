@@ -78,6 +78,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Announcement burst after probing | Configurable `announce_count` and `announce_interval` |
 | Implemented | Post-probe conflict detection (§9) | Responses observed while live that assert different rdata for the server's unique names trigger the conflict path (re-probe/rename) |
 | Implemented | Identical rdata is never a conflict (§9) | Records equal to the server's own or a group member's are ignored by the conflict screen, also while probing (library choice; §8.1 counts any answer); own records are compared in wire form |
+| Implemented | Recent own announcements are not a conflict | The identities announced in the last ten seconds (at most eight) are recognized as the server's own, so a looped-back or delayed announcement from before an `update_service_info` does not rename the server (library choice) |
 
 ## In-Depth
 
@@ -109,7 +110,12 @@ probe-announce-live state machine:
    so two servers that share a hostname and advertise the same address both
    go live. The server's own records are compared in wire form, so any
    address spelling or TXT list the library accepts matches the server's own
-   announcement when it loops back. A simultaneous probe from another
+   announcement when it loops back. Also as a library choice, the server
+   recognizes the identities it announced in the last ten seconds (at most
+   eight), so an announcement of the identity before an
+   `update_service_info` that is looped back or delayed is not a conflict; a
+   peer claiming our name with such rdata is reported only after that
+   window. A simultaneous probe from another
    host (a query whose authority section names the same unique names) is
    resolved by the section 8.2.1 tiebreak: both record sets are compared in
    uncompressed form, ordered by class, then type, then raw rdata bytes. If

@@ -161,7 +161,7 @@ private:
         for(const auto &packet : build_multi_query(questions, m_opts.max_query_payload))
         {
             send(packet);
-            if(alive.expired())
+            if(alive.expired() || m_stopped.load(std::memory_order_acquire))
                 return;
         }
         arm();

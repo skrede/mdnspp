@@ -41,13 +41,13 @@ inline mdnspp::mdns_options pinned_delay()
 
 struct browse_rig
 {
-    explicit browse_rig(mdnspp::query_options opts = {})
+    explicit browse_rig(mdnspp::query_options opts = {}, mdnspp::mdns_options mdns = pinned_delay())
         : clock_scope{}
         , ex{}
         , done{false}
         , ec{}
         , services{}
-        , sd{ex, std::move(opts), mdnspp::socket_options{}, pinned_delay()}
+        , sd{ex, std::move(opts), mdnspp::socket_options{}, std::move(mdns)}
     {
     }
 

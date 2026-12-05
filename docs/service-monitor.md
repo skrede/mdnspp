@@ -314,7 +314,8 @@ choices, not RFC values). The questions the monitor plans on its own (after
 `watch()`, after `query_service_instance()` and when an eviction hold ends) are
 charged to one local sender with the same share as any sender address, and an
 instance's questions stay charged to the sender whose packet first planned a
-question for it. A
+question for it. A question planned after a cached record expired is charged to the
+sender of that record, unless the instance already holds a question. A
 question that nobody answers is given up silently. `observe` mode sends no
 follow-up queries. The details and the pacing are in
 [service_monitor](api/service_monitor.md#follow-up-queries) and

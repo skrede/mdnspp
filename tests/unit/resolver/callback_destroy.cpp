@@ -49,6 +49,7 @@ struct destroy_rig
         , completions{0}
         , ec{}
         , context{}
+        , services{}
         , sd{std::make_unique<test_discovery>(ex, options(who), mdnspp::socket_options{}, pinned_delay())}
     {
     }
@@ -63,8 +64,9 @@ struct destroy_rig
 
     void browse()
     {
-        sd->async_browse(http, [this](std::error_code code, std::vector<mdnspp::resolved_service>)
+        sd->async_browse(http, [this](std::error_code code, std::vector<mdnspp::resolved_service> found)
         {
+            services = std::move(found);
             complete(code);
         });
     }
@@ -91,6 +93,7 @@ struct destroy_rig
     int32_t completions;
     std::error_code ec;
     std::string context;
+    std::vector<mdnspp::resolved_service> services;
     std::unique_ptr<test_discovery> sd;
 
 private:
@@ -126,6 +129,17 @@ std::vector<std::byte> instance_response()
                             a_record(host, "192.0.2.5", 4500)});
 }
 
+void check_whole_packet_service(const std::vector<mdnspp::resolved_service> &services)
+{
+    REQUIRE(services.size() == 1);
+    CHECK(services[0].instance_name == instance);
+    CHECK(services[0].hostname == host);
+    CHECK(services[0].port == 8080);
+    CHECK(services[0].ipv4_addresses == std::vector<std::string>{"192.0.2.5"});
+    CHECK(services[0].ipv6_addresses.empty());
+    CHECK(services[0].txt_entries.empty());
+}
+
 }
 
 TEST_CASE("an on_record that destroys a discovery reports no further record of the packet",
@@ -140,7 +154,7 @@ TEST_CASE("an on_record that destroys a discovery reports no further record of t
     rig.expect_canceled();
 }
 
-TEST_CASE("an on_record that destroys a browse reports no further record of the packet",
+TEST_CASE("an on_record that destroys a browse reports no further record yet completes with the services of the whole packet",
           "[resolver_callback_destroy]")
 {
     destroy_rig rig{destroyer::on_record};
@@ -150,6 +164,7 @@ TEST_CASE("an on_record that destroys a browse reports no further record of the 
 
     CHECK(rig.records == 1);
     rig.expect_canceled();
+    check_whole_packet_service(rig.services);
 }
 
 TEST_CASE("an on_error that destroys a browse ends its failed follow-up send", "[resolver_callback_destroy]")

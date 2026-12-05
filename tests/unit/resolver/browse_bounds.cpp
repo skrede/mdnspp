@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <string_view>
 
 namespace {
@@ -32,6 +34,13 @@ struct send_failure
 
     ~send_failure() { mdnspp::testing::mock_socket::set_fail_on_send(false); }
 };
+
+mdnspp::mdns_options one_question_per_packet()
+{
+    auto opts = pinned_delay();
+    opts.max_query_payload = 40;
+    return opts;
+}
 
 }
 
@@ -123,4 +132,25 @@ TEST_CASE("a failed follow-up send is reported as a follow-up send error", "[res
     fire_follow_up_after(rig, milliseconds{50});
 
     CHECK(context == "follow-up send");
+}
+
+TEST_CASE("an on_error that stops a browse sends no further packet of its follow-up batch",
+          "[resolver_browse_bounds]")
+{
+    int32_t errors = 0;
+    std::function<void()> stop_browse;
+    browse_rig rig{mdnspp::query_options{.on_error = [&errors, &stop_browse](std::error_code, std::string_view)
+    {
+        ++errors;
+        stop_browse();
+    }}, one_question_per_packet()};
+    stop_browse = [&rig] { rig.sd.stop(); };
+    rig.browse();
+    rig.inject(ptr_only());
+
+    send_failure failing;
+    fire_follow_up_after(rig, milliseconds{50});
+
+    CHECK(errors == 1);
+    CHECK(rig.ec == std::errc::operation_canceled);
 }

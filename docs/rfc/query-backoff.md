@@ -176,7 +176,9 @@ questions (a library choice). Every question of an instance is charged to the
 sender whose packet first planned a question for it, until the instance holds
 none, and the monitor's own questions (after `watch()`, after
 `query_service_instance()` and when an eviction hold ends) are charged to one
-local sender with the same share; a browse has no local sender, as every
+local sender with the same share; a question planned after a cached record
+expired is charged to the sender of that record unless the instance already
+holds a question; a browse has no local sender, as every
 question comes from an admitted packet. So one responder with many unanswered
 PTR-only instances cannot take every slot; its further questions wait for its
 own to be spent, and promotion of kept questions stays within the share. When

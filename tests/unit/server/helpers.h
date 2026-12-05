@@ -85,7 +85,9 @@ inline void advance_to_live(basic_service_server<mock_policy> &server, uint32_t 
 
 inline std::vector<std::byte> make_conflict_response(const service_info &info)
 {
-    return build_dns_response(info, dns_type::srv, service_options{});
+    auto other = info;
+    other.port = static_cast<uint16_t>(info.port + 1);
+    return build_dns_response(other, dns_type::srv, service_options{});
 }
 
 #endif

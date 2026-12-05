@@ -3,9 +3,7 @@
 
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
-#include "mdnspp/detail/dns_write.h"
-
-#include "mdnspp/service_info.h"
+#include "mdnspp/detail/server_own_rdata.h"
 
 #include <span>
 #include <string>
@@ -17,29 +15,6 @@
 #include <algorithm>
 
 namespace mdnspp::detail {
-
-struct own_rdata
-{
-    std::vector<std::byte> txt;
-    std::vector<std::byte> a;
-    std::vector<std::byte> aaaa;
-};
-
-inline own_rdata encode_own_rdata(const service_info &info)
-{
-    own_rdata ours{encode_txt_records(info.txt_records), {}, {}};
-    if(info.address_ipv4.has_value())
-    {
-        if(auto enc = encode_ipv4(*info.address_ipv4); enc.has_value())
-            ours.a = std::move(*enc);
-    }
-    if(info.address_ipv6.has_value())
-    {
-        if(auto enc = encode_ipv6(*info.address_ipv6); enc.has_value())
-            ours.aaaa = std::move(*enc);
-    }
-    return ours;
-}
 
 struct known_answer
 {

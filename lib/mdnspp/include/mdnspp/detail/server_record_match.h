@@ -1,14 +1,18 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_RECORD_MATCH_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_RECORD_MATCH_H
 
+#include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/address_encode.h"
+#include "mdnspp/detail/server_own_rdata.h"
+
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
+#include "mdnspp/mdns_error.h"
 #include "mdnspp/service_info.h"
 
-#include <string>
+#include <vector>
 #include <cstddef>
 #include <variant>
-#include <optional>
 #include <type_traits>
 
 namespace mdnspp::detail {
@@ -27,35 +31,28 @@ inline bool srv_matches_ours(const record_srv &r, const service_info &info)
         && r.srv_name == info.hostname;
 }
 
-// Empty service_txt entries encode to zero-length strings, which parse::txt ignores (RFC 6763 section 6.4), so
-// they are skipped on our side and an effectively empty TXT compares equal.
+// Our TXT and addresses are compared in the form a peer reads them from our announcement.
 inline bool txt_matches_ours(const record_txt &r, const service_info &info)
 {
-    if(r.name != info.service_name)
-        return false;
-    auto is_empty = [](const service_txt &e) { return e.key.empty() && !e.value.has_value(); };
-    std::size_t i = 0;
-    std::size_t j = 0;
-    while(true)
-    {
-        while(j < info.txt_records.size() && is_empty(info.txt_records[j])) ++j;
-        if(i == r.entries.size() || j == info.txt_records.size())
-            break;
-        if(r.entries[i].key != info.txt_records[j].key
-           || r.entries[i].value != info.txt_records[j].value)
-            return false;
-        ++i;
-        ++j;
-    }
-    return i == r.entries.size() && j == info.txt_records.size();
+    return r.name == info.service_name && r.entries == own_txt_entries(info);
 }
 
-inline bool address_matches_ours(const dns_name &name, const std::string &address,
-                                 const std::optional<std::string> &ours, const service_info &info)
+inline bool bytes_match_ours(const detail::expected<std::vector<std::byte>, mdns_error> &theirs,
+                             const std::vector<std::byte> &ours)
 {
-    return name == info.hostname
-        && ours.has_value()
-        && address == *ours;
+    return theirs.has_value() && !ours.empty() && *theirs == ours;
+}
+
+inline bool a_matches_ours(const record_a &r, const service_info &info)
+{
+    return r.name == info.hostname
+        && bytes_match_ours(encode_ipv4(r.address_string), encode_own_rdata(info).a);
+}
+
+inline bool aaaa_matches_ours(const record_aaaa &r, const service_info &info)
+{
+    return r.name == info.hostname
+        && bytes_match_ours(encode_ipv6(r.address_string), encode_own_rdata(info).aaaa);
 }
 
 // RFC 6762 section 7.1: a record is ours only when owner name, type-specific ownership and rdata all match.
@@ -71,9 +68,9 @@ inline bool record_matches_ours(const mdns_record_variant &rec, const service_in
         else if constexpr(std::is_same_v<T, record_txt>)
             return txt_matches_ours(r, info);
         else if constexpr(std::is_same_v<T, record_a>)
-            return address_matches_ours(r.name, r.address_string, info.address_ipv4, info);
+            return a_matches_ours(r, info);
         else if constexpr(std::is_same_v<T, record_aaaa>)
-            return address_matches_ours(r.name, r.address_string, info.address_ipv6, info);
+            return aaaa_matches_ours(r, info);
         else
             return false;
     }, rec);

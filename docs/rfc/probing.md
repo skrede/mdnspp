@@ -77,6 +77,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
 | Implemented | Announcement burst after probing | Configurable `announce_count` and `announce_interval` |
 | Implemented | Post-probe conflict detection (§9) | Responses observed while live that assert different rdata for the server's unique names trigger the conflict path (re-probe/rename) |
+| Implemented | Identical rdata is never a conflict (§9) | Records equal to the server's own or a group member's are ignored by the conflict screen, also while probing (library choice; §8.1 counts any answer); own records are compared in wire form |
 
 ## In-Depth
 
@@ -95,7 +96,20 @@ probe-announce-live state machine:
    probes is filtered by record-set identity, not by message ID.
 
 2. **Conflict detection.** A response naming one of the probed unique names
-   with different rdata is a conflict. A simultaneous probe from another
+   with different rdata is a conflict. RFC 6762 section 9 puts it this way:
+
+   > What may be considered inconsistent is context sensitive, except that resource records with identical rdata are never considered inconsistent, even if they originate from different hosts.
+
+   A record with one of our names and types and identical rdata is therefore
+   never a conflict. While probing, section 8.1 is broader:
+
+   > In the case of a host probing using query type "ANY" as recommended above, any answer containing a record with that name, of any type, MUST be considered a conflicting response and handled accordingly.
+
+   As a library choice, the identical-rdata rule also applies while probing,
+   so two servers that share a hostname and advertise the same address both
+   go live. The server's own records are compared in wire form, so any
+   address spelling or TXT list the library accepts matches the server's own
+   announcement when it loops back. A simultaneous probe from another
    host (a query whose authority section names the same unique names) is
    resolved by the section 8.2.1 tiebreak: both record sets are compared in
    uncompressed form, ordered by class, then type, then raw rdata bytes. If

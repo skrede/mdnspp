@@ -30,15 +30,15 @@ enum class probe_verdict : uint8_t
     deferred,
 };
 
-// RFC 6762 section 8.1: while probing, any record named like our instance or hostname is a conflict, unless
-// another server of our group publishes it (section 14).
+// RFC 6762 section 9 never treats identical rdata as inconsistent, so a record equal to ours or published by a
+// group member is no conflict although section 8.1 counts any answer while probing.
 inline bool response_conflicts(std::span<const std::byte> data, const service_info &info,
                                const sibling_membership &siblings)
 {
     bool conflict = false;
     walk_dns_frame(data, endpoint{}, [&](mdns_record_variant rv)
     {
-        if(siblings.owns(rv))
+        if(siblings.owns(rv) || record_matches_ours(rv, info))
             return;
         std::visit([&](const auto &rec)
         {

@@ -60,11 +60,12 @@ they arrive rather than waiting for the final result set.
 `on_record` may destroy the `service_discovery` or `querier` that calls it.
 Nothing further is received, and the destructor completes the pending operation
 with `std::errc::operation_canceled`, as any destruction with a pending
-operation does. For a `querier`, `async_discover` and `async_discover_subtype`
-the remaining records of that packet are neither reported nor collected.
-`async_browse` does not report them either, but it has already admitted the
-whole packet when `on_record` runs, so the services its canceled completion
-lists are derived from records `on_record` never saw as well (see
+operation does. For `querier::async_query` and for the discovery's
+`async_discover` and `async_discover_subtype`, the remaining records of that
+packet are neither reported nor collected. `async_browse` does not report them
+either, but it has already admitted the records of the packet it keeps when
+`on_record` runs, so the services its canceled completion lists are derived
+from records `on_record` never saw as well (see
 [Completion](service_discovery.md#completion)).
 
 **Default:** None (records are still accumulated internally).

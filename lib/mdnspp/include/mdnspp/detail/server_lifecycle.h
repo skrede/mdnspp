@@ -1,8 +1,11 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_LIFECYCLE_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_LIFECYCLE_H
 
+#include "mdnspp/detail/compat.h"
+
 #include "mdnspp/callback_types.h"
 
+#include <mutex>
 #include <atomic>
 #include <utility>
 #include <system_error>
@@ -15,6 +18,8 @@ public:
     server_lifecycle()
         : m_on_ready()
         , m_on_completion()
+        , m_finished_cb()
+        , m_mutex()
         , m_started(false)
         , m_finished(false)
     {
@@ -47,13 +52,35 @@ public:
     {
         if(auto h = std::exchange(m_on_completion, nullptr); h)
             h(ec);
-        // A retired server is destroyed as soon as this reads true, so the store is the last access.
-        m_finished.store(true, std::memory_order_release);
+        move_only_function<void()> notify;
+        {
+            std::lock_guard lock(m_mutex);
+            notify = std::exchange(m_finished_cb, nullptr);
+            m_finished = true;
+        }
+        if(notify)
+            notify();
     }
 
-    bool finished() const noexcept
+    // The retirement destroys a server once finished() reads true under this lock, so the notification runs from a
+    // local after the unlock.
+    bool finished() const
     {
-        return m_finished.load(std::memory_order_acquire);
+        std::lock_guard lock(m_mutex);
+        return m_finished;
+    }
+
+    void when_finished(move_only_function<void()> notify)
+    {
+        {
+            std::lock_guard lock(m_mutex);
+            if(!m_finished)
+            {
+                m_finished_cb = std::move(notify);
+                return;
+            }
+        }
+        notify();
     }
 
     void cancel()
@@ -65,8 +92,10 @@ public:
 private:
     server_completion_handler m_on_ready;
     server_completion_handler m_on_completion;
+    move_only_function<void()> m_finished_cb;
+    mutable std::mutex m_mutex;
     std::atomic<bool> m_started;
-    std::atomic<bool> m_finished;
+    bool m_finished;
 };
 
 }

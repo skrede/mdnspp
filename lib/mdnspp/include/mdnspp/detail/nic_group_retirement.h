@@ -10,6 +10,7 @@
 #include <utility>
 #include <iterator>
 #include <algorithm>
+#include <functional>
 
 namespace mdnspp::detail {
 
@@ -18,10 +19,24 @@ class retired_servers
 {
     using server_ptr = std::unique_ptr<basic_service_server<P>>;
 
+    struct finish_notice
+    {
+        std::weak_ptr<bool> guard;
+        typename P::executor_type executor;
+        retired_servers &owner;
+
+        void operator()() const
+        {
+            P::post(executor, [guard = guard, owner = std::ref(owner)]
+            {
+                if(guard.lock()) owner.get().prune();
+            });
+        }
+    };
+
 public:
     retired_servers()
         : m_alive(std::make_shared<bool>(true))
-        , m_polling(false)
     {
     }
 
@@ -30,35 +45,21 @@ public:
         m_alive.reset();
     }
 
-    // A server's destructor drops the teardown that sends its goodbye, so a stopped server lives until it ran.
+    // A stopped server lives until its teardown ran and sent its goodbye; its finish posts the prune that destroys
+    // it.
     void retire(server_ptr server)
     {
         server->stop();
-        const typename P::executor_type executor = server->m_executor;
-        bool start_polling;
-        {
-            std::lock_guard lock(m_mutex);
-            m_servers.push_back(std::move(server));
-            start_polling = !std::exchange(m_polling, true);
-        }
-        if(start_polling)
-            post_prune(executor);
+        std::lock_guard lock(m_mutex);
+        m_servers.push_back(std::move(server));
+        basic_service_server<P> &retired = *m_servers.back();
+        retired.m_lifecycle.when_finished(finish_notice{std::weak_ptr<bool>(m_alive), retired.m_executor, *this});
     }
 
 private:
     std::shared_ptr<bool> m_alive;
     std::mutex m_mutex;
     std::vector<server_ptr> m_servers;
-    bool m_polling;
-
-    void post_prune(typename P::executor_type executor)
-    {
-        P::post(executor, [guard = std::weak_ptr<bool>(m_alive), this]
-        {
-            if(!guard.lock()) return;
-            prune();
-        });
-    }
 
     void prune()
     {
@@ -70,9 +71,6 @@ private:
         });
         std::move(live_end, m_servers.end(), std::back_inserter(finished));
         m_servers.erase(live_end, m_servers.end());
-        m_polling = !m_servers.empty();
-        if(m_polling)
-            post_prune(m_servers.front()->m_executor);
     }
 };
 

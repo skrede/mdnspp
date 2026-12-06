@@ -27,6 +27,9 @@ class retired_servers
 
         void operator()() const
         {
+            // A server destroyed with the retirement finishes after the guard expired, when its executor may be gone.
+            if(guard.expired())
+                return;
             P::post(executor, [guard = guard, owner = std::ref(owner)]
             {
                 if(guard.lock()) owner.get().prune();
@@ -46,14 +49,18 @@ public:
     }
 
     // A stopped server lives until its teardown ran and sent its goodbye; its finish posts the prune that destroys
-    // it.
+    // it, never under this lock because a policy's post may run the prune at once.
     void retire(server_ptr server)
     {
         server->stop();
-        std::lock_guard lock(m_mutex);
-        m_servers.push_back(std::move(server));
-        basic_service_server<P> &retired = *m_servers.back();
-        retired.m_lifecycle.when_finished(finish_notice{std::weak_ptr<bool>(m_alive), retired.m_executor, *this});
+        finish_notice notice{std::weak_ptr<bool>(m_alive), server->m_executor, *this};
+        {
+            std::lock_guard lock(m_mutex);
+            m_servers.push_back(std::move(server));
+            if(m_servers.back()->m_lifecycle.when_finished(notice))
+                return;
+        }
+        notice();
     }
 
 private:

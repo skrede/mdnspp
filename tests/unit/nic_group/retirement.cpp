@@ -112,18 +112,19 @@ TEST_CASE("a lifecycle notifies once it finished, after its completion handler r
     CHECK(notified == 1);
 }
 
-TEST_CASE("a lifecycle that already finished notifies at once", "[nic_group][retirement]")
+TEST_CASE("a lifecycle that already finished refuses a notification", "[nic_group][retirement]")
 {
     detail::server_lifecycle lifecycle;
     int32_t notified = 0;
     lifecycle.complete_done({});
 
-    lifecycle.when_finished([&] { ++notified; });
+    const bool stored = lifecycle.when_finished([&] { ++notified; });
 
-    CHECK(notified == 1);
+    CHECK_FALSE(stored);
+    CHECK(notified == 0);
 }
 
-TEST_CASE("a notification registered while the lifecycle completes on another thread runs once",
+TEST_CASE("a notification registered while the lifecycle completes on another thread runs once or is refused",
           "[nic_group][retirement]")
 {
     for(int32_t round = 0; round < 64; ++round)
@@ -131,8 +132,8 @@ TEST_CASE("a notification registered while the lifecycle completes on another th
         detail::server_lifecycle lifecycle;
         int32_t notified = 0;
         std::thread completer{[&lifecycle] { lifecycle.complete_done({}); }};
-        lifecycle.when_finished([&notified] { ++notified; });
+        const bool stored = lifecycle.when_finished([&notified] { ++notified; });
         completer.join();
-        CHECK(notified == 1);
+        CHECK(notified == (stored ? 1 : 0));
     }
 }

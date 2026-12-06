@@ -70,17 +70,14 @@ public:
         return m_finished;
     }
 
-    void when_finished(move_only_function<void()> notify)
+    // Refuses the notification once finished, so a caller holding a lock runs it after releasing that lock.
+    bool when_finished(move_only_function<void()> notify)
     {
-        {
-            std::lock_guard lock(m_mutex);
-            if(!m_finished)
-            {
-                m_finished_cb = std::move(notify);
-                return;
-            }
-        }
-        notify();
+        std::lock_guard lock(m_mutex);
+        if(m_finished)
+            return false;
+        m_finished_cb = std::move(notify);
+        return true;
     }
 
     void cancel()

@@ -75,7 +75,9 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Probe rate limiting (§8.1) | After 15 conflicts within 10 s, each subsequent probe attempt waits 5 s |
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
 | Implemented | Announcement burst after probing | Configurable `announce_count` and `announce_interval` |
-| Implemented | Post-probe conflict detection (§9) | Responses observed while live that assert different rdata for the server's unique names trigger the conflict path (re-probe/rename) |
+| Implemented | Post-probe conflict detection (§9) | A response observed while announcing or live that asserts different rdata for the server's unique names resets the server to probing under the same names; `on_conflict` is called only if that probing meets a conflict |
+| Implemented | Responses before the first re-probe probe are ignored (§8.1, library choice) | A response received between a live conflict and the first probe of the resulting re-probe is dropped; startup probing is unchanged |
+| Implemented | Stock rename (§9) | `mdnspp::rename_on_conflict` appends or increments ` (N)` on an instance name and `-N` on a hostname |
 | Implemented | Identical rdata is never a conflict (§9) | Records equal to the server's own or a group member's are ignored by the conflict screen, also while probing (library choice; §8.1 counts any answer); own records are compared in wire form |
 | Implemented | Recent own announcements are not a conflict | The identities announced in the last ten seconds (at most eight) are recognized as the server's own, so a looped-back or delayed announcement from before an `update_service_info` does not rename the server (library choice) |
 
@@ -150,7 +152,18 @@ probe-announce-live state machine:
    callback) tears the server down: `on_ready` fires with `mdns_error::probe_conflict` and
    `on_done` fires after teardown. Probing is rate-limited per section 8.1:
    after fifteen conflicts within ten seconds, every subsequent probe
-   attempt is delayed by five seconds.
+   attempt is delayed by five seconds. A conflict seen while the server is
+   live counts toward the same limit.
+
+   RFC 6762 section 9 describes how a conflicted name is renamed:
+
+   > 1. Programmatically change the resource record name in an attempt to find a new name that is unique.  This could be done by adding some further identifying information (e.g., the model name of the hardware) if it is not already present in the name, or appending the digit "2" to the name, or incrementing a number at the end of the name if one is already present.
+
+   `mdnspp::rename_on_conflict` implements this step: an instance
+   `MyService._http._tcp.local.` becomes `MyService (2)._http._tcp.local.`
+   and a hostname `myhost.local.` becomes `myhost-2.local.`; an existing
+   trailing number is incremented. Install it with
+   `opts.on_conflict = mdnspp::rename_on_conflict;`.
 
 4. **Announcing.** After probing succeeds, the server sends an announcement
    burst: `announce_count` unsolicited responses at `announce_interval`
@@ -161,13 +174,25 @@ probe-announce-live state machine:
    the `on_ready` handler fires with a success error code. The server
    responds to incoming queries and continues to watch incoming responses:
    per RFC 6762 section 9, a response asserting different rdata for one of
-   the server's probe-verified unique names re-enters the conflict path.
+   the server's probe-verified unique names resets the server to probing:
+
+   > Whenever a Multicast DNS responder receives any Multicast DNS response (solicited or otherwise) containing a conflicting resource record in any of the Resource Record Sections, the Multicast DNS responder MUST immediately reset its conflicted unique record to probing state, and go through the startup steps described above in Section 8, "Probing and Announcing on Startup".  The protocol used in the Probing phase will determine a winner and a loser, and the loser MUST cease using the name, and reconfigure.
+
+   The server therefore probes the same names again without calling
+   `on_conflict`; only a conflict that this probing finds is resolved as
+   during startup. As a library choice, a response received between the live
+   conflict and the first probe of that re-probe is ignored, applying the
+   section 8.1 rule for stale responses to the re-probe:
+
+   > Apparently conflicting Multicast DNS responses received *before* the first probe packet is sent MUST be silently ignored (see discussion of stale probe packets in Section 8.2, "Simultaneous Probe Tiebreaking", below).
+
+   Startup probing keeps its existing behavior.
 
 ### Configuration
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `on_conflict` | `conflict_callback` | `{}` (none) | Called on name conflict. Return the replacement name, or `std::nullopt` to give up. |
+| `on_conflict` | `conflict_callback` | `{}` (none) | Called on a name conflict found by probing. Return the replacement name, or `std::nullopt` to give up. `mdnspp::rename_on_conflict` is a ready-made callable. |
 | `probe_count` | `uint8_t` | `3` | Number of probe packets. |
 | `probe_interval` | `std::chrono::milliseconds` | `250` | Interval between probe packets. |
 | `probe_initial_delay_max` | `std::chrono::milliseconds` | `250` | Upper bound of the random initial probe delay. |

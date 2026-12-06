@@ -19,10 +19,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 
-#include <string>
 #include <cstdint>
 #include <utility>
-#include <optional>
 #include <algorithm>
 #include <string_view>
 
@@ -31,15 +29,14 @@ using mdnspp::inproc::inproc_socket;
 
 namespace {
 
-service_options flag_conflict(bool &conflict)
+bool probed_after_timer(server_rig &rig)
 {
-    service_options opts;
-    opts.on_conflict = [&conflict](const conflict_info &) -> std::optional<std::string>
+    rig.peer.socket().clear_sent();
+    rig.peer.timer().fire();
+    return std::ranges::any_of(rig.peer.socket().sent_packets(), [](const sent_packet &packet)
     {
-        conflict = true;
-        return "Renamed._http._tcp.local.";
-    };
-    return opts;
+        return (std::to_integer<uint8_t>(packet.data[2]) & 0x80) == 0;
+    });
 }
 
 std::vector<std::byte> rival_claim()
@@ -90,13 +87,12 @@ TEST_CASE("the source port rule follows the configured multicast port", "[gate][
 TEST_CASE("a server ignores a conflicting response from a port other than the multicast port",
           "[gate][port][server]")
 {
-    bool conflict = false;
-    server_rig rig{flag_conflict(conflict)};
+    server_rig rig;
     feed(rig, rival_claim(), sent_from_port(rig.peer.socket(), 40000));
-    CHECK_FALSE(conflict);
+    CHECK_FALSE(probed_after_timer(rig));
 
     feed(rig, rival_claim(), sent_from_port(rig.peer.socket(), mdns_port));
-    CHECK(conflict);
+    CHECK(probed_after_timer(rig));
 }
 
 TEST_CASE("a query from a port other than the multicast port still reaches the server", "[gate][port][server]")

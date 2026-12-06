@@ -3,6 +3,7 @@
 
 #include "mdnspp/endpoint.h"
 #include "mdnspp/conflict_info.h"
+#include "mdnspp/conflict_rename.h"
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"

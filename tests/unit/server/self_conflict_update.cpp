@@ -91,7 +91,11 @@ TEST_CASE("an announcement of an earlier identity looped back after ten seconds 
     auto earlier = last_announcement(f);
     f.update(test_info_on_port(9090));
     mdnspp::testing::test_clock::advance(std::chrono::seconds(11));
+    f.clear_sent();
     f.inject(peer, std::move(earlier));
+    f.fire();
 
-    CHECK(log.called);
+    CHECK_FALSE(log.called);
+    REQUIRE_FALSE(f.sent().empty());
+    CHECK(is_query(f.sent().front()));
 }

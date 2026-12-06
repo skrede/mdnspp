@@ -218,6 +218,17 @@ responder. When the client browses the service but cannot resolve the host, chec
 and publishing the host name, or give `make()` an explicit `hostname` so the library publishes the address
 records itself. The same applies to an aggregate-built `service_info` with `host_ownership` set to `external`.
 
+## A service keeps re-probing
+
+A conflicting record seen while a service is live puts it back into probing under the same names (RFC 6762 §9),
+and the service goes live again when that probing finds no conflict. A stale record, or a host that repeatedly sends
+records that conflict with ours, therefore keeps the service probing and announcing rather than renaming it; the
+callback runs only if the probing itself meets a conflict. Each live conflict counts toward the probe rate limiter,
+so after 15 conflicts within 10 seconds every probe attempt waits at least 5 seconds. During a sustained flood the
+service is reachable only between attempts. Find the sender with a packet capture on UDP port 5353 and stop it. On a
+network where members are known, the encrypted policy with `accept_cleartext` left `false` drops records from
+unauthenticated senders before they reach the conflict check.
+
 ## Where errors surface
 
 mdnspp reports errors through four channels; knowing which one fires saves

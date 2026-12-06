@@ -3,6 +3,7 @@
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/callback_types.h"
+#include "mdnspp/conflict_rename.h"
 #include "mdnspp/service_options.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -78,4 +79,31 @@ TEST_CASE("Probe conflict resolution between two servers", "[inproc][discovery]"
     check_ready(ready_a);
     check_ready(ready_b);
     CHECK(holds_srv(seen, "SharedName-2._http._tcp.local.", 8080));
+}
+
+TEST_CASE("the stock rename resolves a duplicate instance name", "[inproc][discovery]")
+{
+    inproc_harness h;
+    std::optional<std::error_code> ready_a;
+    std::optional<std::error_code> ready_b;
+    std::vector<mdns_record_variant> seen;
+    live_observer obs{h, record_sink(seen)};
+    service_options opts_a;
+    service_options opts_b;
+    opts_a.on_conflict = mdnspp::rename_on_conflict;
+    opts_b.on_conflict = mdnspp::rename_on_conflict;
+    auto server_a = h.make_server(make_service("Shared._http._tcp.local.", "_http._tcp.local.", "host-a.local.",
+                                               8080), std::move(opts_a));
+    auto server_b = h.make_server(make_service("Shared._http._tcp.local.", "_http._tcp.local.", "host-b.local.",
+                                               9090), std::move(opts_b));
+    server_a.async_start(record_ready(ready_a));
+    server_b.async_start(record_ready(ready_b));
+
+    for(int32_t i = 0; i < 20; ++i)
+        h.advance(250ms);
+
+    check_ready(ready_a);
+    check_ready(ready_b);
+    CHECK(holds_srv(seen, "Shared (2)._http._tcp.local.", 8080));
+    CHECK(holds_srv(seen, "Shared._http._tcp.local.", 9090));
 }

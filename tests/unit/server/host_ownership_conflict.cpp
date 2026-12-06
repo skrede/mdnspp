@@ -96,7 +96,7 @@ TEST_CASE("an external probing server is not deferred by a peer's probe for its 
     check_succeeded(f.ready);
 }
 
-TEST_CASE("an owned live server still conflicts with a peer's different address for its hostname",
+TEST_CASE("an owned live server re-probes on a peer's different address for its hostname",
           "[service_server][ownership][conflict]")
 {
     conflict_log log;
@@ -105,5 +105,8 @@ TEST_CASE("an owned live server still conflicts with a peer's different address 
 
     f.inject(peer, peer_host_records());
 
-    CHECK(log.called);
+    CHECK_FALSE(log.called);
+    f.clear_sent();
+    f.fire();
+    CHECK(std::ranges::any_of(f.sent(), is_query));
 }

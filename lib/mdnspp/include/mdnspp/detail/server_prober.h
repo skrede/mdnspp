@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_announcer.h"
 #include "mdnspp/detail/server_conflicts.h"
@@ -47,6 +48,7 @@ public:
         , m_announcer(announcer)
         , m_multicast(multicast)
         , m_rate_limiter()
+        , m_await_first_probe(false)
     {
     }
 
@@ -67,6 +69,9 @@ public:
 
     void on_probing_packet(std::span<const std::byte> data)
     {
+        // RFC 6762 section 8.1: a response received before the first probe of a round answers nothing.
+        if(m_await_first_probe && data.size() >= 12 && (read_u16_be(data.data() + 2) & 0x8000) != 0)
+            return;
         const probe_outcome outcome = classify_probing_packet(data, m_ctx.info, m_ctx.siblings, m_ctx.own_history);
         switch(outcome.verdict)
         {
@@ -82,13 +87,16 @@ public:
         }
     }
 
-    // Returns whether the records held a conflict, which has then been handled.
+    // RFC 6762 section 9: a conflict while announcing or live resets the server to probing under the same
+    // names; only a conflict that probing then finds is resolved. Returns whether the records held a conflict.
     bool screen(const std::vector<mdns_record_variant> &records)
     {
-        const auto owner = live_conflict(records, m_ctx.info, m_ctx.siblings, m_ctx.own_history);
-        if(!owner.has_value())
+        if(!live_conflict(records, m_ctx.info, m_ctx.siblings, m_ctx.own_history).has_value())
             return false;
-        handle_conflict(*owner, conflict_type::name_conflict);
+        m_ctx.response_timer.cancel();
+        m_rate_limiter.record_conflict();
+        m_await_first_probe = true;
+        start_probing();
         return true;
     }
 
@@ -99,6 +107,7 @@ private:
     server_announcer<P> &m_announcer;
     server_multicast<P> &m_multicast;
     probe_rate_limiter<clock_type> m_rate_limiter;
+    bool m_await_first_probe;
 
     // RFC 6762 section 8.1: a random delay in [0, probe_initial_delay_max] before the first probe; after
     // 15 conflicts within 10 s every probe attempt waits at least 5 s instead.
@@ -129,6 +138,7 @@ private:
 
         m_ctx.send_to(response_mode::multicast, {}, probe, "probe send");
         m_ctx.history().record_sent(probe);
+        m_await_first_probe = false;
         schedule_after_probe(advance_probe(m_ctx.pa_state, m_ctx.opts.probe_count));
     }
 

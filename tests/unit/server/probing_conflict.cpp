@@ -30,38 +30,6 @@ void give_up_sections(server_fixture &f)
     }
 }
 
-void respond_from_peer(server_fixture &f, const service_info &info)
-{
-    auto response = build_dns_response(info, dns_type::srv, service_options{});
-    f.inject(endpoint{"192.168.1.99", 5353}, response);
-}
-
-void post_probe_sections(server_fixture &f, const conflict_log &log)
-{
-    WHEN("a response claims our service name with a DIFFERENT port")
-    {
-        // Different rdata under the same unique name.
-        respond_from_peer(f, test_info_on_port(9999));
-
-        THEN("on_conflict fires and the server re-enters probing")
-        {
-            REQUIRE(log.called);
-            // The probe initial-delay timer is armed again.
-            REQUIRE(f.server.timer().has_pending());
-        }
-    }
-
-    WHEN("a response carries our records with IDENTICAL rdata (RFC 6762 section 7.4 duplicate)")
-    {
-        respond_from_peer(f, make_test_info());
-
-        THEN("no conflict is raised")
-        {
-            REQUIRE_FALSE(log.called);
-        }
-    }
-}
-
 void renamed_update_sections(server_fixture &f)
 {
     WHEN("update_service_info changes the service name")
@@ -154,18 +122,6 @@ SCENARIO("conflict callback returning nullopt tears the server down", "[service_
             f.start_recording();
             give_up_sections(f);
         }
-    }
-}
-
-SCENARIO("Post-probe conflict detection: a response asserting our name with different rdata re-probes",
-         "[service_server][conflict][post-probe][rfc6762-9]")
-{
-    GIVEN("a live server with on_conflict that renames")
-    {
-        conflict_log log;
-        server_fixture f{make_test_info(), on_conflict_into(log, "Renamed._http._tcp.local.")};
-        f.go_live();
-        post_probe_sections(f, log);
     }
 }
 

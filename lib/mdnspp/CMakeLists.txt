@@ -16,6 +16,7 @@ set(PUBLIC_HEADERS
     ${INCLUDE_DIRECTORY}/mdnspp/service_info.h
     ${INCLUDE_DIRECTORY}/mdnspp/service_type.h
     ${INCLUDE_DIRECTORY}/mdnspp/conflict_info.h
+    ${INCLUDE_DIRECTORY}/mdnspp/conflict_rename.h
     ${INCLUDE_DIRECTORY}/mdnspp/basic_querier.h
     ${INCLUDE_DIRECTORY}/mdnspp/cache_options.h
     ${INCLUDE_DIRECTORY}/mdnspp/query_options.h

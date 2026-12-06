@@ -65,14 +65,19 @@ inline probe_outcome conflict_outcome(std::optional<conflict_owner> owner)
 // RFC 6762 section 9 never treats identical rdata as inconsistent, so a record equal to ours or published by a
 // group member is no conflict although section 8.1 counts any answer while probing. An identity we announced in
 // the last ten seconds is still ours. The instance is reported before the hostname when both are contested.
+// A zero-TTL record of a response withdraws a record (section 10.1) and claims nothing; a probe's records are
+// proposals and are compared whatever their TTL.
 template <typename Clock>
 std::optional<conflict_owner> response_conflicts(std::span<const std::byte> data, const service_info &info,
                                                  const sibling_membership &siblings,
                                                  const announced_history<Clock> &announced)
 {
+    const bool response = data.size() >= 12 && (read_u16_be(data.data() + 2) & 0x8000) != 0;
     std::optional<conflict_owner> found;
     walk_dns_frame(data, endpoint{}, [&](mdns_record_variant rv)
     {
+        if(response && extract_ttl(rv) == 0)
+            return;
         if(siblings.owns(rv) || record_matches_ours(rv, info) || announced.recognizes(rv))
             return;
         std::visit([&](const auto &rec)
@@ -152,7 +157,7 @@ probe_outcome classify_probing_packet(std::span<const std::byte> data, const ser
 }
 
 // RFC 6762 section 9: while announcing or live, a record with our unique name and different rdata that no other
-// server of our group publishes (section 14). A zero-TTL record withdraws a record (section 10.1) and claims nothing.
+// server of our group publishes (section 14), unless it is a zero-TTL withdrawal.
 template <typename Clock>
 std::optional<conflict_owner> live_conflict(const std::vector<mdns_record_variant> &records, const service_info &info,
                                             const sibling_membership &siblings,

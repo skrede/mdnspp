@@ -49,11 +49,13 @@ public:
         , m_multicast(multicast)
         , m_rate_limiter()
         , m_await_first_probe(false)
+        , m_screened_conflict(false)
     {
     }
 
     void start_probing()
     {
+        m_screened_conflict = false;
         begin_probing(m_ctx.pa_state);
         m_ctx.siblings.publish(m_ctx.info);
         m_multicast.reset();
@@ -97,6 +99,7 @@ public:
         m_rate_limiter.record_conflict();
         m_await_first_probe = true;
         start_probing();
+        m_screened_conflict = true;
         return true;
     }
 
@@ -108,6 +111,7 @@ private:
     server_multicast<P> &m_multicast;
     probe_rate_limiter<clock_type> m_rate_limiter;
     bool m_await_first_probe;
+    bool m_screened_conflict;
 
     // RFC 6762 section 8.1: a random delay in [0, probe_initial_delay_max] before the first probe; after
     // 15 conflicts within 10 s every probe attempt waits at least 5 s instead.
@@ -166,7 +170,9 @@ private:
                 defer_and_reprobe();
             return;
         }
-        m_rate_limiter.record_conflict();
+        // A screened live conflict was counted when it reset the server to probing.
+        if(!std::exchange(m_screened_conflict, false))
+            m_rate_limiter.record_conflict();
         const rename_result result = ask_rename(m_ctx, owner);
         if(result == rename_result::invalid)
             m_ctx.report_error(make_error_code(mdns_error::invalid_name), "conflict rename");

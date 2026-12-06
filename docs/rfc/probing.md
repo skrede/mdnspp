@@ -72,11 +72,11 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Authority section carries the full proposed record set | SRV + TXT + A/AAAA, for §8.2.1 tiebreaking |
 | Implemented | Simultaneous probe tiebreaking (§8.2.1) | Decided per probed name: the records with that owner name in both probes are compared in uncompressed form ordered by class, then type, then rdata; a name the peer's probe has no record for is not contested; an identical record set is NOT a conflict |
 | Implemented | Tiebreak loss deferral | Loser defers by `probe_defer_delay` (default 1 s) before re-probing |
-| Implemented | Probe rate limiting (§8.1) | After 15 conflicts within 10 s, each subsequent probe attempt waits 5 s |
+| Implemented | Probe rate limiting (§8.1) | After 15 conflicts within 10 s, each subsequent probe attempt waits 5 s; a live conflict counts once, when it resets the server to probing, also if the re-probe then confirms it |
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
 | Implemented | Announcement burst after probing | Configurable `announce_count` and `announce_interval` |
 | Implemented | Post-probe conflict detection (§9) | A response observed while announcing or live that asserts different rdata for the server's unique names resets the server to probing under the same names; `on_conflict` is called only if that probing meets a conflict |
-| Implemented | A zero-TTL record is no live conflict (§10.1) | A goodbye for a unique name of the server, such as the one a sibling server of a `nic_group` sends when its interface goes away, withdraws a record and claims nothing, so it does not reset the server to probing |
+| Implemented | A zero-TTL record is no conflict while probing or live (§10.1) | A goodbye in a response, such as one a sibling server of a `nic_group` sends when its interface goes away or the previous instance of a restarted service sends, withdraws a record and claims nothing, so it neither renames a probing server nor resets a live one; a probe's authority records are compared whatever their TTL |
 | Implemented | Responses before the first re-probe probe are ignored (§8.1, library choice) | A response received between a live conflict and the first probe of the resulting re-probe is dropped; startup probing is unchanged |
 | Implemented | Stock rename (§9) | `mdnspp::rename_on_conflict` appends or increments ` (N)` on an instance name and `-N` on a hostname |
 | Implemented | Identical rdata is never a conflict (§9) | Records equal to the server's own or a group member's are ignored by the conflict screen, also while probing (library choice; §8.1 counts any answer); own records are compared in wire form |
@@ -154,7 +154,8 @@ probe-announce-live state machine:
    `on_done` fires after teardown. Probing is rate-limited per section 8.1:
    after fifteen conflicts within ten seconds, every subsequent probe
    attempt is delayed by five seconds. A conflict seen while the server is
-   live counts toward the same limit.
+   live counts toward the same limit once, when it resets the server to
+   probing, also when the re-probe then confirms it.
 
    RFC 6762 section 9 describes how a conflicted name is renamed:
 

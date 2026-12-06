@@ -223,7 +223,7 @@ records itself. The same applies to an aggregate-built `service_info` with `host
 A conflicting record seen while a service is live puts it back into probing under the same names (RFC 6762 §9),
 and the service goes live again when that probing finds no conflict. A stale record, or a host that repeatedly sends
 records that conflict with ours, therefore keeps the service probing and announcing rather than renaming it; the
-callback runs only if the probing itself meets a conflict. Each live conflict counts toward the probe rate limiter,
+callback runs only if the probing itself meets a conflict. Each live conflict counts once toward the probe rate limiter, also when the re-probe confirms it,
 so after 15 conflicts within 10 seconds every probe attempt waits at least 5 seconds. During a sustained flood the
 service is reachable only between attempts. Find the sender with a packet capture on UDP port 5353 and stop it. On a
 network where members are known, the encrypted policy with `accept_cleartext` left `false` drops records from

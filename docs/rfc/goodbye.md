@@ -69,12 +69,12 @@ See also: [examples/service_server/](../../examples/service_server/)
 
 ### Send path
 
-When `stop()` is called on a `service_server` (or the destructor runs) and the
-`send_goodbye` option is `true`, the server sends the records of its last
-announcement with TTL set to 0: the service type PTR, SRV, TXT, the A and AAAA
-records of a host the server owns and, with `announce_subtypes`, the subtype
-PTRs. This is a single multicast UDP packet sent to the configured multicast
-group before the receive loop is torn down.
+When `stop()` is called on a `service_server` and the `send_goodbye` option is
+`true`, the server sends the records of its last announcement with TTL set to 0:
+the service type PTR, SRV, TXT, the A and AAAA records of a host the server owns
+and, with `announce_subtypes`, the subtype PTRs. This is a single multicast UDP
+packet sent to the configured multicast group before the receive loop is torn
+down.
 
 A TTL of 0 tells mDNS caches on the network that the associated records are
 about to become invalid, so they drop them a second later.
@@ -91,6 +91,9 @@ renaming `update_service_info()` the server probes again while peers may still
 cache what it announced before; `stop()` then withdraws those records, and
 nothing of the identity that is still being probed. A teardown after a failed
 conflict resolution is not `stop()` and sends no goodbye.
+The destructor sends no goodbye: it drops the teardown, including one that an
+earlier `stop()` posted and the executor has not run yet, so stop the server and
+let the executor run before destroying it.
 
 Two kinds of records are never withdrawn by `stop()`. The
 `_services._dns-sd._udp` PTR is shared by every instance of the type. A

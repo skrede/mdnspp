@@ -72,6 +72,7 @@ public:
         , pa_state()
         , siblings(std::move(registry), element)
         , own_history()
+        , announced()
         , mdns_opts(mdns)
         , m_socket(socket)
         , m_multicast(multicast)
@@ -149,6 +150,7 @@ public:
     probe_announce_state pa_state;
     sibling_membership siblings;
     announced_history<policy_clock_t<P>> own_history;
+    std::vector<announced_record> announced;
     const mdns_options &mdns_opts;
 
 private:

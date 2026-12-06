@@ -5,6 +5,7 @@
 #include "mdnspp/detail/server_prober.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_dispatch.h"
+#include "mdnspp/detail/server_identity.h"
 #include "mdnspp/detail/server_validate.h"
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/server_announcer.h"
@@ -108,9 +109,15 @@ protected:
     void update(service_info info)
     {
         if(this->m_stopped.load(std::memory_order_acquire)) return;
-        bool renamed = info.service_name != m_ctx.info.service_name || info.hostname != m_ctx.info.hostname;
+        if(invalid_service_names(info))
+        {
+            m_ctx.report_error(std::make_error_code(std::errc::invalid_argument), "update_service_info");
+            return;
+        }
+        const bool renamed = identity_renamed(m_ctx.info, info);
         m_ctx.info = std::move(info);
         m_ctx.resolve_auto_addresses();
+        withdraw_vanished(m_ctx, m_ctx.info);
         if(renamed)
         {
             m_prober.start_probing();

@@ -12,6 +12,8 @@ When the service server is stopped gracefully, it can send a goodbye announcemen
 
 With `send_goodbye = true` (the default), the library sends a TTL=0 multicast packet on graceful shutdown. With `false`, the service simply stops and remote caches retain the record until the original TTL expires.
 
+`send_goodbye` governs `stop()` and the removal of an interface only. The goodbyes that `update_service_info()` and an accepted conflict rename send for records that an identity change removes are always sent, whatever this option says: they keep peers from listing an instance that no longer exists. See [Goodbye Packets](../../rfc/goodbye.md#identity-changes).
+
 ## Why
 
 Set `send_goodbye = false` when:

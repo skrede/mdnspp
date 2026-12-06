@@ -1,4 +1,4 @@
-#include "probing_fixture.h"
+#include "identity_helpers.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -34,13 +34,12 @@ void renamed_update_sections(server_fixture &f)
 {
     WHEN("update_service_info changes the service name")
     {
-        auto renamed = make_test_info();
-        renamed.service_name = "Renamed._http._tcp.local.";
-        f.update(std::move(renamed));
+        f.update(renamed_info());
 
-        THEN("no immediate announcement is sent (probing first, RFC 6762 section 8.1)")
+        THEN("only the withdrawal of the old name is sent before probing (RFC 6762 section 8.4)")
         {
-            REQUIRE(f.sent().empty());
+            REQUIRE(f.sent().size() == 1);
+            REQUIRE(is_withdrawal(f.sent().front()));
 
             AND_WHEN("the probe sequence completes")
             {
@@ -48,8 +47,8 @@ void renamed_update_sections(server_fixture &f)
 
                 THEN("probes for the new name were sent before announcements")
                 {
-                    REQUIRE_FALSE(f.sent().empty());
-                    REQUIRE(flags_of(f.sent().front()) == 0x0000);
+                    REQUIRE(f.sent().size() > 2);
+                    REQUIRE(flags_of(f.sent()[1]) == 0x0000);
                     REQUIRE(flags_of(f.sent().back()) == 0x8400);
                 }
             }

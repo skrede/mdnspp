@@ -58,6 +58,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Status | Aspect | Notes |
 |--------|--------|-------|
 | Implemented | Goodbye packet (TTL=0) on shutdown | Sent when `send_goodbye = true` (default) |
+| Implemented | Goodbyes for the records an identity change removes | Sent by `update_service_info()` and an accepted conflict rename, whatever `send_goodbye` says |
 | Implemented | Goodbye sent from live or announcing state only | No goodbye during probe phase — nothing to retract |
 | Implemented | Best-effort send on the executor | Prebuilt in `stop()`, sent from the posted teardown; single multicast UDP packet |
 | Implemented | Cache-side goodbye handling | `record_cache` shortens a cached record to at most `goodbye_grace` (default 1 s), never lengthens it, creates nothing and never flushes |
@@ -85,6 +86,26 @@ best-effort UDP without a completion handler. A send failure is reported
 through `service_options::on_error` when set. The goodbye is sent from the
 `live` or `announcing` state only; if the server is still probing when
 `stop()` is called, no goodbye is sent (there was nothing to retract).
+
+### Identity changes
+
+`update_service_info()` and an accepted conflict rename send goodbyes for what they take off the wire, before the new identity is probed or announced. They are sent whatever `send_goodbye` says; that option governs only `stop()` and the removal of an interface.
+
+RFC 6762 §8.4 requires the goodbye for shared records:
+
+> In the case of shared records, a host MUST send a "goodbye" announcement with RR TTL zero (see Section 10.1, "Goodbye Packets") for the old rdata, to cause it to be deleted from peer caches, before announcing the new rdata.  In the case of unique records, a host SHOULD omit the "goodbye" announcement, since the cache-flush bit on the newly announced records will cause old rdata to be flushed from peer caches anyway.
+
+RFC 6762 §10.1 covers the unique records whose name goes away:
+
+> In the case where a host knows that certain resource record data is about to become invalid (for example, when the host is undergoing a clean shutdown), the host SHOULD send an unsolicited Multicast DNS response packet, giving the same resource record name, rrtype, rrclass, and rdata, but an RR TTL of zero.  This has the effect of updating the TTL stored in neighboring hosts' cache entries to zero, causing that cache entry to be promptly deleted.
+
+The server remembers the records of its last announcement and compares them with the new identity:
+
+- A shared PTR that the new identity no longer carries is withdrawn: the service type's PTR to the old instance, and, with `announce_subtypes`, the PTR of a removed subtype.
+- A unique RRset whose name and type no longer exist is withdrawn: the SRV and TXT of the old instance, and the A or AAAA of a host the server no longer owns or no longer has an address for.
+- A unique record whose data changes under the same name and type, such as a new port, new TXT entries or a new address, is not withdrawn; the cache-flush bit of its next announcement replaces it.
+- Only announced records are withdrawn. An update while the first probing still runs sends nothing, and an identity that was never announced is never withdrawn.
+- The `_services._dns-sd._udp` PTR is never withdrawn, as in `stop()`.
 
 ### Cache-side TTL 0 handling
 

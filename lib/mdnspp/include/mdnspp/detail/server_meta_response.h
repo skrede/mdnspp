@@ -38,13 +38,17 @@ inline std::vector<std::byte> build_meta_query_response(const service_info &info
     return packet;
 }
 
+inline std::string subtype_owner_name(std::string_view subtype_label, const service_info &info)
+{
+    return std::string(subtype_label) + "._sub." + info.service_type.str();
+}
+
 inline std::vector<std::byte> build_subtype_response(std::string_view subtype_label, const service_info &info,
                                                      uint32_t ttl = 4500)
 {
     std::vector<std::byte> packet;
     append_one_answer_header(packet);
-    auto subtype_name = std::string(subtype_label) + "._sub." + info.service_type.str();
-    auto owner = encode_dns_name(subtype_name);
+    auto owner = encode_dns_name(subtype_owner_name(subtype_label, info));
     auto rdata = encode_dns_name(info.service_name);
     if(!owner.has_value() || !rdata.has_value())
         return {};

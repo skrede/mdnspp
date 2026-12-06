@@ -137,7 +137,16 @@ Idempotent and callable from any thread. Posts the teardown to the executor, so 
 void update_service_info(service_info new_info);
 ```
 
-Replaces the service's metadata at runtime. When `service_name` and `hostname` are unchanged, an unsolicited announcement burst with all records (PTR, SRV, TXT, A/AAAA) is multicast per RFC 6762 section 8.4; the number of announcements and their interval are controlled by `service_options::announce_count` and `service_options::announce_interval`. A changed `service_name` or `hostname` is a new record set and re-enters probing first (RFC 6762 section 8.1). When the replacement info carries `auto_address` (a `service_info::make()` result with an explicit `hostname`), its unset address fields are re-resolved under the `async_start` rule before the announcement (see [service_info](service_info.md)).
+Replaces the service's metadata at runtime. A change of port, priority, weight, TXT records or addresses under the same names sends an unsolicited announcement burst with all records (PTR, SRV, TXT, A/AAAA) per RFC 6762 section 8.4; the number of announcements and their interval are controlled by `service_options::announce_count` and `service_options::announce_interval`. A changed `service_name`, `service_type` or `subtypes`, a changed `hostname` of an owned host, or a host that turns from `external` to `owned` is a new record set and re-enters probing first (RFC 6762 section 8.1). When the replacement info carries `auto_address` (a `service_info::make()` result with an explicit `hostname`), its unset address fields are re-resolved under the `async_start` rule before the announcement (see [service_info](service_info.md)).
+
+Goodbyes (TTL 0, multicast) go out before the new identity is probed or announced, whatever `service_options::send_goodbye` says; that option governs only `stop()`:
+
+- The PTR of the service type that names the old instance, and with `announce_subtypes` the PTR of every removed subtype, are withdrawn, as are the SRV and TXT of an old instance name.
+- A host that turns from `owned` to `external` with the same hostname withdraws its A and AAAA records without probing; an owned server that drops its IPv6 address withdraws its AAAA record.
+- A record whose data changes under the same name and type, such as a new port, is not withdrawn; the cache-flush bit of the next announcement replaces it.
+- Only records that were announced are withdrawn: an update during the first probing sends nothing, and the `_services._dns-sd._udp` PTR is never withdrawn. A rename accepted from `on_conflict` after the old name was announced withdraws the old name the same way.
+
+An update with an empty or root `service_name`, `service_type` or `hostname` is refused: nothing is sent, the current identity stays, and `on_error` receives `std::errc::invalid_argument` with the context `"update_service_info"`.
 
 **Thread-safety:** May be called from any thread. Internally uses `P::post()` to schedule the update on the server's event loop, ensuring no data races with the receive loop.
 

@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_identity.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/dns_name.h"
@@ -52,9 +53,14 @@ rename_result ask_rename(server_context<P> &ctx, conflict_owner owner)
         describe_conflict(ctx.info, owner, ctx.pa_state.conflict_attempt, conflict_type::name_conflict));
     if(ctx.stopped())
         return rename_result::stopped;
-    const rename_result result = apply_rename(ctx.info, owner, std::move(renamed));
+    service_info next = ctx.info;
+    const rename_result result = apply_rename(next, owner, std::move(renamed));
     if(result == rename_result::renamed)
+    {
+        withdraw_vanished(ctx, next);
+        ctx.info = std::move(next);
         ++ctx.pa_state.conflict_attempt;
+    }
     return result;
 }
 

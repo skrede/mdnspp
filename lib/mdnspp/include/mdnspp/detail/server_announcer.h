@@ -6,6 +6,7 @@
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_identity.h"
 #include "mdnspp/detail/server_multicast.h"
 #include "mdnspp/detail/server_meta_response.h"
 #include "mdnspp/detail/server_probe_announce.h"
@@ -96,6 +97,7 @@ private:
         {
             m_multicast.send_stamped(response, "announcement send");
             m_ctx.own_history.record(m_ctx.info);
+            m_ctx.announced = identity_records(m_ctx.info, m_ctx.opts);
         }
         send_enumeration_announcements();
     }

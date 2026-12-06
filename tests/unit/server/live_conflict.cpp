@@ -137,8 +137,9 @@ TEST_CASE("a conflict during the re-probe asks the callback", "[service_server][
     CHECK(seen.calls == 1);
     CHECK(seen.type == conflict_type::name_conflict);
     f.fire();
-    REQUIRE(f.sent().size() == 1);
-    CHECK(is_probe_of(f.sent().front(), "Renamed"));
+    REQUIRE(f.sent().size() == 2);
+    CHECK(flags_of(f.sent().front()) == 0x8400);
+    CHECK(is_probe_of(f.sent().back(), "Renamed"));
 }
 
 TEST_CASE("a response between the live conflict and the first re-probe probe is ignored",

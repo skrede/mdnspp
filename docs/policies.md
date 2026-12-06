@@ -416,10 +416,12 @@ state machine after `async_start()` is called:
   conflicts (RFC 6762 section 9). The `on_ready` handler fires with
   `std::error_code{}` at this point.
 - **stopped** -- `stop()` was called or conflict resolution failed
-  permanently. A goodbye packet is sent if `service_options::send_goodbye`
-  is `true` and the server was announcing or live. On the conflict dead-end,
-  `on_ready` fires with `mdns_error::probe_conflict`; in every case `on_done`
-  fires with `std::error_code{}` after teardown completes.
+  permanently. After `stop()` a goodbye packet is sent if
+  `service_options::send_goodbye` is `true`; it withdraws the records of the
+  last announcement and is empty during the first probing. On the conflict
+  dead-end no goodbye is sent, `on_ready` fires with
+  `mdns_error::probe_conflict`; in every case `on_done` fires with
+  `std::error_code{}` after teardown completes.
 
 See [`service_options`](api/service_options.md) for controlling probing,
 announcing, goodbye, and conflict resolution behavior.

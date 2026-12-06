@@ -15,6 +15,7 @@
 
 #include "support/wire_bytes.h"
 
+#include <span>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -88,6 +89,36 @@ inline std::vector<std::byte> make_conflict_response(const service_info &info)
     auto other = info;
     other.port = static_cast<uint16_t>(info.port + 1);
     return build_dns_response(other, dns_type::srv, service_options{});
+}
+
+inline bool is_goodbye_packet(const std::vector<std::byte> &pkt)
+{
+    if(pkt.size() < 12)
+        return false;
+
+    bool has_records = false;
+    bool all_zero_ttl = true;
+    walk_dns_frame(std::span<const std::byte>(pkt), endpoint{}, [&](mdns_record_variant rv)
+    {
+        has_records = true;
+        std::visit([&](const auto &rec)
+        {
+            if(rec.ttl != 0)
+                all_zero_ttl = false;
+        }, rv);
+    });
+    return has_records && all_zero_ttl;
+}
+
+inline uint32_t count_goodbye_packets(const std::vector<sent_packet> &packets)
+{
+    uint32_t count = 0;
+    for(const auto &sp : packets)
+    {
+        if(is_goodbye_packet(sp.data))
+            ++count;
+    }
+    return count;
 }
 
 #endif

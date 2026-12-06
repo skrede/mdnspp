@@ -2,46 +2,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <span>
 #include <chrono>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
-#include <variant>
 #include <algorithm>
 
 namespace {
-
-bool is_goodbye_packet(const std::vector<std::byte> &pkt)
-{
-    if(pkt.size() < 12)
-        return false;
-
-    bool has_records = false;
-    bool all_zero_ttl = true;
-    walk_dns_frame(std::span<const std::byte>(pkt), endpoint{}, [&](mdns_record_variant rv)
-    {
-        has_records = true;
-        std::visit([&](const auto &rec)
-        {
-            if(rec.ttl != 0)
-                all_zero_ttl = false;
-        }, rv);
-    });
-    return has_records && all_zero_ttl;
-}
-
-uint32_t count_goodbye_packets(const std::vector<sent_packet> &packets)
-{
-    uint32_t count = 0;
-    for(const auto &sp : packets)
-    {
-        if(is_goodbye_packet(sp.data))
-            ++count;
-    }
-    return count;
-}
 
 void check_first_goodbye_records(const std::vector<sent_packet> &packets)
 {

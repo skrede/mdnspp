@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_identity.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
 #include "mdnspp/detail/server_probe_announce.h"
@@ -29,18 +30,6 @@
 #include <system_error>
 
 namespace mdnspp::detail {
-
-inline std::vector<std::byte> build_goodbye_packet(const service_info &info)
-{
-    service_options goodbye_opts;
-    goodbye_opts.ptr_ttl = std::chrono::seconds{0};
-    goodbye_opts.srv_ttl = std::chrono::seconds{0};
-    goodbye_opts.txt_ttl = std::chrono::seconds{0};
-    goodbye_opts.a_ttl = std::chrono::seconds{0};
-    goodbye_opts.aaaa_ttl = std::chrono::seconds{0};
-    goodbye_opts.fallback_record_ttl = std::chrono::seconds{0};
-    return build_dns_response(info, dns_type::any, goodbye_opts);
-}
 
 template <policy_like P>
 class server_multicast
@@ -113,13 +102,13 @@ public:
         m_last_multicast = clock_type::now();
     }
 
-    // RFC 6762 section 10.1.
+    // RFC 6762 section 10.1: withdraws the records of the last announcement, which peers may still cache; nothing
+    // when nothing was announced.
     void send_goodbye()
     {
-        auto state = m_ctx.pa_state.state;
-        if(!m_ctx.opts.send_goodbye || (state != server_state::live && state != server_state::announcing))
+        if(!m_ctx.opts.send_goodbye)
             return;
-        auto goodbye = build_goodbye_packet(m_ctx.info);
+        auto goodbye = build_withdrawal(m_ctx.announced);
         if(!goodbye.empty())
             m_ctx.send_to(response_mode::multicast, {}, goodbye, "goodbye send");
     }

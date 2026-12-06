@@ -137,7 +137,7 @@ a field added to `service_options` that the group does not forward fails the bui
 ### Goodbyes on stop and interface removal
 
 `stop()` and the removal of an interface send each affected per-NIC server's goodbye (RFC 6762
-section 10.1, TTL 0 for the records the server announced) once the executor runs the queued
+section 10.1, TTL 0 for the records of the server's last announcement) once the executor runs the queued
 teardown, so peers drop the services at once instead of after the record TTL.
 `service_options::send_goodbye` governs these goodbyes like it governs a standalone server's.
 A goodbye that cannot be sent on an interface that has vanished is reported through

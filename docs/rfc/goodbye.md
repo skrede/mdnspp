@@ -59,8 +59,8 @@ See also: [examples/service_server/](../../examples/service_server/)
 |--------|--------|-------|
 | Implemented | Goodbye packet (TTL=0) on shutdown | Sent when `send_goodbye = true` (default) |
 | Implemented | Goodbyes for the records an identity change removes | Sent by `update_service_info()` and an accepted conflict rename, whatever `send_goodbye` says |
-| Implemented | Goodbye sent from live or announcing state only | No goodbye during probe phase — nothing to retract |
-| Implemented | Best-effort send on the executor | Prebuilt in `stop()`, sent from the posted teardown; single multicast UDP packet |
+| Implemented | Stop goodbye covers the last announcement | The type PTR, SRV, TXT, the owned A/AAAA and, with `announce_subtypes`, the subtype PTRs; nothing when nothing was announced. Also sent while re-probing after a live conflict or a renaming update |
+| Implemented | Best-effort send on the executor | Built and sent by the teardown that `stop()` posts; single multicast UDP packet |
 | Implemented | Cache-side goodbye handling | `record_cache` shortens a cached record to at most `goodbye_grace` (default 1 s), never lengthens it, creates nothing and never flushes |
 | Implemented | Goodbye flag on the cached entry | `cache_entry::goodbye` is true from the goodbye until a positive record of the same identity clears it |
 | Implemented | Monitor loss follows the PTR goodbye | `service_monitor` reports `on_lost(goodbye)` once the PTR's grace has passed; an SRV goodbye alone is an SRV-removed update |
@@ -70,22 +70,32 @@ See also: [examples/service_server/](../../examples/service_server/)
 ### Send path
 
 When `stop()` is called on a `service_server` (or the destructor runs) and the
-`send_goodbye` option is `true`, the server re-sends all of its resource
-records with TTL set to 0. This is a single multicast UDP packet sent to the
-configured multicast group before the receive loop is torn down.
+`send_goodbye` option is `true`, the server sends the records of its last
+announcement with TTL set to 0: the service type PTR, SRV, TXT, the A and AAAA
+records of a host the server owns and, with `announce_subtypes`, the subtype
+PTRs. This is a single multicast UDP packet sent to the configured multicast
+group before the receive loop is torn down.
 
 A TTL of 0 tells mDNS caches on the network that the associated records are
 about to become invalid, so they drop them a second later.
 Without goodbye packets, other hosts would continue to cache stale records
 until their original TTL expires (4500 seconds by default).
 
-The goodbye packet is prebuilt in `stop()` and moved into the teardown that
-`stop()` posts to the executor; the send therefore happens on the executor
-thread, serialized with the receive path (no cross-thread data race), and is
-best-effort UDP without a completion handler. A send failure is reported
-through `service_options::on_error` when set. The goodbye is sent from the
-`live` or `announcing` state only; if the server is still probing when
-`stop()` is called, no goodbye is sent (there was nothing to retract).
+The teardown that `stop()` posts to the executor builds the goodbye and sends
+it; the send therefore happens on the executor thread, serialized with the
+receive path (no cross-thread data race), and is best-effort UDP without a
+completion handler. A send failure is reported through
+`service_options::on_error` when set. A server still in its first probing
+sends no goodbye, because nothing was announced. After a live conflict or a
+renaming `update_service_info()` the server probes again while peers may still
+cache what it announced before; `stop()` then withdraws those records, and
+nothing of the identity that is still being probed. A teardown after a failed
+conflict resolution is not `stop()` and sends no goodbye.
+
+Two kinds of records are never withdrawn by `stop()`. The
+`_services._dns-sd._udp` PTR is shared by every instance of the type. A
+subtype PTR that the server only served in answers, with `announce_subtypes`
+off, was never announced and expires at its TTL.
 
 ### Identity changes
 
@@ -105,7 +115,7 @@ The server remembers the records of its last announcement and compares them with
 - A unique RRset whose name and type no longer exist is withdrawn: the SRV and TXT of the old instance, and the A or AAAA of a host the server no longer owns or no longer has an address for.
 - A unique record whose data changes under the same name and type, such as a new port, new TXT entries or a new address, is not withdrawn; the cache-flush bit of its next announcement replaces it.
 - Only announced records are withdrawn. An update while the first probing still runs sends nothing, and an identity that was never announced is never withdrawn.
-- The `_services._dns-sd._udp` PTR is never withdrawn, as in `stop()`.
+- The `_services._dns-sd._udp` PTR is never withdrawn, as in `stop()`; neither is a subtype PTR that was only served in answers.
 
 ### Cache-side TTL 0 handling
 

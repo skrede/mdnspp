@@ -198,9 +198,10 @@ opts.announce_interval = std::chrono::milliseconds{500}; // faster announcements
 
 ### send_goodbye
 
-When `true`, `stop()` sends a goodbye packet (all records with TTL=0)
-before tearing down the receive loop. This tells other hosts to flush cached
-records immediately rather than waiting for TTL expiry.
+When `true`, `stop()` sends a goodbye packet holding the records of the
+last announcement with TTL=0 before tearing down the receive loop. This tells
+other hosts to flush cached records immediately rather than waiting for TTL
+expiry.
 
 **Default:** `true`.
 

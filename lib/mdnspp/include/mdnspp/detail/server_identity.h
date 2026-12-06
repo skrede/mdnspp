@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/owner_name.h"
 #include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_own_history.h"
@@ -113,6 +114,20 @@ void withdraw_vanished(server_context<P> &ctx, const service_info &next)
     {
         return std::ranges::find(gone, record) != gone.end();
     });
+}
+
+// A group rename reaches a server that may have moved on since it was posted; only a server that still holds the
+// old name follows it.
+template <policy_like P>
+bool adopt_group_rename(server_context<P> &ctx, conflict_owner owner, const dns_name &old, const dns_name &next)
+{
+    if(ctx.stopped() || owner_name(ctx.info, owner) != old)
+        return false;
+    service_info moved = ctx.info;
+    owner_name(moved, owner) = next;
+    withdraw_vanished(ctx, moved);
+    ctx.info = std::move(moved);
+    return true;
 }
 
 }

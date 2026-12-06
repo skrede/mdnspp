@@ -146,6 +146,15 @@ servers stay alive until their teardown ran. Destroying the group before the exe
 the teardowns drops the goodbyes still queued, as for a standalone server destroyed right after
 `stop()`.
 
+### Conflict renames
+
+A name conflict is resolved for the whole group. `on_conflict` is asked once for the contested
+instance name or hostname, and every per-NIC server holding that name announces the answer: an
+instance rename covers the servers of one service element, a hostname rename every server that
+uses the hostname. Servers that had announced the old name withdraw it before probing the new
+one, and interfaces added later start with the settled names. See
+[nic_group_options](api/nic_group_options.md) for the details.
+
 ### Announce and monitor pattern
 
 Announce a service and discover others simultaneously on all interfaces:

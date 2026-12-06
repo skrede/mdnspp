@@ -6,10 +6,10 @@
 #include "mdnspp/detail/qu_history.h"
 #include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/address_encode.h"
-#include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/transport_traits.h"
 #include "mdnspp/detail/interface_resolve.h"
 #include "mdnspp/detail/server_own_history.h"
+#include "mdnspp/detail/sibling_membership.h"
 #include "mdnspp/detail/advertised_addresses.h"
 #include "mdnspp/detail/server_probe_announce.h"
 

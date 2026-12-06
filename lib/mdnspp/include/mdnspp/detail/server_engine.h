@@ -18,6 +18,7 @@
 #include "mdnspp/detail/server_probe_announce.h"
 
 #include "mdnspp/policy.h"
+#include "mdnspp/dns_name.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/callback_types.h"
@@ -56,6 +57,7 @@ protected:
         , m_dispatch(m_ctx, m_prober, m_multicast, m_tc, m_responder)
         , m_lifecycle()
     {
+        register_rename_handler();
         if(auto ec = validate_server_options(m_ctx.info, m_ctx.opts, this->m_mdns_opts))
             throw std::system_error(ec, "basic_service_server options");
     }
@@ -75,6 +77,7 @@ protected:
         , m_dispatch(m_ctx, m_prober, m_multicast, m_tc, m_responder)
         , m_lifecycle()
     {
+        register_rename_handler();
         if(!ec)
             ec = validate_server_options(m_ctx.info, m_ctx.opts, this->m_mdns_opts);
     }
@@ -84,6 +87,7 @@ protected:
     {
         m_lifecycle.arm(std::move(on_ready), std::move(on_done));
         m_ctx.resolve_auto_addresses();
+        m_ctx.siblings.apply_renames(m_ctx.info);
         this->make_receive_loop(
             infinite_silence_timeout,
             [this](const recv_metadata &meta, std::span<std::byte> data) -> bool
@@ -137,6 +141,18 @@ protected:
     server_lifecycle m_lifecycle;
 
 private:
+    void register_rename_handler()
+    {
+        m_ctx.siblings.set_handler([this](conflict_owner owner, const dns_name &old, const dns_name &next)
+        {
+            this->post_guarded([this, owner, old, next]
+            {
+                if(adopt_group_rename(m_ctx, owner, old, next))
+                    m_prober.start_probing();
+            });
+        });
+    }
+
     void abort_startup(std::error_code reason)
     {
         if(this->m_stopped.exchange(true, std::memory_order_acq_rel))

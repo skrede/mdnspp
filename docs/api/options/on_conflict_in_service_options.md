@@ -37,6 +37,8 @@ When `on_conflict` is not set (or returns `std::nullopt`) for a `name_conflict`,
 
 A live conflict counts toward the same limit, so a host that keeps sending conflicting records slows the re-probing instead of looping.
 
+For a server in a NIC group the answer applies to every interface, and the callback is asked once per contested name; see [nic_group_options](../nic_group_options.md).
+
 Re-probing after a rename is rate-limited per §8.1: after 15 conflicts within 10 seconds, every probe attempt waits at least 5 seconds.
 
 ## Stock rename

@@ -145,8 +145,21 @@ The `service` callbacks (`on_conflict`, `on_query`, `on_tc_continuation`, `on_er
 per-service, not per-NIC: `basic_nic_group` forwards them to every per-NIC server instance
 through a shared callable. The callable is invoked on the group executor; if that executor
 is driven from multiple threads, concurrent invocation from different per-NIC instances is
-possible. Note that a conflict rename returned by `on_conflict` applies only to the
-instance that detected the conflict.
+possible.
+
+A conflict rename is a rule of the group. `on_conflict` is asked once per contested name, and
+the first recorded answer applies to every interface:
+
+- An instance rename applies to every per-NIC server of that service element; the servers of
+  other elements keep their names.
+- A hostname rename applies to every per-NIC server that uses the hostname, across elements.
+- Servers that had announced the old name withdraw it (TTL 0) before probing the new one.
+- Interfaces added later start with the settled names, and the names persist across `stop()`
+  and `start()`.
+- A per-NIC server that no longer holds the old name ignores the rename.
+
+On a multi-threaded executor two interfaces that detect the same conflict at the same instant
+may each ask once; the answer recorded first applies everywhere.
 
 ---
 

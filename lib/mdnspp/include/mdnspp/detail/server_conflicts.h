@@ -7,9 +7,9 @@
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/record_identity.h"
-#include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/server_authority.h"
 #include "mdnspp/detail/server_own_history.h"
+#include "mdnspp/detail/sibling_membership.h"
 #include "mdnspp/detail/server_record_match.h"
 #include "mdnspp/detail/server_probe_announce.h"
 

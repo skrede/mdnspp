@@ -71,7 +71,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Three QU probes at 250 ms intervals | With 0–250 ms random initial delay; probe queries use message ID 0 (§18.1). Servers in a `nic_group` probe with QM questions instead (§15.1) |
 | Implemented | All proposed unique names probed | Probe questions cover the service instance name AND the hostname, QTYPE=ANY (§8.1) |
 | Implemented | Authority section carries the full proposed record set | SRV + TXT + A/AAAA, for §8.2.1 tiebreaking |
-| Implemented | Simultaneous probe tiebreaking (§8.2.1) | Comparison in uncompressed form ordered by class, then type, then rdata, over the full record sets; an identical record set is NOT a conflict |
+| Implemented | Simultaneous probe tiebreaking (§8.2.1) | Decided per probed name: the records with that owner name in both probes are compared in uncompressed form ordered by class, then type, then rdata; a name the peer's probe has no record for is not contested; an identical record set is NOT a conflict |
 | Implemented | Tiebreak loss deferral | Loser defers by `probe_defer_delay` (default 1 s) before re-probing |
 | Implemented | Probe rate limiting (§8.1) | After 15 conflicts within 10 s, each subsequent probe attempt waits 5 s |
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
@@ -118,14 +118,27 @@ probe-announce-live state machine:
    eight), so an announcement of the identity before an
    `update_service_info` that is looped back or delayed is not a conflict; a
    peer claiming our name with such rdata is reported only after that
-   window. A simultaneous probe from another
-   host (a query whose authority section names the same unique names) is
-   resolved by the section 8.2.1 tiebreak: both record sets are compared in
-   uncompressed form, ordered by class, then type, then raw rdata bytes. If
-   the local set is lexicographically smaller, the local server defers by
+   window.
+
+   A simultaneous probe from another host (a query whose authority section
+   names the same unique names) is resolved by the section 8.2.1 tiebreak,
+   which compares the records of one probed name at a time:
+
+   > When a host is probing for a set of records with the same name, or a message is received containing multiple tiebreaker records answering a given probe question in the Question Section, the host's records and the tiebreaker records from the message are each sorted into order, and then compared pairwise, using the same comparison technique described above, until a difference is found.
+
+   Each probed name (the service instance name and, for a server that owns
+   its host records, the hostname) is therefore decided by the records with
+   that owner name in both probes: they are compared in uncompressed form,
+   ordered by class, then type, then raw rdata bytes, and records under
+   another owner name take no part. A name for which the peer's probe has no
+   record is not contested. If the local records of any contested name are
+   lexicographically smaller, the local server defers by
    `probe_defer_delay` before restarting its probe sequence. Identical
    record sets are explicitly not a conflict (fault-tolerant duplicate
-   advertising).
+   advertising). A probe whose authority section cannot be parsed is treated
+   as a conflict, and the names in the authority section (an SRV target or a
+   PTR name) are read within their own record, so they cannot run into the
+   records that follow.
 
 3. **Conflict handling.** On conflict the server calls the `on_conflict`
    callback from `service_options` with the conflicting name, the attempt

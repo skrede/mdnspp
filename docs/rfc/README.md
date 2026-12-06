@@ -32,7 +32,7 @@ are implemented and which remain pending.
 | 8.1 | Probing (3 probes at 250 ms; instance name and hostname) | `[x]` | [probing.md](probing.md) |
 | 8.1 | Parameterized probe count and intervals | `[x]` | [service_options](../api/service_options.md): probe_count, probe_interval, probe_initial_delay_max |
 | 8.1 | Probe rate limiting (15 conflicts/10 s → 5 s delay) | `[x]` | [probing.md](probing.md) |
-| 8.2.1 | Simultaneous probe tiebreaking | `[x]` | [probing.md](probing.md): uncompressed record-set comparison, identical sets are not a conflict |
+| 8.2.1 | Simultaneous probe tiebreaking | `[x]` | [probing.md](probing.md): per probed name, uncompressed record comparison; identical sets are not a conflict |
 | 8.3 | Announcing (configurable burst) | `[x]` | [probing.md](probing.md) |
 | 9 | Post-probe conflict detection (re-probe/rename while live) | `[x]` | [probing.md](probing.md) |
 | 10 | Recommended record TTLs as defaults (4500 s; 120 s for host-name-containing records) | `[x]` | [service_options](../api/service_options.md) |

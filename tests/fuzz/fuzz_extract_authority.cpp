@@ -2,6 +2,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_query.h"
+#include "mdnspp/detail/server_authority.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
 #include <span>
@@ -40,7 +41,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
     auto buf = std::span<const std::byte>(reinterpret_cast<const std::byte *>(data), size);
 
-    auto theirs = mdnspp::detail::extract_authority_records(buf);
+    std::vector<mdnspp::detail::tiebreak_record> theirs;
+    for(auto &rec : mdnspp::detail::extract_authority_records(buf))
+        theirs.push_back(std::move(rec.record));
     auto cmp = mdnspp::detail::compare_record_sets(ours, std::move(theirs));
     (void)cmp;
 

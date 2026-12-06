@@ -3,6 +3,7 @@
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/server_tiebreak.h"
+#include "mdnspp/detail/server_authority.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -26,6 +27,14 @@ std::vector<tiebreak_record> tiebreak_set(const mdnspp::service_info &info)
             to_underlying(mdnspp::dns_class::in),
             to_underlying(rec.rtype),
             std::move(rec.rdata)});
+    return records;
+}
+
+std::vector<tiebreak_record> records_of(const std::vector<authority_record> &authority)
+{
+    std::vector<tiebreak_record> records;
+    for(const auto &rec : authority)
+        records.push_back(rec.record);
     return records;
 }
 
@@ -121,7 +130,7 @@ TEST_CASE("extract_authority_records round-trips the probe authority", "[tiebrea
     REQUIRE_FALSE(theirs.empty());
 
     // A host receiving its own looped-back probe sees an exact tie, not a conflict.
-    CHECK(compare_record_sets(tiebreak_set(info), std::move(theirs)) == 0);
+    CHECK(compare_record_sets(tiebreak_set(info), records_of(theirs)) == 0);
 }
 
 TEST_CASE("extract_authority_records decompresses SRV target names", "[tiebreak]")
@@ -133,6 +142,6 @@ TEST_CASE("extract_authority_records decompresses SRV target names", "[tiebreak]
     REQUIRE(theirs.size() == 1);
 
     auto expected = uncompressed_srv_rdata(info);
-    CHECK(theirs[0].rtype == to_underlying(mdnspp::dns_type::srv));
-    CHECK(theirs[0].rdata == expected);
+    CHECK(theirs[0].record.rtype == to_underlying(mdnspp::dns_type::srv));
+    CHECK(theirs[0].record.rdata == expected);
 }

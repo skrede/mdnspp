@@ -18,6 +18,7 @@
 #include <utility>
 #include <variant>
 #include <optional>
+#include <algorithm>
 
 namespace mdnspp::detail {
 
@@ -56,12 +57,14 @@ public:
         std::lock_guard lock(m_mutex);
         if(auto it = m_members.find(id); it != m_members.end())
             it->second.info = std::move(info);
+        sweep_renames();
     }
 
     void leave(uint64_t id)
     {
         std::lock_guard lock(m_mutex);
         m_members.erase(id);
+        sweep_renames();
     }
 
     bool owns(uint64_t id, const mdns_record_variant &record) const
@@ -100,6 +103,8 @@ public:
     // The handlers only post work to their own server, so running them under the lock calls no user code.
     dns_name settle_rename(uint64_t id, conflict_owner owner, const dns_name &old, dns_name proposed)
     {
+        if(proposed == old)
+            return proposed;
         std::lock_guard lock(m_mutex);
         auto self = m_members.find(id);
         if(self == m_members.end())
@@ -125,6 +130,17 @@ private:
     mutable std::mutex m_mutex;
     std::map<uint64_t, member> m_members;
     sibling_renames m_renames;
+
+    void sweep_renames()
+    {
+        m_renames.sweep([this](std::size_t scope, conflict_owner owner, const dns_name &name)
+        {
+            return std::ranges::any_of(m_members, [&](const auto &item)
+            {
+                return holds_name(item.second, scope, owner, name);
+            });
+        });
+    }
 
     static bool holds_name(const member &m, std::size_t element, conflict_owner owner, const dns_name &old)
     {

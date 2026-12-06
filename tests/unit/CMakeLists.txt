@@ -91,6 +91,7 @@ make_subdir_test(server_probe_rate_limit_test server_detail/probe_rate_limit.cpp
 make_subdir_test(server_tiebreak_test         server_detail/tiebreak.cpp)
 make_subdir_test(server_tiebreak_owner_test   server_detail/tiebreak_owner.cpp)
 make_subdir_test(server_conflict_rename_test   server_detail/conflict_rename.cpp)
+make_subdir_test(server_sibling_renames_test  server_detail/sibling_renames.cpp)
 make_subdir_test(server_response_aggregation_test server_detail/response_aggregation.cpp)
 make_subdir_test(server_answer_plan_test      server_detail/answer_plan.cpp)
 make_subdir_test(server_answer_response_test  server_detail/answer_response.cpp)

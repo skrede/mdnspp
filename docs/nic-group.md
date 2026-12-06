@@ -152,8 +152,9 @@ A name conflict is resolved for the whole group. `on_conflict` is asked once for
 instance name or hostname, and every per-NIC server holding that name announces the answer: an
 instance rename covers the servers of one service element, a hostname rename every server that
 uses the hostname. Servers that had announced the old name withdraw it before probing the new
-one, and interfaces added later start with the settled names. See
-[nic_group_options](api/nic_group_options.md) for the details.
+one. Interfaces added later start with the settled names while another interface holds them;
+a name that no interface holds is forgotten, and the next conflict asks `on_conflict` again.
+See [nic_group_options](api/nic_group_options.md) for the details.
 
 ### Announce and monitor pattern
 

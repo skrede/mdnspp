@@ -154,8 +154,11 @@ the first recorded answer applies to every interface:
   other elements keep their names.
 - A hostname rename applies to every per-NIC server that uses the hostname, across elements.
 - Servers that had announced the old name withdraw it (TTL 0) before probing the new one.
-- Interfaces added later start with the settled names, and the names persist across `stop()`
-  and `start()`.
+- Interfaces added later start with the settled names while another interface holds them. A
+  settled name is forgotten once no interface holds it, so a group whose servers stopped starts
+  again from its configured names and a conflict asks `on_conflict` again.
+- A rename back to an earlier name, or an answer equal to the contested name, is not kept, so
+  the next conflict on that name asks `on_conflict` again with the next attempt number.
 - A per-NIC server that no longer holds the old name ignores the rename.
 
 On a multi-threaded executor two interfaces that detect the same conflict at the same instant

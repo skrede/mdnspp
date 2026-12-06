@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <utility>
 #include <variant>
+#include <optional>
 
 namespace mdnspp::detail {
 
@@ -33,25 +34,55 @@ enum class probe_verdict : uint8_t
     deferred,
 };
 
+struct probe_outcome
+{
+    probe_verdict verdict;
+    conflict_owner owner;
+};
+
+inline void note_owner(std::optional<conflict_owner> &found, conflict_owner owner)
+{
+    if(!found.has_value() || owner == conflict_owner::service_instance)
+        found = owner;
+}
+
+inline conflict_owner owner_of(const mdns_record_variant &rec, const service_info &info)
+{
+    return std::visit([&](const auto &r)
+    {
+        return r.name == info.service_name ? conflict_owner::service_instance : conflict_owner::hostname;
+    }, rec);
+}
+
+inline probe_outcome conflict_outcome(std::optional<conflict_owner> owner)
+{
+    if(owner.has_value())
+        return probe_outcome{probe_verdict::conflict, *owner};
+    return probe_outcome{probe_verdict::none, conflict_owner::service_instance};
+}
+
 // RFC 6762 section 9 never treats identical rdata as inconsistent, so a record equal to ours or published by a
 // group member is no conflict although section 8.1 counts any answer while probing. An identity we announced in
-// the last ten seconds is still ours.
+// the last ten seconds is still ours. The instance is reported before the hostname when both are contested.
 template <typename Clock>
-bool response_conflicts(std::span<const std::byte> data, const service_info &info, const sibling_membership &siblings,
-                        const announced_history<Clock> &announced)
+std::optional<conflict_owner> response_conflicts(std::span<const std::byte> data, const service_info &info,
+                                                 const sibling_membership &siblings,
+                                                 const announced_history<Clock> &announced)
 {
-    bool conflict = false;
+    std::optional<conflict_owner> found;
     walk_dns_frame(data, endpoint{}, [&](mdns_record_variant rv)
     {
         if(siblings.owns(rv) || record_matches_ours(rv, info) || announced.recognizes(rv))
             return;
         std::visit([&](const auto &rec)
         {
-            if(rec.name == info.service_name || (owns_host(info) && rec.name == info.hostname))
-                conflict = true;
+            if(rec.name == info.service_name)
+                note_owner(found, conflict_owner::service_instance);
+            else if(owns_host(info) && rec.name == info.hostname)
+                note_owner(found, conflict_owner::hostname);
         }, rv);
     });
-    return conflict;
+    return found;
 }
 
 inline std::vector<authority_record> our_authority_records(const service_info &info)
@@ -87,48 +118,52 @@ inline bool loses_on_name(const std::vector<authority_record> &ours, const std::
 
 // RFC 6762 section 8.2.1 compares the records answering each probe question, so each probed name is decided by
 // its own records. Our own looped-back probe compares equal on every name: an exact tie is not a conflict.
-inline probe_verdict tiebreak(std::span<const std::byte> probe, const service_info &info)
+inline probe_outcome tiebreak(std::span<const std::byte> probe, const service_info &info)
 {
     auto theirs = extract_authority_records(probe);
     if(theirs.empty())
-        return probe_verdict::conflict;
+        return probe_outcome{probe_verdict::conflict, conflict_owner::service_instance};
     auto ours = our_authority_records(info);
-    if(loses_on_name(ours, theirs, info.service_name) || (owns_host(info) && loses_on_name(ours, theirs, info.hostname)))
-        return probe_verdict::deferred;
-    return probe_verdict::none;
+    if(loses_on_name(ours, theirs, info.service_name))
+        return probe_outcome{probe_verdict::deferred, conflict_owner::service_instance};
+    if(owns_host(info) && loses_on_name(ours, theirs, info.hostname))
+        return probe_outcome{probe_verdict::deferred, conflict_owner::hostname};
+    return conflict_outcome(std::nullopt);
 }
 
 // A response is checked against RFC 6762 section 8.1; a query carrying an authority section is a
 // simultaneous probe (section 8.2).
 template <typename Clock>
-probe_verdict classify_probing_packet(std::span<const std::byte> data, const service_info &info,
+probe_outcome classify_probing_packet(std::span<const std::byte> data, const service_info &info,
                                       const sibling_membership &siblings, const announced_history<Clock> &announced)
 {
     if(data.size() < 12)
-        return probe_verdict::none;
+        return conflict_outcome(std::nullopt);
 
     uint16_t flags = read_u16_be(data.data() + 2);
     if(flags & 0x8000)
-        return response_conflicts(data, info, siblings, announced) ? probe_verdict::conflict : probe_verdict::none;
+        return conflict_outcome(response_conflicts(data, info, siblings, announced));
 
     uint16_t nscount = read_u16_be(data.data() + 8);
     if(nscount == 0 || !response_conflicts(data, info, siblings, announced))
-        return probe_verdict::none;
+        return conflict_outcome(std::nullopt);
     return tiebreak(data, info);
 }
 
 // RFC 6762 section 9: while announcing or live, a record with our unique name and different rdata that no other
 // server of our group publishes (section 14).
 template <typename Clock>
-bool live_conflict(const std::vector<mdns_record_variant> &records, const service_info &info,
-                   const sibling_membership &siblings, const announced_history<Clock> &announced)
+std::optional<conflict_owner> live_conflict(const std::vector<mdns_record_variant> &records, const service_info &info,
+                                            const sibling_membership &siblings,
+                                            const announced_history<Clock> &announced)
 {
+    std::optional<conflict_owner> found;
     for(const auto &rec : records)
     {
         if(record_conflicts_ours(rec, info) && !siblings.owns(rec) && !announced.recognizes(rec))
-            return true;
+            note_owner(found, owner_of(rec, info));
     }
-    return false;
+    return found;
 }
 
 }

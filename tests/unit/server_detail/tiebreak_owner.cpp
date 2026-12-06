@@ -135,5 +135,5 @@ TEST_CASE("a probe whose SRV runs past its rdata is a conflict", "[tiebreak]")
 {
     auto packet = srv_overrunning_its_rdata();
 
-    CHECK(tiebreak(std::span<const std::byte>(packet), probe_info()) == probe_verdict::conflict);
+    CHECK(tiebreak(std::span<const std::byte>(packet), probe_info()).verdict == probe_verdict::conflict);
 }

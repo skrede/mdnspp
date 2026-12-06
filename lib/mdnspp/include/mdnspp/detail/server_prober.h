@@ -11,6 +11,7 @@
 #include "mdnspp/detail/server_multicast.h"
 #include "mdnspp/detail/server_tc_queries.h"
 #include "mdnspp/detail/server_probe_announce.h"
+#include "mdnspp/detail/server_conflict_resolver.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/records.h"
@@ -66,14 +67,15 @@ public:
 
     void on_probing_packet(std::span<const std::byte> data)
     {
-        switch(classify_probing_packet(data, m_ctx.info, m_ctx.siblings, m_ctx.own_history))
+        const probe_outcome outcome = classify_probing_packet(data, m_ctx.info, m_ctx.siblings, m_ctx.own_history);
+        switch(outcome.verdict)
         {
         case probe_verdict::conflict:
-            handle_conflict(conflict_type::name_conflict);
+            handle_conflict(outcome.owner, conflict_type::name_conflict);
             break;
         case probe_verdict::deferred:
             begin_probing(m_ctx.pa_state);
-            handle_conflict(conflict_type::tiebreak_deferred);
+            handle_conflict(outcome.owner, conflict_type::tiebreak_deferred);
             break;
         case probe_verdict::none:
             break;
@@ -83,9 +85,10 @@ public:
     // Returns whether the records held a conflict, which has then been handled.
     bool screen(const std::vector<mdns_record_variant> &records)
     {
-        if(!live_conflict(records, m_ctx.info, m_ctx.siblings, m_ctx.own_history))
+        const auto owner = live_conflict(records, m_ctx.info, m_ctx.siblings, m_ctx.own_history);
+        if(!owner.has_value())
             return false;
-        handle_conflict(conflict_type::name_conflict);
+        handle_conflict(*owner, conflict_type::name_conflict);
         return true;
     }
 
@@ -143,30 +146,24 @@ private:
         });
     }
 
-    void handle_conflict(conflict_type ct)
+    void handle_conflict(conflict_owner owner, conflict_type type)
     {
         m_ctx.response_timer.cancel();
-        if(ct == conflict_type::tiebreak_deferred)
+        if(type == conflict_type::tiebreak_deferred)
         {
-            (void)m_ctx.notify_conflict(ct);
-            defer_and_reprobe();
+            notify_deferred(m_ctx, owner);
+            if(!m_ctx.stopped())
+                defer_and_reprobe();
             return;
         }
         m_rate_limiter.record_conflict();
-        if(!rename(ct))
+        const rename_result result = ask_rename(m_ctx, owner);
+        if(result == rename_result::invalid)
+            m_ctx.report_error(make_error_code(mdns_error::invalid_name), "conflict rename");
+        if(result == rename_result::renamed)
+            start_probing();
+        else if(result != rename_result::stopped)
             m_abort_cb(mdns_error::probe_conflict);
-    }
-
-    // Returns whether on_conflict supplied a replacement name, with which probing restarts.
-    bool rename(conflict_type ct)
-    {
-        auto new_name = m_ctx.notify_conflict(ct);
-        if(!new_name.has_value())
-            return false;
-        m_ctx.info.service_name = std::move(*new_name);
-        ++m_ctx.pa_state.conflict_attempt;
-        start_probing();
-        return true;
     }
 
     void defer_and_reprobe()

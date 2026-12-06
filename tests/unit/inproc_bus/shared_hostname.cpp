@@ -11,6 +11,7 @@
 #include <utility>
 #include <variant>
 #include <optional>
+#include <algorithm>
 #include <string_view>
 #include <system_error>
 
@@ -39,6 +40,19 @@ service_info on_shared_host(std::string_view name, uint16_t port, std::string_vi
     service_info info = make_service(name, "_http._tcp.local.", "shared.local.", port, address);
     info.host_ownership = ownership;
     return info;
+}
+
+service_options renaming_the_hostname(outcome &out)
+{
+    service_options opts;
+    opts.on_conflict = [&out](const conflict_info &info) -> std::optional<std::string>
+    {
+        if(info.owner != conflict_owner::hostname)
+            return std::nullopt;
+        out.conflicted = true;
+        return "b-host.local.";
+    };
+    return opts;
 }
 
 void run_two_servers_on_one_host(outcome &first, outcome &second, service_info a_info, service_info b_info,
@@ -72,6 +86,28 @@ void check_both_live(const outcome &first, const outcome &second)
     CHECK_FALSE(*second.ready);
 }
 
+void run_with_second_renaming_its_hostname(outcome &first, outcome &second, std::vector<mdns_record_variant> &seen)
+{
+    inproc_harness h;
+    live_observer obs{h, record_sink(seen)};
+    auto a = h.make_server(on_shared_host("A._http._tcp.local.", 8080, "192.168.1.9", host_ownership::owned),
+                           recording_conflicts(first));
+    auto b = h.make_server(on_shared_host("B._http._tcp.local.", 9090, "192.168.1.2", host_ownership::owned),
+                           renaming_the_hostname(second));
+    a.async_start([&first](std::error_code ec) { first.ready = ec; });
+    b.async_start([&second](std::error_code ec) { second.ready = ec; });
+    for(int32_t i = 0; i < 40; ++i)
+        h.advance(250ms);
+}
+
+bool announces_renamed_host(const std::vector<mdns_record_variant> &seen)
+{
+    return std::ranges::any_of(seen, [](const mdns_record_variant &rec)
+    {
+        const auto *srv = std::get_if<record_srv>(&rec);
+        return srv && srv->name == "B._http._tcp.local." && srv->srv_name == "b-host.local.";
+    });
+}
 }
 
 TEST_CASE("two servers sharing a hostname and its address both go live", "[inproc][discovery]")
@@ -123,4 +159,21 @@ TEST_CASE("an owned and an external server sharing a hostname both go live and o
         if(const auto *a = std::get_if<record_a>(&rec))
             CHECK(a->address_string == "192.168.1.1");
     }
+}
+
+TEST_CASE("a server whose hostname conflicts goes live under the hostname its callback returns",
+          "[inproc][discovery]")
+{
+    outcome first;
+    outcome second;
+    std::vector<mdns_record_variant> seen;
+    run_with_second_renaming_its_hostname(first, second, seen);
+
+    CHECK(second.conflicted);
+    CHECK_FALSE(first.conflicted);
+    REQUIRE(first.ready.has_value());
+    REQUIRE(second.ready.has_value());
+    CHECK_FALSE(*first.ready);
+    CHECK_FALSE(*second.ready);
+    CHECK(announces_renamed_host(seen));
 }

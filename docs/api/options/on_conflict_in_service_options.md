@@ -5,7 +5,7 @@
 | **Type** | `move_only_function<std::optional<std::string>(const conflict_info &)>` |
 | **Default** | `{}` (empty — a conflict permanently fails startup) |
 | **RFC** | RFC 6762 §8.1, §8.2.1, §9 |
-| **One-liner** | Invoked when a name conflict is detected; returns the replacement service instance name, or `std::nullopt` to give up. |
+| **One-liner** | Invoked when a name conflict is detected; returns the replacement name for the contested field, or `std::nullopt` to give up. |
 
 ## What
 
@@ -30,8 +30,8 @@ Fields are appended to `conflict_info` in future versions; read them by name.
 
 `conflict_type` has two values:
 
-- `conflict_type::name_conflict` — another responder asserted different data for the proposed (or live) unique name. Return a replacement service instance name to re-probe under that name, or `std::nullopt` to give up.
-- `conflict_type::tiebreak_deferred` — the local probe lost the RFC 6762 §8.2.1 tiebreak comparison against a simultaneous prober. The return value is ignored; the server re-probes the *same* name after `probe_defer_delay`. The callback fires for observability only.
+- `conflict_type::name_conflict` — another responder asserted different data for the proposed (or live) unique name. Return a replacement name to re-probe under that name, or `std::nullopt` to give up. What the replacement names depends on `owner`: for `conflict_owner::service_instance` a full instance name (for example `MyApp-2._http._tcp.local.`) that replaces `service_info::service_name`; for `conflict_owner::hostname` a full hostname (for example `myhost-2.local.`) that replaces `service_info::hostname`, leaving the instance name unchanged. When both names are contested by one packet the instance is reported first; the next probe detects a remaining hostname conflict.
+- `conflict_type::tiebreak_deferred` — the local probe lost the RFC 6762 §8.2.1 tiebreak comparison against a simultaneous prober on the name `owner` identifies. The return value is ignored; the server re-probes the *same* names after `probe_defer_delay`. The callback fires for observability only.
 
 When `on_conflict` is not set (or returns `std::nullopt`) for a `name_conflict`, the server tears down: `on_ready` fires with `mdns_error::probe_conflict`, the teardown runs, and `on_done` fires with `std::error_code{}`. There is no built-in automatic renaming.
 
@@ -50,4 +50,5 @@ Set `on_conflict` when:
 - **Blocking inside the callback is unsafe.** The callback runs on the executor thread. Long-running operations (network calls, file I/O, mutex acquisition) block all mDNS processing for the duration.
 - **Returning `std::nullopt` permanently stops the server.** `on_ready` completes with `mdns_error::probe_conflict` and `on_done` fires after teardown; the instance cannot be restarted (`async_start` is one-shot) — construct a new server to retry.
 - **Infinite conflict loops:** if every returned name is also contested, the callback is invoked repeatedly (throttled by the §8.1 rate limiter). Use `info.attempt` to cap retries and return `std::nullopt` after a threshold.
-- **The returned name must be a full service instance name** (e.g. `"MyApp-2._http._tcp.local."`), consistent with `service_info::service_type`. An unencodable name (label > 63 bytes, name > 255 bytes) fails startup with `std::errc::invalid_argument`.
+- **The returned name must be a full name for the contested field**: an instance name such as `"MyApp-2._http._tcp.local."` consistent with `service_info::service_type`, or a hostname such as `"myhost-2.local."`.
+- **An unusable returned name is refused.** An empty name, the root name `"."` and an unencodable name (a label over 63 bytes, a name over 255 bytes, an empty label) are never probed or announced. The server reports `mdns_error::invalid_name` through `on_error` with the context `"conflict rename"`, startup completes with `mdns_error::probe_conflict`, and the callback is not asked again.

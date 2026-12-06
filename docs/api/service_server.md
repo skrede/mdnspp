@@ -112,7 +112,7 @@ void async_start(completion_handler on_ready = {}, completion_handler on_done = 
 
 Begins the probe -> announce -> live sequence and returns immediately.
 
-- **Probing:** sends 3 probe queries at 250 ms intervals (with a random 0--250 ms initial delay per RFC 6762 section 8.1), probing both the service instance name and the hostname. If a conflicting response is detected, `service_options::on_conflict` is called.
+- **Probing:** sends 3 probe queries at 250 ms intervals (with a random 0--250 ms initial delay per RFC 6762 section 8.1), probing both the service instance name and the hostname. If a conflicting response is detected, `service_options::on_conflict` is called with the contested name and whether it is the instance or the hostname.
 - **Announcing:** sends `announce_count` unsolicited announcements at `announce_interval` intervals.
 - **Live:** the server responds to matching queries and continues conflict monitoring (RFC 6762 section 9).
 
@@ -222,13 +222,13 @@ The server progresses through five states:
 ```
 idle -> probing -> announcing -> live -> stopped
            |   \                  |        ^
-           |    -> (rename) ------+--------|   <- on_conflict returned a new name: re-probe
+           |    -> (rename) ------+--------|   <- on_conflict returned a new name for the contested field: re-probe
            |                      |        |
-            -> (give up) ---------+--------    <- on_conflict returned std::nullopt:
+            -> (give up) ---------+--------    <- on_conflict returned std::nullopt or an unusable name:
                                                   on_ready(probe_conflict), teardown, on_done({})
 ```
 
-A conflict (during probing or while live) invokes `service_options::on_conflict`. If the callback returns a replacement name, probing restarts with it (rate-limited per §8.1). If it returns `std::nullopt` (or no callback is set), the server tears down: `on_ready` fires with `mdns_error::probe_conflict`, the full teardown runs (goodbye if applicable), and `on_done` fires with `std::error_code{}`.
+A conflict (during probing or while live) invokes `service_options::on_conflict`. The callback reports which name is contested (`conflict_info::owner`). If it returns a replacement name, the name replaces that owner's field, the instance name for `service_instance` or `service_info::hostname` for `hostname`, and probing restarts with it (rate-limited per §8.1). A returned name that is empty, the root name or not encodable is refused: the server reports `mdns_error::invalid_name` through `on_error` with the context `"conflict rename"` and tears down as below. If the callback returns `std::nullopt` (or no callback is set), the server tears down: `on_ready` fires with `mdns_error::probe_conflict`, the full teardown runs (goodbye if applicable), and `on_done` fires with `std::error_code{}`.
 
 ### Threading and callback contract
 

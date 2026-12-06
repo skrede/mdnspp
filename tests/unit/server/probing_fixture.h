@@ -4,6 +4,8 @@
 #include "fixture.h"
 
 #include <string>
+#include <vector>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <optional>
@@ -37,6 +39,20 @@ inline service_options on_conflict_into(conflict_log &log, std::optional<std::st
         return rename;
     };
     return opts;
+}
+
+inline std::vector<std::byte> hostname_conflict_response()
+{
+    service_info other = make_test_info();
+    other.address_ipv4 = "10.0.0.7";
+    return build_dns_response(other, dns_type::a, service_options{});
+}
+
+inline std::vector<std::byte> conflict_response_on(conflict_owner owner)
+{
+    if(owner == conflict_owner::hostname)
+        return hostname_conflict_response();
+    return make_conflict_response(make_test_info());
 }
 
 #endif

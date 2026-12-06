@@ -140,10 +140,14 @@ probe-announce-live state machine:
    records that follow.
 
 3. **Conflict handling.** On conflict the server calls the `on_conflict`
-   callback from `service_options` with the conflicting name, the attempt
-   count, and the `conflict_type`. Returning a replacement name restarts
-   probing with it; returning `std::nullopt` (or having no callback) tears
-   the server down: `on_ready` fires with `mdns_error::probe_conflict` and
+   callback from `service_options` with the conflicting name, whether it is
+   the service instance or the hostname, the attempt count, and the
+   `conflict_type`. Returning a replacement name replaces that name and
+   restarts probing with it; when both names are contested at once the
+   instance is reported first. A returned name that is empty, the root name
+   or not encodable is refused and reported through `on_error` as
+   `mdns_error::invalid_name`. Returning `std::nullopt` (or having no
+   callback) tears the server down: `on_ready` fires with `mdns_error::probe_conflict` and
    `on_done` fires after teardown. Probing is rate-limited per section 8.1:
    after fifteen conflicts within ten seconds, every subsequent probe
    attempt is delayed by five seconds.

@@ -92,15 +92,6 @@ public:
             opts.on_error(ec, context);
     }
 
-    std::optional<std::string> notify_conflict(conflict_type type)
-    {
-        if(!opts.on_conflict)
-            return std::nullopt;
-        const conflict_info conflict{info.service_name.str(), conflict_owner::service_instance,
-                                     pa_state.conflict_attempt, type};
-        return opts.on_conflict(conflict);
-    }
-
     void send_to(response_mode mode, const endpoint &sender, std::span<const std::byte> packet,
                  std::string_view context)
     {

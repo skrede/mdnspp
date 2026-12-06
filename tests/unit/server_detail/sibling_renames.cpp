@@ -1,14 +1,10 @@
-#include "mdnspp/dns_name.h"
-#include "mdnspp/service_info.h"
+#include "sibling_members.h"
 
 #include "mdnspp/detail/dns_enums.h"
-#include "mdnspp/detail/sibling_records.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <string>
 #include <cstdint>
-#include <utility>
 
 using namespace mdnspp;
 using namespace mdnspp::detail;
@@ -16,54 +12,6 @@ using namespace mdnspp::detail;
 namespace {
 
 constexpr conflict_owner instance = conflict_owner::service_instance;
-
-dns_name name_of(const std::string &label)
-{
-    return dns_name{label + "._test._tcp.local."};
-}
-
-service_info info_hosted(const std::string &label, const std::string &host)
-{
-    service_info info;
-    info.service_name = name_of(label);
-    info.service_type = "_test._tcp.local.";
-    info.hostname = host;
-    info.port = 8080;
-    return info;
-}
-
-service_info info_named(const std::string &label)
-{
-    return info_hosted(label, "host.local.");
-}
-
-struct pair_of_members
-{
-    pair_of_members()
-        : registry()
-        , first(registry.join(0))
-        , second(registry.join(0))
-    {
-        publish_both("svc");
-    }
-
-    void publish_both(const std::string &label)
-    {
-        registry.publish(first, info_named(label));
-        registry.publish(second, info_named(label));
-    }
-
-    std::string joined_name()
-    {
-        service_info late = info_named("svc");
-        registry.apply_renames(registry.join(0), late);
-        return late.service_name.str();
-    }
-
-    sibling_records registry;
-    uint64_t first;
-    uint64_t second;
-};
 
 }
 
@@ -188,6 +136,19 @@ TEST_CASE("a rename stays while a member that held the old name has not adopted 
     members.registry.settle_rename(members.first, instance, name_of("svc"), name_of("svc-1"));
     members.registry.publish(members.first, info_named("svc-1"));
 
+    CHECK(members.registry.adopted(members.second, instance, name_of("svc")) == name_of("svc-1"));
+    CHECK(members.joined_name() == name_of("svc-1").str());
+}
+
+TEST_CASE("a member back on the old name still finds the rename while another member has not adopted it", "[sibling_renames]")
+{
+    pair_of_members members;
+
+    members.registry.settle_rename(members.first, instance, name_of("svc"), name_of("svc-1"));
+    members.registry.publish(members.first, info_named("svc-1"));
+    members.registry.publish(members.first, info_named("svc"));
+
+    CHECK(members.registry.adopted(members.first, instance, name_of("svc")) == name_of("svc-1"));
     CHECK(members.registry.adopted(members.second, instance, name_of("svc")) == name_of("svc-1"));
     CHECK(members.joined_name() == name_of("svc-1").str());
 }

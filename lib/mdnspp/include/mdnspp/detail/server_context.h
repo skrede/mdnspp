@@ -19,6 +19,7 @@
 #include "mdnspp/mdns_error.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/service_info.h"
+#include "mdnspp/conflict_info.h"
 #include "mdnspp/service_options.h"
 #include "mdnspp/network_interface.h"
 
@@ -31,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <optional>
 #include <string_view>
 #include <system_error>
 
@@ -88,6 +90,15 @@ public:
     {
         if(ec && opts.on_error)
             opts.on_error(ec, context);
+    }
+
+    std::optional<std::string> notify_conflict(conflict_type type)
+    {
+        if(!opts.on_conflict)
+            return std::nullopt;
+        const conflict_info conflict{info.service_name.str(), conflict_owner::service_instance,
+                                     pa_state.conflict_attempt, type};
+        return opts.on_conflict(conflict);
     }
 
     void send_to(response_mode mode, const endpoint &sender, std::span<const std::byte> packet,

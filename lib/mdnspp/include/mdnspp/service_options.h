@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_SERVICE_OPTIONS_H
 
 #include "mdnspp/endpoint.h"
+#include "mdnspp/conflict_info.h"
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
@@ -17,8 +18,7 @@ namespace mdnspp {
 
 struct service_options
 {
-    using conflict_callback = move_only_function<
-        std::optional<std::string>(std::string_view conflicting_name, uint32_t attempt, conflict_type type)>;
+    using conflict_callback = move_only_function<std::optional<std::string>(const conflict_info &)>;
 
     conflict_callback on_conflict{};
     move_only_function<void(const endpoint &sender, dns_type type, response_mode mode)> on_query{};

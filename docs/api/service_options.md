@@ -34,8 +34,7 @@ namespace mdnspp {
 
 struct service_options
 {
-    using conflict_callback = move_only_function<
-        std::optional<std::string>(std::string_view conflicting_name, uint32_t attempt, conflict_type type)>;
+    using conflict_callback = move_only_function<std::optional<std::string>(const conflict_info &)>;
 
     conflict_callback on_conflict{};
     move_only_function<void(const endpoint &sender, dns_type type, response_mode mode)> on_query{};
@@ -116,14 +115,13 @@ ten seconds, the server waits five seconds before the next probe attempt.
 
 ```cpp
 mdnspp::service_options opts;
-opts.on_conflict = [](std::string_view name, uint32_t attempt,
-                      mdnspp::conflict_type type) -> std::optional<std::string>
+opts.on_conflict = [](const mdnspp::conflict_info &info) -> std::optional<std::string>
 {
-    if (attempt >= 3)
+    if (info.attempt >= 3)
         return std::nullopt; // give up after 3 retries
-    auto dot = name.find('.');
-    return std::string(name.substr(0, dot)) + "-" + std::to_string(attempt + 2)
-         + std::string(name.substr(dot));
+    auto dot = info.name.find('.');
+    return std::string(info.name.substr(0, dot)) + "-" + std::to_string(info.attempt + 2)
+         + std::string(info.name.substr(dot));
 };
 ```
 
@@ -263,20 +261,46 @@ opts.announce_subtypes = true; // announce subtypes during announcement burst
 ## conflict_callback
 
 ```cpp
-using conflict_callback = move_only_function<
-    std::optional<std::string>(std::string_view conflicting_name, uint32_t attempt, conflict_type type)>;
+using conflict_callback = move_only_function<std::optional<std::string>(const conflict_info &)>;
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `conflicting_name` | `std::string_view` | The service name that conflicted. |
-| `attempt` | `uint32_t` | Zero-based attempt counter. |
-| `type` | `conflict_type` | `conflict_type::name_conflict` for a straightforward name clash; `conflict_type::tiebreak_deferred` when the local probe lost a simultaneous-probe tiebreak (RFC 6762 §8.2). |
+| `info` | `const conflict_info &` | The conflict, described by the fields below. |
 | **Return** | `std::optional<std::string>` | The replacement service instance name to retry probing with, or `std::nullopt` to give up. |
 
 When the callback returns `std::nullopt` (or no callback is set), the
 server tears down: `on_ready` fires with `mdns_error::probe_conflict`,
 then `on_done` fires with `std::error_code{}` after teardown completes.
+
+**conflict_info fields** (`#include <mdnspp/conflict_info.h>`):
+
+```cpp
+struct conflict_info
+{
+    std::string_view name;
+    conflict_owner   owner;
+    uint32_t         attempt;
+    conflict_type    type;
+};
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | `std::string_view` | The name that conflicted. It views the server's own storage and is valid only during the call; copy it to keep it. |
+| `owner` | `conflict_owner` | Which name conflicted: `conflict_owner::service_instance` or `conflict_owner::hostname`. |
+| `attempt` | `uint32_t` | Zero-based attempt counter. |
+| `type` | `conflict_type` | `conflict_type::name_conflict` for a straightforward name clash; `conflict_type::tiebreak_deferred` when the local probe lost a simultaneous-probe tiebreak (RFC 6762 §8.2). |
+
+Fields are appended to `conflict_info` in future versions, so read fields by name and do not rely on its size or
+layout.
+
+**conflict_owner values:**
+
+| Value | Meaning |
+|-------|---------|
+| `conflict_owner::service_instance` | The service instance name conflicted. |
+| `conflict_owner::hostname` | The hostname conflicted. |
 
 **conflict_type values:**
 
@@ -320,15 +344,14 @@ mdnspp::service_info info{
 };
 
 mdnspp::service_options opts;
-opts.on_conflict = [](std::string_view name, uint32_t attempt,
-                      mdnspp::conflict_type type) -> std::optional<std::string>
+opts.on_conflict = [](const mdnspp::conflict_info &info) -> std::optional<std::string>
 {
-    if (attempt >= 3)
+    if (info.attempt >= 3)
         return std::nullopt;
     // Append attempt number: "MyApp" -> "MyApp-2", "MyApp-3", ...
-    auto dot = name.find('.');
-    return std::string(name.substr(0, dot)) + "-" + std::to_string(attempt + 2)
-         + std::string(name.substr(dot));
+    auto dot = info.name.find('.');
+    return std::string(info.name.substr(0, dot)) + "-" + std::to_string(info.attempt + 2)
+         + std::string(info.name.substr(dot));
 };
 
 mdnspp::service_server srv{ctx, std::move(info), std::move(opts)};
@@ -346,14 +369,13 @@ ctx.run();
 
 ```cpp
 mdnspp::service_options opts;
-opts.on_conflict = [](std::string_view name, uint32_t attempt,
-                      mdnspp::conflict_type type) -> std::optional<std::string>
+opts.on_conflict = [](const mdnspp::conflict_info &info) -> std::optional<std::string>
 {
-    if (attempt >= 5)
+    if (info.attempt >= 5)
         return std::nullopt;
-    auto dot = name.find('.');
-    return std::string(name.substr(0, dot)) + "-" + std::to_string(attempt + 2)
-         + std::string(name.substr(dot));
+    auto dot = info.name.find('.');
+    return std::string(info.name.substr(0, dot)) + "-" + std::to_string(info.attempt + 2)
+         + std::string(info.name.substr(dot));
 };
 opts.on_query = [](const mdnspp::endpoint &sender, mdnspp::dns_type qtype, mdnspp::response_mode mode) {
     log_query(sender, qtype, mode);

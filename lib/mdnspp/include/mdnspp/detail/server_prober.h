@@ -148,8 +148,7 @@ private:
         m_ctx.response_timer.cancel();
         if(ct == conflict_type::tiebreak_deferred)
         {
-            if(m_ctx.opts.on_conflict)
-                (void)m_ctx.opts.on_conflict(m_ctx.info.service_name, m_ctx.pa_state.conflict_attempt, ct);
+            (void)m_ctx.notify_conflict(ct);
             defer_and_reprobe();
             return;
         }
@@ -161,9 +160,7 @@ private:
     // Returns whether on_conflict supplied a replacement name, with which probing restarts.
     bool rename(conflict_type ct)
     {
-        if(!m_ctx.opts.on_conflict)
-            return false;
-        auto new_name = m_ctx.opts.on_conflict(m_ctx.info.service_name, m_ctx.pa_state.conflict_attempt, ct);
+        auto new_name = m_ctx.notify_conflict(ct);
         if(!new_name.has_value())
             return false;
         m_ctx.info.service_name = std::move(*new_name);

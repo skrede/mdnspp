@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Type** | `move_only_function<std::optional<std::string>(std::string_view conflicting_name, uint32_t attempt, conflict_type type)>` |
+| **Type** | `move_only_function<std::optional<std::string>(const conflict_info &)>` |
 | **Default** | `{}` (empty — a conflict permanently fails startup) |
 | **RFC** | RFC 6762 §8.1, §8.2.1, §9 |
 | **One-liner** | Invoked when a name conflict is detected; returns the replacement service instance name, or `std::nullopt` to give up. |
@@ -14,12 +14,19 @@
 Signature:
 
 ```cpp
-std::optional<std::string> on_conflict(
-    std::string_view conflicting_name,  // the name that was contested
-    uint32_t         attempt,           // conflicts so far for this start (0-based)
-    conflict_type    type               // name_conflict or tiebreak_deferred
-);
+std::optional<std::string> on_conflict(const conflict_info &info);
 ```
+
+`conflict_info` carries:
+
+| Field | Description |
+|-------|-------------|
+| `name` | The name that was contested, as a `std::string_view` valid only during the call. |
+| `owner` | `conflict_owner::service_instance` or `conflict_owner::hostname`. |
+| `attempt` | Conflicts so far for this start (0-based). |
+| `type` | `conflict_type::name_conflict` or `conflict_type::tiebreak_deferred`. |
+
+Fields are appended to `conflict_info` in future versions; read them by name.
 
 `conflict_type` has two values:
 
@@ -34,7 +41,7 @@ Re-probing after a rename is rate-limited per §8.1: after 15 conflicts within 1
 
 Set `on_conflict` when:
 
-- The service should rename itself and stay up rather than fail — e.g. append a counter or a device serial number: `"MyApp (" + std::to_string(attempt + 2) + ")._http._tcp.local."`.
+- The service should rename itself and stay up rather than fail — e.g. append a counter or a device serial number: `"MyApp (" + std::to_string(info.attempt + 2) + ")._http._tcp.local."`.
 - Conflicts should be logged or surfaced to an operator.
 - The `conflict_type` matters — the application may ignore tiebreak deferrals but alert on true name conflicts.
 
@@ -42,5 +49,5 @@ Set `on_conflict` when:
 
 - **Blocking inside the callback is unsafe.** The callback runs on the executor thread. Long-running operations (network calls, file I/O, mutex acquisition) block all mDNS processing for the duration.
 - **Returning `std::nullopt` permanently stops the server.** `on_ready` completes with `mdns_error::probe_conflict` and `on_done` fires after teardown; the instance cannot be restarted (`async_start` is one-shot) — construct a new server to retry.
-- **Infinite conflict loops:** if every returned name is also contested, the callback is invoked repeatedly (throttled by the §8.1 rate limiter). Use `attempt` to cap retries and return `std::nullopt` after a threshold.
+- **Infinite conflict loops:** if every returned name is also contested, the callback is invoked repeatedly (throttled by the §8.1 rate limiter). Use `info.attempt` to cap retries and return `std::nullopt` after a threshold.
 - **The returned name must be a full service instance name** (e.g. `"MyApp-2._http._tcp.local."`), consistent with `service_info::service_type`. An unencodable name (label > 63 bytes, name > 255 bytes) fails startup with `std::errc::invalid_argument`.

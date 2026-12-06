@@ -38,6 +38,12 @@ enum class conflict_type : uint8_t
     tiebreak_deferred,
 };
 
+enum class conflict_owner : uint8_t
+{
+    service_instance,
+    hostname,
+};
+
 constexpr std::string_view to_string(dns_type t) noexcept
 {
     switch(t)
@@ -82,6 +88,16 @@ constexpr std::string_view to_string(conflict_type t) noexcept
     {
     case conflict_type::name_conflict:     return "name_conflict";
     case conflict_type::tiebreak_deferred: return "tiebreak_deferred";
+    }
+    return "unknown";
+}
+
+constexpr std::string_view to_string(conflict_owner o) noexcept
+{
+    switch(o)
+    {
+    case conflict_owner::service_instance: return "service_instance";
+    case conflict_owner::hostname:         return "hostname";
     }
     return "unknown";
 }

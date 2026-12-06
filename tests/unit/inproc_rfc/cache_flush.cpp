@@ -30,9 +30,9 @@ service_options keep_name_on_conflict(std::chrono::milliseconds probe_delay)
     service_options opts;
     opts.respond_to_meta_queries = false;
     opts.probe_initial_delay_max = probe_delay;
-    opts.on_conflict = [](std::string_view name, uint32_t, conflict_type) -> std::optional<std::string>
+    opts.on_conflict = [](const conflict_info &info) -> std::optional<std::string>
     {
-        return std::string(name);
+        return std::string(info.name);
     };
     return opts;
 }

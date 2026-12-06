@@ -22,8 +22,7 @@ namespace {
 service_options renaming_opts(bool &conflicted, std::string rename)
 {
     service_options opts;
-    opts.on_conflict = [&conflicted, rename = std::move(rename)](std::string_view, uint32_t, conflict_type)
-        -> std::optional<std::string>
+    opts.on_conflict = [&conflicted, rename = std::move(rename)](const conflict_info &) -> std::optional<std::string>
     {
         conflicted = true;
         return rename;

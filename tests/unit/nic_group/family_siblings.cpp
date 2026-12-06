@@ -70,7 +70,7 @@ struct live_watch
     {
         auto info = service_info::make("svc", "_test._tcp", 8080, {.hostname = "host"});
         server_peer_options opts{.info = std::move(*info)};
-        opts.service.on_conflict = [this](std::string_view, uint32_t, conflict_type) -> std::optional<std::string>
+        opts.service.on_conflict = [this](const conflict_info &) -> std::optional<std::string>
         {
             ++conflicts;
             return std::nullopt;

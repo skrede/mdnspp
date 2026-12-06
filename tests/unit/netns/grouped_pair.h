@@ -26,7 +26,7 @@ inline mdnspp::service_info grouped_service()
 inline mdnspp::service_options recording_conflicts(bool &seen)
 {
     return mdnspp::service_options{
-        .on_conflict = [&seen](std::string_view, uint32_t, mdnspp::conflict_type) -> std::optional<std::string>
+        .on_conflict = [&seen](const mdnspp::conflict_info &) -> std::optional<std::string>
         {
             seen = true;
             return std::nullopt;

@@ -142,7 +142,7 @@ SCENARIO("conflict callback returning nullopt tears the server down", "[service_
     GIVEN("a service_server with on_conflict returning nullopt")
     {
         service_options opts;
-        opts.on_conflict = [](std::string_view, uint32_t, conflict_type) -> std::optional<std::string>
+        opts.on_conflict = [](const conflict_info &) -> std::optional<std::string>
         {
             return std::nullopt;
         };

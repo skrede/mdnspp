@@ -25,7 +25,7 @@ struct outcome
 service_options recording_conflicts(outcome &out)
 {
     service_options opts;
-    opts.on_conflict = [&out](std::string_view, uint32_t, conflict_type) -> std::optional<std::string>
+    opts.on_conflict = [&out](const conflict_info &) -> std::optional<std::string>
     {
         out.conflicted = true;
         return std::nullopt;

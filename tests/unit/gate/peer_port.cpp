@@ -34,7 +34,7 @@ namespace {
 service_options flag_conflict(bool &conflict)
 {
     service_options opts;
-    opts.on_conflict = [&conflict](std::string_view, uint32_t, conflict_type) -> std::optional<std::string>
+    opts.on_conflict = [&conflict](const conflict_info &) -> std::optional<std::string>
     {
         conflict = true;
         return "Renamed._http._tcp.local.";

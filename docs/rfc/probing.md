@@ -32,13 +32,12 @@ int main()
     };
 
     mdnspp::service_options opts{
-        .on_conflict = [](std::string_view name, uint32_t attempt,
-                          mdnspp::conflict_type) -> std::optional<std::string>
+        .on_conflict = [](const mdnspp::conflict_info &info) -> std::optional<std::string>
         {
-            if (attempt >= 3)
+            if (info.attempt >= 3)
                 return std::nullopt; // give up
-            auto new_name = "MyApp-" + std::to_string(attempt + 2) + "._http._tcp.local.";
-            std::cout << "conflict on " << name << ", retrying as " << new_name << std::endl;
+            auto new_name = "MyApp-" + std::to_string(info.attempt + 2) + "._http._tcp.local.";
+            std::cout << "conflict on " << info.name << ", retrying as " << new_name << std::endl;
             return new_name;
         },
     };

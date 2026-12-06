@@ -63,9 +63,9 @@ inline service_options clone_service_options(const service_options &svc)
 inline void forward_shared_callbacks(service_options &svc, const std::shared_ptr<shared_server_callbacks> &cbs)
 {
     if(cbs->on_conflict)
-        svc.on_conflict = [cbs](std::string_view conflicting_name, uint32_t attempt, conflict_type type)
+        svc.on_conflict = [cbs](const conflict_info &info)
         {
-            return cbs->on_conflict(conflicting_name, attempt, type);
+            return cbs->on_conflict(info);
         };
     if(cbs->on_query)
         svc.on_query = [cbs](const endpoint &sender, dns_type type, response_mode mode)

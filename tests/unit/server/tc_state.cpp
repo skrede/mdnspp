@@ -17,7 +17,7 @@ const char *const renamed_instance = "Renamed._http._tcp.local.";
 service_options state_options(tc_calls &calls, bool rename)
 {
     auto opts = recording_tc_callbacks(calls);
-    opts.on_conflict = [rename](std::string_view, uint32_t, conflict_type) -> std::optional<std::string>
+    opts.on_conflict = [rename](const conflict_info &) -> std::optional<std::string>
     {
         if(rename)
             return std::string{renamed_instance};

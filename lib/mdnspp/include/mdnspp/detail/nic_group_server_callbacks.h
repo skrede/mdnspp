@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
+#include "mdnspp/detail/aggregate_arity.h"
 
 #include "mdnspp/endpoint.h"
 #include "mdnspp/service_options.h"
@@ -35,6 +36,9 @@ inline std::shared_ptr<shared_server_callbacks> share_server_callbacks(service_o
         .on_error           = std::move(svc.on_error),
     });
 }
+
+static_assert(aggregate_arity<service_options>() == 22,
+              "service_options gained or lost a field: forward it in clone_service_options or share_server_callbacks");
 
 inline service_options clone_service_options(const service_options &svc)
 {

@@ -126,7 +126,25 @@ hostname, or per-NIC servers that each advertise their own interface address
 servers built from the same `server_peer_options` element, so two elements that claim one
 instance name with different data still conflict and `on_conflict` fires. A standalone
 `basic_service_server` is unaffected: it does not recognize the records of another server,
-even one on the same host with the same hostname.
+even one on the same host with the same hostname. A group that shares a host with another
+responder, such as Avahi or systemd-resolved, gives its services `host_ownership` `external`
+(the default of `service_info::make()` without a `hostname`), so the group leaves the address
+records to that responder instead of contesting them.
+
+Every `service_options` field of a `server_peer_options` element reaches every per-NIC server;
+a field added to `service_options` that the group does not forward fails the build.
+
+### Goodbyes on stop and interface removal
+
+`stop()` and the removal of an interface send each affected per-NIC server's goodbye (RFC 6762
+section 10.1, TTL 0 for the records the server announced) once the executor runs the queued
+teardown, so peers drop the services at once instead of after the record TTL.
+`service_options::send_goodbye` governs these goodbyes like it governs a standalone server's.
+A goodbye that cannot be sent on an interface that has vanished is reported through
+`nic_group_options::on_error` (context `"goodbye send"`) and the teardown completes. Stopped
+servers stay alive until their teardown ran. Destroying the group before the executor has run
+the teardowns drops the goodbyes still queued, as for a standalone server destroyed right after
+`stop()`.
 
 ### Announce and monitor pattern
 

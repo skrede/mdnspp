@@ -184,6 +184,13 @@ void stop();
 Stops all per-interface peer instances and the internal NIC monitor. Idempotent.
 The destructor calls `stop()` automatically for RAII safety.
 
+Each per-NIC `basic_service_server` sends its goodbye (TTL 0, governed by
+`service_options::send_goodbye`) once the executor runs the teardown that `stop()` queued; the
+removal of an interface does the same for that interface's servers. A goodbye that cannot be
+sent is reported through `nic_group_options::on_error` (context `"goodbye send"`) and the
+teardown completes. A group destroyed before the executor has run the teardowns drops the
+goodbyes still queued, as a standalone server destroyed right after `stop()` does.
+
 **Thread-safety:** May be called from any thread.
 
 #### services

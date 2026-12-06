@@ -3,10 +3,12 @@
 
 #include "mdnspp/detail/nic_family_union.h"
 #include "mdnspp/detail/nic_group_family.h"
+#include "mdnspp/detail/nic_group_retirement.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/ip_address.h"
 #include "mdnspp/network_interface.h"
+#include "mdnspp/basic_service_server.h"
 #include "mdnspp/basic_service_monitor.h"
 
 #include <array>
@@ -105,6 +107,7 @@ public:
     }
 
 private:
+    retired_servers<P> m_retired;
     std::unordered_map<uint32_t, nic_slot> m_slots;
 
     template <template <typename...> class PeerTemplate,
@@ -143,24 +146,28 @@ private:
         }
     }
 
-    static void stop_families(nic_slot &slot)
+    void stop_families(nic_slot &slot)
     {
         for(auto &instances : slot.families)
             stop_instance_tuple(instances, std::make_index_sequence<sizeof...(Peers)>{});
     }
 
     template <std::size_t... Is>
-    static void stop_instance_tuple(instance_tuple &instances, std::index_sequence<Is...>)
+    void stop_instance_tuple(instance_tuple &instances, std::index_sequence<Is...>)
     {
         (stop_peer_instances(std::get<Is>(instances)), ...);
     }
 
     template <typename PeerType>
-    static void stop_peer_instances(std::vector<std::unique_ptr<PeerType>> &vec)
+    void stop_peer_instances(std::vector<std::unique_ptr<PeerType>> &vec)
     {
         for(auto &inst : vec)
         {
-            if(inst)
+            if(!inst)
+                continue;
+            if constexpr(std::is_same_v<PeerType, basic_service_server<P>>)
+                m_retired.retire(std::move(inst));
+            else
                 inst->stop();
         }
         vec.clear();

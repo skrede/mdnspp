@@ -16,6 +16,7 @@ public:
         : m_on_ready()
         , m_on_completion()
         , m_started(false)
+        , m_finished(false)
     {
     }
 
@@ -44,8 +45,14 @@ public:
 
     void complete_done(std::error_code ec)
     {
+        m_finished.store(true, std::memory_order_release);
         if(auto h = std::exchange(m_on_completion, nullptr); h)
             h(ec);
+    }
+
+    bool finished() const noexcept
+    {
+        return m_finished.load(std::memory_order_acquire);
     }
 
     void cancel()
@@ -58,6 +65,7 @@ private:
     server_completion_handler m_on_ready;
     server_completion_handler m_on_completion;
     std::atomic<bool> m_started;
+    std::atomic<bool> m_finished;
 };
 
 }

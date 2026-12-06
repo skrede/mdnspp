@@ -6,6 +6,7 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/byte_order.h"
+#include "mdnspp/detail/record_identity.h"
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/server_authority.h"
 #include "mdnspp/detail/server_own_history.h"
@@ -151,7 +152,7 @@ probe_outcome classify_probing_packet(std::span<const std::byte> data, const ser
 }
 
 // RFC 6762 section 9: while announcing or live, a record with our unique name and different rdata that no other
-// server of our group publishes (section 14).
+// server of our group publishes (section 14). A zero-TTL record withdraws a record (section 10.1) and claims nothing.
 template <typename Clock>
 std::optional<conflict_owner> live_conflict(const std::vector<mdns_record_variant> &records, const service_info &info,
                                             const sibling_membership &siblings,
@@ -160,6 +161,8 @@ std::optional<conflict_owner> live_conflict(const std::vector<mdns_record_varian
     std::optional<conflict_owner> found;
     for(const auto &rec : records)
     {
+        if(extract_ttl(rec) == 0)
+            continue;
         if(record_conflicts_ours(rec, info) && !siblings.owns(rec) && !announced.recognizes(rec))
             note_owner(found, owner_of(rec, info));
     }

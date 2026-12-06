@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <span>
+#include <chrono>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -159,4 +160,20 @@ SCENARIO("Server sends goodbye when stopped during announcing", "[goodbye][annou
             }
         }
     }
+}
+
+TEST_CASE("A zero-TTL record for our name from another host is not a conflict", "[goodbye][conflict]")
+{
+    server_fixture f{make_test_service()};
+    f.go_live();
+    f.clear_sent();
+    service_info other = make_test_service();
+    other.port = static_cast<uint16_t>(other.port + 1);
+    service_options withdrawn;
+    withdrawn.srv_ttl = std::chrono::seconds{0};
+
+    f.inject(endpoint{"192.168.1.99", 5353}, build_dns_response(other, dns_type::srv, withdrawn));
+    f.fire();
+
+    CHECK(f.sent().empty());
 }

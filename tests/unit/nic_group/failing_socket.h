@@ -9,9 +9,13 @@
 #include "mdnspp/testing/test_clock.h"
 #include "mdnspp/testing/mock_socket.h"
 
+#include "mdnspp/endpoint.h"
+
+#include <span>
+#include <cstddef>
 #include <system_error>
 
-// An in-process socket that fails to construct while the mock socket's construction failure is injected, so the
+// An in-process socket that fails to construct or send while the mock socket's failure injection is armed, so the
 // failure_injection guard drives a group whose peers talk over the in-process bus.
 class failing_socket : public mdnspp::inproc::inproc_socket<mdnspp::testing::test_clock>
 {
@@ -45,6 +49,24 @@ public:
             ec = injected();
             close();
         }
+    }
+
+    void send(const mdnspp::endpoint &dest, std::span<const std::byte> data, std::error_code &ec)
+    {
+        if(mdnspp::testing::mock_socket::fail_on_send())
+        {
+            ec = std::make_error_code(std::errc::network_unreachable);
+            return;
+        }
+        base::send(dest, data, ec);
+    }
+
+    void send(const mdnspp::endpoint &dest, std::span<const std::byte> data)
+    {
+        std::error_code ec;
+        send(dest, data, ec);
+        if(ec)
+            throw std::system_error(ec, "failing_socket::send");
     }
 
 private:

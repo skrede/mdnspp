@@ -25,10 +25,20 @@
 
 namespace mdnspp {
 
+namespace detail {
+
+template <policy_like P>
+class retired_servers;
+
+}
+
 template <policy_like P>
 class basic_service_server : detail::server_engine<P>
 {
     using base = detail::server_engine<P>;
+
+    template <policy_like>
+    friend class detail::retired_servers;
 
 public:
     using typename base::executor_type;

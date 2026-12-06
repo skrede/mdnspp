@@ -76,6 +76,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
 | Implemented | Announcement burst after probing | Configurable `announce_count` and `announce_interval` |
 | Implemented | Post-probe conflict detection (§9) | A response observed while announcing or live that asserts different rdata for the server's unique names resets the server to probing under the same names; `on_conflict` is called only if that probing meets a conflict |
+| Implemented | A zero-TTL record is no live conflict (§10.1) | A goodbye for a unique name of the server, such as the one a sibling server of a `nic_group` sends when its interface goes away, withdraws a record and claims nothing, so it does not reset the server to probing |
 | Implemented | Responses before the first re-probe probe are ignored (§8.1, library choice) | A response received between a live conflict and the first probe of the resulting re-probe is dropped; startup probing is unchanged |
 | Implemented | Stock rename (§9) | `mdnspp::rename_on_conflict` appends or increments ` (N)` on an instance name and `-N` on a hostname |
 | Implemented | Identical rdata is never a conflict (§9) | Records equal to the server's own or a group member's are ignored by the conflict screen, also while probing (library choice; §8.1 counts any answer); own records are compared in wire form |

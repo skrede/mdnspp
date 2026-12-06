@@ -9,16 +9,19 @@
 
 #include <map>
 #include <tuple>
+#include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
+#include <iterator>
 #include <optional>
 #include <algorithm>
 
 namespace mdnspp::detail {
 
-// The first answer for a contested name is the group's answer while the group still uses it; returning to a name
-// ends the rename away from it. An instance name is scoped to its options element; a hostname is shared by every
-// element, so its scope is one value for the whole group.
+// The first answer for a contested name stays until the members that held the name moved on, then only while the group
+// publishes the answer and none is back on the old name. An instance name is scoped to its options element; a hostname
+// is shared by every element, so its scope is one value for the whole group.
 class sibling_renames
 {
     using key_type = std::tuple<std::size_t, conflict_owner, dns_name>;
@@ -27,6 +30,7 @@ class sibling_renames
     {
         dns_name next;
         bool origin;
+        std::vector<uint64_t> pending;
     };
 
 public:
@@ -43,7 +47,8 @@ public:
         return it->second.next;
     }
 
-    dns_name settle(std::size_t element, conflict_owner owner, const dns_name &old, dns_name proposed)
+    dns_name settle(std::size_t element, conflict_owner owner, const dns_name &old, dns_name proposed,
+                    std::vector<uint64_t> holding_old)
     {
         if(auto settled = lookup(element, owner, old); settled.has_value())
             return *settled;
@@ -58,18 +63,15 @@ public:
             if(in_scope(key, scope, owner) && entry.next == old)
                 entry.next = proposed;
         }
-        m_renames.emplace(key_of(element, owner, old), rename_entry{proposed, origin});
+        m_renames.emplace(key_of(element, owner, old), rename_entry{proposed, origin, std::move(holding_old)});
         return proposed;
     }
 
-    template <typename Held>
-    void sweep(const Held &held)
+    template <typename Holders>
+    void sweep(const Holders &holders)
     {
-        std::erase_if(m_renames, [&](const auto &item)
-        {
-            const auto &[scope, owner, old] = item.first;
-            return !held(scope, owner, old) && (!item.second.origin || !held(scope, owner, item.second.next));
-        });
+        for(auto it = m_renames.begin(); it != m_renames.end();)
+            it = keeps(it->first, it->second, holders) ? std::next(it) : m_renames.erase(it);
     }
 
     void apply(std::size_t element, service_info &info) const
@@ -98,6 +100,17 @@ private:
         {
             return in_scope(item.first, scope, owner) && item.second.next == name;
         });
+    }
+
+    template <typename Holders>
+    static bool keeps(const key_type &key, rename_entry &entry, const Holders &holders)
+    {
+        const auto &[scope, owner, old] = key;
+        const std::vector<uint64_t> holding = holders(scope, owner, old);
+        std::erase_if(entry.pending, [&](uint64_t id) { return std::ranges::find(holding, id) == holding.end(); });
+        if(!entry.pending.empty())
+            return true;
+        return entry.origin && holding.empty() && !holders(scope, owner, entry.next).empty();
     }
 
     void follow(std::size_t element, conflict_owner owner, service_info &info) const

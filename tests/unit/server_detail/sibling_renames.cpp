@@ -22,14 +22,19 @@ dns_name name_of(const std::string &label)
     return dns_name{label + "._test._tcp.local."};
 }
 
-service_info info_named(const std::string &label)
+service_info info_hosted(const std::string &label, const std::string &host)
 {
     service_info info;
     info.service_name = name_of(label);
     info.service_type = "_test._tcp.local.";
-    info.hostname = "host.local.";
+    info.hostname = host;
     info.port = 8080;
     return info;
+}
+
+service_info info_named(const std::string &label)
+{
+    return info_hosted(label, "host.local.");
 }
 
 struct pair_of_members
@@ -133,4 +138,56 @@ TEST_CASE("a member that joins later follows the first rename to the current nam
     members.registry.publish(members.first, info_named("svc-2"));
 
     CHECK(members.joined_name() == name_of("svc-2").str());
+}
+
+TEST_CASE("a rename is forgotten once the group is back on the old name", "[sibling_renames]")
+{
+    pair_of_members members;
+
+    members.registry.settle_rename(members.first, instance, name_of("svc"), name_of("svc-1"));
+    members.publish_both("svc-1");
+    members.publish_both("svc");
+
+    CHECK_FALSE(members.registry.adopted(members.second, instance, name_of("svc")).has_value());
+    CHECK(members.joined_name() == name_of("svc").str());
+}
+
+TEST_CASE("a rename is forgotten once a member that adopted it is back on the old name", "[sibling_renames]")
+{
+    pair_of_members members;
+
+    members.registry.settle_rename(members.first, instance, name_of("svc"), name_of("svc-1"));
+    members.registry.publish(members.first, info_named("svc-1"));
+    members.registry.publish(members.first, info_named("svc"));
+    members.registry.publish(members.second, info_named("svc-1"));
+
+    CHECK_FALSE(members.registry.adopted(members.first, instance, name_of("svc")).has_value());
+}
+
+TEST_CASE("a hostname rename is forgotten once the group is back on the old hostname", "[sibling_renames]")
+{
+    sibling_records registry;
+    const uint64_t first = registry.join(0);
+    const uint64_t second = registry.join(1);
+    const dns_name old_host{"host.local."};
+
+    registry.settle_rename(first, conflict_owner::hostname, old_host, dns_name{"grp-1.local."});
+    for(const char *host : {"grp-1.local.", "host.local."})
+    {
+        registry.publish(first, info_hosted("svc", host));
+        registry.publish(second, info_hosted("other", host));
+    }
+
+    CHECK_FALSE(registry.adopted(second, conflict_owner::hostname, old_host).has_value());
+}
+
+TEST_CASE("a rename stays while a member that held the old name has not adopted it", "[sibling_renames]")
+{
+    pair_of_members members;
+
+    members.registry.settle_rename(members.first, instance, name_of("svc"), name_of("svc-1"));
+    members.registry.publish(members.first, info_named("svc-1"));
+
+    CHECK(members.registry.adopted(members.second, instance, name_of("svc")) == name_of("svc-1"));
+    CHECK(members.joined_name() == name_of("svc-1").str());
 }

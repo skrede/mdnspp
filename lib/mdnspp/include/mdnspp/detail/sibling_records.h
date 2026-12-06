@@ -13,12 +13,12 @@
 
 #include <map>
 #include <mutex>
+#include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <variant>
 #include <optional>
-#include <algorithm>
 
 namespace mdnspp::detail {
 
@@ -109,7 +109,8 @@ public:
         auto self = m_members.find(id);
         if(self == m_members.end())
             return proposed;
-        dns_name settled = m_renames.settle(self->second.element, owner, old, std::move(proposed));
+        dns_name settled = m_renames.settle(self->second.element, owner, old, std::move(proposed),
+                                            holders(self->second.element, owner, old));
         for(auto &[other, m] : m_members)
         {
             if(other != id && m.handler && holds_name(m, self->second.element, owner, old))
@@ -135,11 +136,19 @@ private:
     {
         m_renames.sweep([this](std::size_t scope, conflict_owner owner, const dns_name &name)
         {
-            return std::ranges::any_of(m_members, [&](const auto &item)
-            {
-                return holds_name(item.second, scope, owner, name);
-            });
+            return holders(scope, owner, name);
         });
+    }
+
+    std::vector<uint64_t> holders(std::size_t scope, conflict_owner owner, const dns_name &name) const
+    {
+        std::vector<uint64_t> ids;
+        for(const auto &[id, m] : m_members)
+        {
+            if(holds_name(m, scope, owner, name))
+                ids.push_back(id);
+        }
+        return ids;
     }
 
     static bool holds_name(const member &m, std::size_t element, conflict_owner owner, const dns_name &old)

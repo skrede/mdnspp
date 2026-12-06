@@ -1,5 +1,8 @@
 #include "rename_support.h"
 
+#include "mdnspp/detail/sibling_records.h"
+
+#include <memory>
 #include <string>
 #include <cstdint>
 #include <optional>
@@ -34,10 +37,65 @@ struct returning_script
     int32_t calls;
 };
 
-void run_until_announced(group_fixture &f, const announced_names &seen, const char *name)
+void run_until_announced(group_fixture &f, const announced_names &seen, const char *name, int32_t senders = 2)
 {
-    f.advance_until([&] { return announced_names::senders_with(seen.instances, name) >= 2; }, 250ms, 40);
+    f.advance_until([&] { return announced_names::senders_with(seen.instances, name) >= senders; }, 250ms, 40);
 }
+
+struct grouped_server
+{
+    explicit grouped_server(group_fixture &fixture)
+        : calls(0)
+        , f(fixture)
+        , registry(std::make_shared<detail::sibling_records>())
+        , server{f.executor, make_service(original), counting_options(), {}, {}, registry, 0}
+        , peer(registry->join(0))
+    {
+    }
+
+    ~grouped_server()
+    {
+        registry->leave(peer);
+    }
+
+    service_options counting_options()
+    {
+        service_options opts;
+        opts.on_conflict = [this](const conflict_info &) -> std::optional<std::string>
+        {
+            ++calls;
+            return third_rename;
+        };
+        return opts;
+    }
+
+    void start()
+    {
+        server.async_start();
+        f.advance_to_live();
+        registry->publish(peer, make_service(original));
+    }
+
+    void rename_group()
+    {
+        registry->settle_rename(peer, conflict_owner::service_instance, dns_name{original}, dns_name{first_rename});
+        registry->publish(peer, make_service(first_rename));
+        f.advance_to_live();
+    }
+
+    void return_to_original()
+    {
+        server.update_service_info(make_service(original));
+        registry->publish(peer, make_service(original));
+        f.advance_to_live();
+    }
+
+    int32_t calls;
+    group_fixture &f;
+    std::shared_ptr<detail::sibling_records> registry;
+    inproc_server server;
+    uint64_t peer;
+};
 
 }
 
@@ -82,4 +140,23 @@ TEST_CASE("nic_group restarted after its interfaces left asks on_conflict again"
     CHECK(script.instance_calls == 2);
     CHECK(announced_names::senders_with(seen.instances, "svc-2._test._tcp.local.") == 2);
     grp.stop();
+}
+
+TEST_CASE("a grouped server moved back to a name it was renamed from asks on_conflict again", "[nic_group][rename]")
+{
+    group_fixture f;
+    announced_names seen{f};
+    conflict_injector injector{f};
+    grouped_server grouped{f};
+
+    grouped.start();
+    grouped.rename_group();
+    grouped.return_to_original();
+    injector.inject(original);
+    f.advance(300ms);
+    injector.inject(original);
+    run_until_announced(f, seen, third_rename, 1);
+
+    CHECK(grouped.calls == 1);
+    CHECK(announced_names::senders_with(seen.instances, third_rename) == 1);
 }

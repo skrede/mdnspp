@@ -209,6 +209,15 @@ Remedy: put the devices on a common subnet, use multicast (QM) queries, or check
 interface's prefix length is what you expect (`enumerate_interfaces` reports it in
 `network_interface::addresses`).
 
+## A client finds the service but cannot resolve its host
+
+A `service_info` built by `service_info::make()` without a `hostname` option is an `external` host: the
+service publishes its PTR, SRV and TXT records and leaves the host's A/AAAA records to another responder, usually
+the operating system's (Avahi, systemd-resolved or Bonjour). A client then resolves the SRV target through that
+responder. When the client browses the service but cannot resolve the host, check that the OS responder is running
+and publishing the host name, or give `make()` an explicit `hostname` so the library publishes the address
+records itself. The same applies to an aggregate-built `service_info` with `host_ownership` set to `external`.
+
 ## Where errors surface
 
 mdnspp reports errors through four channels; knowing which one fires saves

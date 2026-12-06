@@ -70,6 +70,8 @@ struct proposed_record
 inline void append_proposed_addresses(std::vector<proposed_record> &records, const service_info &info,
                                       const std::vector<std::byte> &host)
 {
+    if(!owns_host(info))
+        return;
     if(info.address_ipv4.has_value())
     {
         if(auto enc = encode_ipv4(*info.address_ipv4); enc.has_value())
@@ -101,7 +103,7 @@ inline std::vector<proposed_record> build_proposed_records(const service_info &i
 
 // RFC 6762 section 8.1: every proposed unique name is asked with QTYPE ANY, with the QU bit when the mode is
 // unicast; the Authority section carries the full proposed record set for simultaneous-probe tiebreaking
-// (section 8.2.1).
+// (section 8.2.1). The hostname is asked only when this service owns its host records.
 inline std::vector<std::byte> build_probe_query(const service_info &info,
                                                 uint32_t probe_authority_ttl = 120,
                                                 response_mode mode = response_mode::unicast)
@@ -115,10 +117,12 @@ inline std::vector<std::byte> build_probe_query(const service_info &info,
         return {};
     std::vector<std::byte> packet;
     packet.reserve(12 + name_service->size() + name_host->size() + 8 + proposed.size() * 32);
-    append_query_header(packet, 2, static_cast<uint16_t>(proposed.size()));
+    const bool ask_host = owns_host(info);
+    append_query_header(packet, static_cast<uint16_t>(ask_host ? 2 : 1), static_cast<uint16_t>(proposed.size()));
     const uint16_t qclass = mode == response_mode::unicast ? uint16_t{0x8001} : uint16_t{0x0001};
     append_question(packet, *name_service, dns_type::any, qclass);
-    append_question(packet, *name_host, dns_type::any, qclass);
+    if(ask_host)
+        append_question(packet, *name_host, dns_type::any, qclass);
     for(const auto &rec : proposed)
         append_dns_rr(packet, rec.owner, rec.rtype, probe_authority_ttl, rec.rdata);
     return packet;

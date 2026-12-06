@@ -301,10 +301,10 @@ srv.async_start();
 ctx.run();
 ```
 
-`service_info::make()` derives the hostname from the OS and resolves the
-A/AAAA addresses from the announcing interface at `async_start`; the
-aggregate form specifies every field explicitly (see
-[service_info](service_info.md)).
+`service_info::make()` derives the hostname from the OS and leaves the host's
+A/AAAA records to the OS responder; with an explicit `hostname` it resolves the
+addresses from the announcing interface at `async_start`. The aggregate form
+specifies every field explicitly (see [service_info](service_info.md)).
 
 ### With conflict resolution
 

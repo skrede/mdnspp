@@ -144,8 +144,11 @@ int main()
 validates the service type (`mdns_error::invalid_name`) and the port
 (`mdns_error::invalid_argument`), escapes the instance label per
 RFC 1035 §5.1, appends `".local."` to a bare type, derives the hostname from
-the OS host name, and marks the unset A/AAAA addresses for resolution from
-the announcing interface at `async_start` (RFC 6762 §6.2). Every field can
+the OS host name, and marks the host `external`: the service publishes PTR,
+SRV and TXT, and the operating system's responder publishes the A/AAAA records
+of that host name. Passing an explicit `hostname` makes the host `owned`, and
+its unset A/AAAA addresses are then resolved from the announcing interface at
+`async_start` (RFC 6762 §6.2). Every field can
 instead be specified explicitly with an aggregate-initialized `service_info`
 using designated initializers — addresses are then announced exactly as
 given, and unset fields are omitted (see

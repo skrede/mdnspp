@@ -57,9 +57,9 @@ mdnspp provides four record-consuming peer types plus the service server. They d
 ### Announce a Service
 
 `service_info::make()` builds the full record set from an instance label and
-a service type: the hostname is derived from the OS, ".local." is appended to
-a bare type, and the A/AAAA addresses are resolved from the announcing
-interface when the server starts.
+a service type: the hostname is derived from the OS and ".local." is appended
+to a bare type. The OS responder publishes the host's A/AAAA records; give
+`make()` an explicit `hostname` to publish them from the library.
 
 ```cpp
 #include <mdnspp/defaults.h>

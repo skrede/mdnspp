@@ -270,12 +270,12 @@ int main()
     mdnspp::socket_options opts{.interface_name = "eth0"};
 
     mdnspp::context ctx;
-    auto info = mdnspp::service_info::make("MyApp", "_http._tcp", 8080);
+    auto info = mdnspp::service_info::make("MyApp", "_http._tcp", 8080, {.hostname = "myhost"});
     if (!info.has_value())
         return 1;
 
-    // The server announces the A/AAAA addresses of the bound interface
-    // (service_info::make() leaves them unset; see service_info docs).
+    // With an explicit hostname the server owns the host's records and announces
+    // the A/AAAA addresses of the bound interface (see service_info docs).
     mdnspp::service_server srv{ctx, std::move(*info), {}, opts};
     srv.async_start();
     ctx.run();

@@ -29,6 +29,12 @@ struct service_make_options
     std::vector<std::string> subtypes{};
 };
 
+enum class host_ownership : uint8_t
+{
+    owned,
+    external,
+};
+
 struct service_info
 {
     dns_name service_name; // e.g. "MyApp._http._tcp.local."
@@ -42,6 +48,7 @@ struct service_info
     std::vector<service_txt> txt_records;
     std::vector<std::string> subtypes;
     bool auto_address{false};
+    mdnspp::host_ownership host_ownership{mdnspp::host_ownership::owned};
 
     static expected<service_info, mdns_error>
     make(std::string_view instance, std::string_view service_type,
@@ -50,13 +57,19 @@ struct service_info
 
 namespace detail {
 
-inline void apply_make_options(service_info &info, service_make_options &&opts)
+inline bool owns_host(const service_info &info) noexcept
+{
+    return info.host_ownership == host_ownership::owned;
+}
+
+inline void apply_make_options(service_info &info, service_make_options &&opts, bool hostname_given)
 {
     info.priority = opts.priority;
     info.weight = opts.weight;
     info.txt_records = std::move(opts.txt_records);
     info.subtypes = std::move(opts.subtypes);
-    if(!opts.advertise_addresses)
+    info.host_ownership = hostname_given ? host_ownership::owned : host_ownership::external;
+    if(!hostname_given || !opts.advertise_addresses)
         return;
     info.address_ipv4 = std::move(opts.address_ipv4);
     info.address_ipv6 = std::move(opts.address_ipv6);
@@ -73,6 +86,7 @@ service_info::make(std::string_view instance, std::string_view service_type,
     if(port == 0)
         return detail::unexpected(mdns_error::invalid_argument);
 
+    const bool hostname_given = opts.hostname.has_value();
     auto names = detail::parse_service_names(instance, service_type, std::move(opts.hostname));
     if(!names.has_value())
         return detail::unexpected(names.error());
@@ -82,7 +96,7 @@ service_info::make(std::string_view instance, std::string_view service_type,
     info.service_type = std::move(names->type);
     info.hostname = std::move(names->host);
     info.port = port;
-    detail::apply_make_options(info, std::move(opts));
+    detail::apply_make_options(info, std::move(opts), hostname_given);
     return info;
 }
 

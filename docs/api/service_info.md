@@ -18,6 +18,12 @@ Included transitively by `#include <mdnspp/defaults.h>`.
 ```cpp
 namespace mdnspp {
 
+enum class host_ownership : uint8_t
+{
+    owned,
+    external,
+};
+
 struct service_info
 {
     dns_name service_name;                   // e.g. "MyApp._http._tcp.local."
@@ -31,6 +37,7 @@ struct service_info
     std::vector<service_txt> txt_records;
     std::vector<std::string> subtypes;
     bool auto_address{false};
+    mdnspp::host_ownership host_ownership{mdnspp::host_ownership::owned};
 
     static expected<service_info, mdns_error>
     make(std::string_view instance, std::string_view service_type,
@@ -46,7 +53,7 @@ struct service_info
 |-------|------|-------------|
 | `service_name` | `dns_name` | Fully-qualified service instance name (PTR target, SRV/TXT owner). |
 | `service_type` | `dns_name` | Service type (PTR owner), e.g. `"_http._tcp.local."`. |
-| `hostname` | `dns_name` | Target hostname for SRV/A/AAAA records. |
+| `hostname` | `dns_name` | Target hostname of the SRV record, and the owner of the A/AAAA records of an owned host. |
 | `port` | `uint16_t` | TCP/UDP port carried in the SRV record. |
 | `priority` | `uint16_t` | SRV priority (lower = more preferred). |
 | `weight` | `uint16_t` | SRV weight (load balancing among equal-priority targets). |
@@ -54,7 +61,26 @@ struct service_info
 | `address_ipv6` | `std::optional<std::string>` | IPv6 address for the AAAA record. Unset: no AAAA record (unless `auto_address`). |
 | `txt_records` | `std::vector<service_txt>` | RFC 6763 TXT key/value pairs; key-only entries have no value. |
 | `subtypes` | `std::vector<std::string>` | DNS-SD subtype labels (RFC 6763 section 7.1), e.g. `{"_printer"}`. |
-| `auto_address` | `bool` | Set by `make()`: the server resolves the unset address fields at `async_start` (see below). Aggregate initialization leaves it `false`, preserving the omit-when-unset semantics. |
+| `auto_address` | `bool` | Set by `make()`: the server resolves the unset address fields at `async_start` (see below). Aggregate initialization leaves it `false`, preserving the omit-when-unset semantics. Applies only to owned hosts. |
+| `host_ownership` | `host_ownership` | `owned` (default): the service probes, announces, answers and withdraws the A/AAAA records of `hostname`. `external`: the service publishes PTR, SRV and TXT only; the SRV target names a host whose address records another responder, usually the operating system, publishes. See [Host ownership](#host-ownership). |
+
+## Host ownership
+
+An `owned` host is the service's own: it asks for `hostname` when probing, announces the A/AAAA records,
+answers queries for the name and sends them with TTL 0 in its goodbye. Aggregate initialization yields `owned`, so
+existing code keeps its behavior.
+
+An `external` host is a name another responder already publishes, typically the operating system's responder
+(Avahi, systemd-resolved, Bonjour) for the machine's own host name. The service then sends no A or AAAA record in
+announcements, query answers, additional sections or goodbyes, never asks for the name in a probe, and sends nothing
+for a query about the name. The address fields are not published and are not validated.
+
+Set the field on the value to change the ownership:
+
+```cpp
+auto info = mdnspp::service_info::make("MyApp", "_http._tcp", 8080);
+info->host_ownership = mdnspp::host_ownership::owned;
+```
 
 ## make()
 
@@ -78,6 +104,12 @@ service type:
 - `service_name` is the escaped instance label joined with the normalized
   type; `hostname` is derived as described under
   [`service_make_options`](#service_make_options).
+- `host_ownership` is `external` when `opts.hostname` is unset and `owned` when it is set. In the external case
+  `make()` sets no address field, leaves `auto_address` `false` and ignores `address_ipv4`, `address_ipv6` and
+  `advertise_addresses`. There is no ownership option: to publish address records for the OS host name, pass it as
+  an explicit `hostname`, or set `host_ownership` on the returned value.
+- The OS host name is read once by `make()`. If the operating system's responder later renames its host, the SRV
+  target stays the old name until the service is updated with a new `service_info`.
 
 ### Errors
 
@@ -110,12 +142,12 @@ struct service_make_options
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `hostname` | unset | Hostname override: a single label or a name ending in `".local"` (trailing dot optional); the `".local."` suffix is appended when missing, ASCII case-insensitively detected. Unset: the OS host name (`::gethostname`), stripped of any domain part and suffixed with `".local."`. |
+| `hostname` | unset | Hostname override: a single label or a name ending in `".local"` (trailing dot optional); the `".local."` suffix is appended when missing, ASCII case-insensitively detected. Unset: the OS host name (`::gethostname`), stripped of any domain part and suffixed with `".local."`, and the host is `external`. Set: the host is `owned`. |
 | `priority` | `0` | SRV priority. |
 | `weight` | `0` | SRV weight. |
-| `address_ipv4` | unset | Explicit IPv4 address. Left unset, the address is resolved at `async_start` (see below). |
-| `address_ipv6` | unset | Explicit IPv6 address. Left unset, the address is resolved at `async_start` (see below). |
-| `advertise_addresses` | `true` | `false`: no A/AAAA records are announced — both address fields are cleared and `auto_address` stays `false`. |
+| `address_ipv4` | unset | Explicit IPv4 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. |
+| `address_ipv6` | unset | Explicit IPv6 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. |
+| `advertise_addresses` | `true` | `false`: no A/AAAA records are announced — both address fields are cleared and `auto_address` stays `false`. Without `hostname` the host is external and none are announced regardless. |
 | `txt_records` | empty | RFC 6763 TXT entries. |
 | `subtypes` | empty | DNS-SD subtype labels. |
 
@@ -123,9 +155,11 @@ struct service_make_options
 
 RFC 6762 §6.2 requires the advertised addresses to be valid on the link the
 records are announced on. `make()` therefore leaves unset address fields to
-be resolved by the server rather than guessing at construction time: it sets
-`auto_address` when `advertise_addresses` is `true` and at least one address
-field is unset. Fields the caller set explicitly are never overwritten —
+be resolved by the server rather than guessing at construction time: for an
+owned host (one given a `hostname`) it sets `auto_address` when
+`advertise_addresses` is `true` and at least one address field is unset.
+Auto-detection applies only to owned hosts; an `external` host publishes no
+address records, so nothing is resolved or validated for it. Fields the caller set explicitly are never overwritten —
 auto-detection fills only the unset fields.
 
 At `async_start` (and again after every `update_service_info()` carrying an
@@ -173,8 +207,10 @@ if(!info.has_value())
 mdnspp::service_server srv{ctx, std::move(*info)};
 ```
 
-The aggregate form remains the fully explicit alternative; addresses are
-then announced exactly as given and unset fields are omitted:
+Without a `hostname` this service is `external`: the OS responder publishes the
+host's addresses. Pass a `hostname` to publish them from the library. The
+aggregate form remains the fully explicit alternative; the host is owned,
+addresses are announced exactly as given and unset fields are omitted:
 
 ```cpp
 mdnspp::service_info info{

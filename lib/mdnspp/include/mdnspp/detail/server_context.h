@@ -104,7 +104,7 @@ public:
     // RFC 6762 section 6.2: advertised addresses must be valid on the announcing link.
     void resolve_auto_addresses()
     {
-        if(!info.auto_address)
+        if(!owns_host(info) || !info.auto_address)
             return;
         std::error_code ec;
         const std::vector<network_interface> interfaces = enumerate_interfaces(ec);
@@ -121,6 +121,8 @@ public:
 
     void validate_addresses()
     {
+        if(!owns_host(info))
+            return;
         if(info.address_ipv4.has_value())
         {
             auto enc = encode_ipv4(*info.address_ipv4);

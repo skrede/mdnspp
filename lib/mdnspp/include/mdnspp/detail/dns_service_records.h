@@ -30,6 +30,8 @@ struct service_wire_records
 
 inline void encode_service_addresses(service_wire_records &w, const mdnspp::service_info &info)
 {
+    if(!owns_host(info))
+        return;
     if(info.address_ipv4.has_value())
     {
         if(auto enc = encode_ipv4(*info.address_ipv4); enc.has_value())

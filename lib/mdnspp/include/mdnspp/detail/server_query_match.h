@@ -59,15 +59,15 @@ inline bool query_name_matches(std::span<const std::byte> data, size_t name_star
     dns_name qname{*decoded};
     return qname == info.service_type
         || qname == info.service_name
-        || qname == info.hostname;
+        || (owns_host(info) && qname == info.hostname);
 }
 
 inline bool has_record_type(dns_type qtype, const service_info &info)
 {
     switch(qtype)
     {
-    case dns_type::a:    return info.address_ipv4.has_value();
-    case dns_type::aaaa: return info.address_ipv6.has_value();
+    case dns_type::a:    return owns_host(info) && info.address_ipv4.has_value();
+    case dns_type::aaaa: return owns_host(info) && info.address_ipv6.has_value();
     case dns_type::ptr:
     case dns_type::srv:
     case dns_type::txt:  return true;
@@ -87,7 +87,7 @@ inline std::optional<owned_name> classify_owned_name(std::span<const std::byte> 
         return owned_name::service_type;
     if(qname == info.service_name)
         return owned_name::service_name;
-    if(qname == info.hostname)
+    if(owns_host(info) && qname == info.hostname)
         return owned_name::hostname;
     return std::nullopt;
 }

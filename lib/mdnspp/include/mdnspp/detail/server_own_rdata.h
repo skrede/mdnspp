@@ -24,6 +24,8 @@ struct own_rdata
 inline own_rdata encode_own_rdata(const service_info &info)
 {
     own_rdata ours{encode_txt_records(info.txt_records), {}, {}};
+    if(!owns_host(info))
+        return ours;
     if(info.address_ipv4.has_value())
     {
         if(auto enc = encode_ipv4(*info.address_ipv4); enc.has_value())

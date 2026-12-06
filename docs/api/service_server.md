@@ -376,6 +376,11 @@ ssh_srv.async_start();
 ctx.run(); // drives both servers
 ```
 
+Servers on one context may share a hostname. Standalone owned servers must advertise identical address sets, and
+stopping one of them withdraws the shared host records from peer caches. Use `host_ownership::external` or a
+`nic_group` to share a host without those limits; see
+[Several services on one hostname](service_info.md#several-services-on-one-hostname).
+
 The same applies to mixing types -- an `observer` and a `service_server` can
 share a context, as can any combination of mdnspp components.
 

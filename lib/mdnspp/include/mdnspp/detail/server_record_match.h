@@ -93,7 +93,7 @@ inline bool record_conflicts_ours(const mdns_record_variant &rec, const service_
         }
         else if constexpr(std::is_same_v<T, record_a> || std::is_same_v<T, record_aaaa>)
         {
-            return r.name == info.hostname && !record_matches_ours(rec, info);
+            return owns_host(info) && r.name == info.hostname && !record_matches_ours(rec, info);
         }
         else
         {

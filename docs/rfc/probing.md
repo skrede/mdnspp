@@ -95,6 +95,9 @@ probe-announce-live state machine:
    A/AAAA) in the authority section for tiebreaking. Probe queries use
    message ID 0 per RFC 6762 section 18.1; loopback of the server's own
    probes is filtered by record-set identity, not by message ID.
+   A service with `host_ownership::external` probes only its instance
+   name: the hostname question and the address records are left out, and
+   records for the hostname are never treated as conflicting.
 
 2. **Conflict detection.** A response naming one of the probed unique names
    with different rdata is a conflict. RFC 6762 section 9 puts it this way:

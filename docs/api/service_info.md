@@ -82,6 +82,22 @@ auto info = mdnspp::service_info::make("MyApp", "_http._tcp", 8080);
 info->host_ownership = mdnspp::host_ownership::owned;
 ```
 
+## Several services on one hostname
+
+An `external` service never conflicts over its hostname: records another responder or another service publishes for
+the name are neither ours nor a conflict, and the service does not defer to a peer's probe for the name.
+
+Standalone `owned` services that share a hostname must advertise identical address sets. Identical records are not a
+conflict (RFC 6762 section 9), so the services go live side by side; a service whose address fields differ conflicts
+with the others and renames or fails through `on_conflict`.
+
+To share a host without keeping the address fields identical, use a [`nic_group`](../nic-group.md), whose servers
+share the host records, or give the services `external` ownership and let another responder publish the addresses.
+
+Stopping one standalone `owned` service sends goodbyes for the host records it announced. They remove the shared
+host records from peer caches, including the ones other services on that host still use, until one of them
+announces again. A `nic_group` and `external` ownership avoid this.
+
 ## make()
 
 ```cpp

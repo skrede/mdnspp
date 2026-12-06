@@ -45,7 +45,7 @@ bool response_conflicts(std::span<const std::byte> data, const service_info &inf
             return;
         std::visit([&](const auto &rec)
         {
-            if(rec.name == info.service_name || rec.name == info.hostname)
+            if(rec.name == info.service_name || (owns_host(info) && rec.name == info.hostname))
                 conflict = true;
         }, rv);
     });

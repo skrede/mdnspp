@@ -54,10 +54,11 @@ public:
     basic_service_server(basic_service_server &&) = delete;
     basic_service_server &operator=(basic_service_server &&) = delete;
 
-    // The receive loop closes before the members die. The teardown stop() posts is dropped by the expired
-    // alive guard, so the still-pending handlers complete here.
+    // The membership leaves first: leaving waits for an in-flight rename handler, so none can copy the alive guard
+    // afterwards. The teardown stop() posts is dropped by the expired guard, so pending handlers complete here.
     ~basic_service_server()
     {
+        this->m_ctx.siblings.withdraw();
         this->m_alive.reset();
         if(this->m_loop)
             this->m_loop->stop();

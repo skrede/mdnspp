@@ -45,9 +45,10 @@ public:
 
     void complete_done(std::error_code ec)
     {
-        m_finished.store(true, std::memory_order_release);
         if(auto h = std::exchange(m_on_completion, nullptr); h)
             h(ec);
+        // A retired server is destroyed as soon as this reads true, so the store is the last access.
+        m_finished.store(true, std::memory_order_release);
     }
 
     bool finished() const noexcept

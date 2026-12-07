@@ -28,12 +28,10 @@ void service_type_sections(const service_info &info)
         CHECK_FALSE(plan.has_nsec());
     }
 
-    SECTION("SRV at the service type plans an NSEC, not the instance SRV (RFC 6762 section 6.1)")
+    SECTION("SRV at the service type plans nothing: shared records get no negative response (RFC 6762 section 6)")
     {
         auto plan = plan_one(owned_name::service_type, dns_type::srv, info);
-        CHECK_FALSE(plan.srv);
-        CHECK_FALSE(plan.ptr);
-        CHECK(plan.nsec_service_type);
+        CHECK(plan.empty());
     }
 }
 

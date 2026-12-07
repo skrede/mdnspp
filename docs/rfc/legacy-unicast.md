@@ -6,6 +6,9 @@ arriving from a port other than 5353 is treated as legacy unicast. The responder
 then sends a conventional DNS unicast response directly to the sender rather than
 multicasting the answer: the response repeats the query's message ID and question
 section, never sets the cache-flush bit, and caps record TTLs.
+A legacy reply carries the same NSEC records as a multicast reply, so a legacy query whose
+only result is a negative answer gets a reply holding the NSEC; its TTL is capped like every
+other record.
 
 The TTL of records in legacy unicast responses is intentionally capped at a small value
 (10 seconds by default) to prevent non-mDNS resolvers from caching the records for too

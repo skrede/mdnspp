@@ -81,17 +81,17 @@ void ptr_and_empty_plan_sections(const service_info &info)
 
 void instance_and_hostname_nsec_sections(const service_info &info)
 {
-    SECTION("NSEC owner is the instance name with SRV/TXT/NSEC bitmap")
+    SECTION("NSEC owner is the instance name with a SRV/TXT bitmap")
     {
         auto nsec = planned_nsec(info, answer_plan{.nsec_service_name = true}, info.service_name);
-        // rdata = owner name, window, length, bitmap; the bitmap flags TXT(16), SRV(33), NSEC(47)
+        // rdata = owner name, window, length, bitmap; the bitmap flags TXT(16) and SRV(33), not NSEC(47)
         auto owner = wire_name(info.service_name).size();
-        REQUIRE(nsec.rdata.size() == owner + 2 + 6);
+        REQUIRE(nsec.rdata.size() == owner + 2 + 5);
         CHECK(rdata_byte(nsec, owner) == 0);
-        REQUIRE(rdata_byte(nsec, owner + 1) == 6);
+        REQUIRE(rdata_byte(nsec, owner + 1) == 5);
         CHECK(rdata_byte(nsec, owner + 2 + 2) == 0x80); // TXT(16)
         CHECK(rdata_byte(nsec, owner + 2 + 4) == 0x40); // SRV(33)
-        CHECK(rdata_byte(nsec, owner + 2 + 5) == 0x01); // NSEC(47)
+        CHECK(nsec.ttl == 120);
     }
 
     SECTION("NSEC owner is the hostname with only the existing address types")
@@ -104,17 +104,8 @@ void instance_and_hostname_nsec_sections(const service_info &info)
     }
 }
 
-void service_type_nsec_and_ttl_sections(const service_info &info)
+void per_type_ttl_section(const service_info &info)
 {
-    SECTION("NSEC owner is the service type with only the PTR bit")
-    {
-        auto nsec = planned_nsec(info, answer_plan{.nsec_service_type = true}, info.service_type);
-        auto owner = wire_name(info.service_type).size();
-        REQUIRE(nsec.rdata.size() == owner + 2 + 2);
-        REQUIRE(rdata_byte(nsec, owner + 1) == 2);
-        CHECK(rdata_byte(nsec, owner + 2 + 1) == 0x08); // PTR(12)
-    }
-
     SECTION("uses per-type TTLs from service_options")
     {
         auto response = first_packet(info, answer_plan{.ptr = true}, uniform_ttls(std::chrono::seconds{1234}));
@@ -168,7 +159,7 @@ TEST_CASE("build_answer_packets", "[server_response_aggregation]")
     auto info = make_subtype_test_info();
     ptr_and_empty_plan_sections(info);
     instance_and_hostname_nsec_sections(info);
-    service_type_nsec_and_ttl_sections(info);
+    per_type_ttl_section(info);
 }
 
 TEST_CASE("build_answer_packets legacy unicast framing (RFC 6762 section 6.7)",

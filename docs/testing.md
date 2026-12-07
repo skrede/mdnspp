@@ -96,6 +96,11 @@ Unit tests cover:
   the other address family as an additional of a lone A or AAAA answer in multicast,
   QU and legacy replies, no repeated address set, and no address record for an
   external host)
+- Negative responses (tests/unit/server/: server_nsec_rules_test for the instance
+  and hostname NSEC bitmaps without the NSEC bit, their TTLs, one NSEC per name, no
+  NSEC for the shared service type and none from a group member that would deny an
+  address family; server_nsec_legacy_test for NSEC records in legacy unicast
+  replies)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

@@ -130,6 +130,10 @@ even one on the same host with the same hostname. A group that shares a host wit
 responder, such as Avahi or systemd-resolved, gives its services `host_ownership` `external`
 (the default of `service_info::make()` without a `hostname`), so the group leaves the address
 records to that responder instead of contesting them.
+A group member sends no hostname NSEC unless its records hold both address families: a member
+holding one family would otherwise tell peers that the other family does not exist, which a
+sibling serving that family contradicts (RFC 6762 section 6.2). A standalone server still
+answers a question for its missing family with an NSEC.
 
 Every `service_options` field of a `server_peer_options` element reaches every per-NIC server;
 a field added to `service_options` that the group does not forward fails the build.

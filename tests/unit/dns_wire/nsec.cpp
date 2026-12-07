@@ -1,9 +1,13 @@
 #include "helpers.h"
 
+#include "mdnspp/detail/server_nsec.h"
+
+using mdnspp::dns_type;
 using mdnspp::detail::encode_dns_name;
 using mdnspp::detail::skip_dns_name;
 using mdnspp::detail::build_nsec_bitmap;
-using mdnspp::detail::append_nsec_rr;
+using mdnspp::detail::nsec_rdata;
+using mdnspp::detail::append_dns_rr;
 using mdnspp::detail::read_u16_be;
 using mdnspp::detail::nsec_owner;
 
@@ -62,7 +66,7 @@ static std::vector<std::byte> nsec_answer_packet(const std::vector<std::byte> &o
     mdnspp::detail::push_u16_be(packet, 0x0001); // ancount
     mdnspp::detail::push_u16_be(packet, 0x0000); // nscount
     mdnspp::detail::push_u16_be(packet, 0x0000); // arcount
-    append_nsec_rr(packet, owner_name, nsec_owner::hostname, info, 4500);
+    append_dns_rr(packet, owner_name, dns_type::nsec, 4500, nsec_rdata(owner_name, nsec_owner::hostname, info));
     return packet;
 }
 
@@ -111,7 +115,7 @@ SCENARIO("build_nsec_bitmap for the hostname lists only the configured address t
     }
 }
 
-SCENARIO("build_nsec_bitmap for the instance name lists SRV, TXT and NSEC", "[nsec][bitmap]")
+SCENARIO("build_nsec_bitmap for the instance name lists SRV and TXT", "[nsec][bitmap]")
 {
     GIVEN("a service_info")
     {
@@ -121,43 +125,21 @@ SCENARIO("build_nsec_bitmap for the instance name lists SRV, TXT and NSEC", "[ns
         {
             auto bitmap = build_nsec_bitmap(nsec_owner::service_name, info);
 
-            THEN("the bitmap flags TXT(16), SRV(33) and NSEC(47)")
+            THEN("the bitmap flags TXT(16) and SRV(33) and leaves the NSEC bit clear")
             {
-                REQUIRE(bitmap.size() == 8); // 2 header + 6 bitmap bytes
-                REQUIRE(bitmap[1] == std::byte{0x06}); // length
+                REQUIRE(bitmap.size() == 7); // 2 header + 5 bitmap bytes
+                REQUIRE(bitmap[1] == std::byte{0x05}); // length
                 REQUIRE(bitmap[2] == std::byte{0x00});
                 REQUIRE(bitmap[3] == std::byte{0x00});
                 REQUIRE(bitmap[4] == std::byte{0x80}); // TXT(16)
                 REQUIRE(bitmap[5] == std::byte{0x00});
                 REQUIRE(bitmap[6] == std::byte{0x40}); // SRV(33)
-                REQUIRE(bitmap[7] == std::byte{0x01}); // NSEC(47)
             }
         }
     }
 }
 
-SCENARIO("build_nsec_bitmap for the service type lists only PTR", "[nsec][bitmap]")
-{
-    GIVEN("a service_info")
-    {
-        auto info = make_test_service_v46();
-
-        WHEN("build_nsec_bitmap is called with owner=service_type")
-        {
-            auto bitmap = build_nsec_bitmap(nsec_owner::service_type, info);
-
-            THEN("the bitmap flags only PTR(12)")
-            {
-                REQUIRE(bitmap.size() == 4); // 2 header + 2 bitmap bytes
-                REQUIRE(bitmap[1] == std::byte{0x02}); // length
-                REQUIRE(bitmap[2] == std::byte{0x00});
-                REQUIRE(bitmap[3] == std::byte{0x08}); // PTR(12)
-            }
-        }
-    }
-}
-
-SCENARIO("append_nsec_rr produces a parseable NSEC resource record", "[nsec][bitmap]")
+SCENARIO("an NSEC resource record built from nsec_rdata is parseable", "[nsec][bitmap]")
 {
     GIVEN("a service_info with IPv4")
     {
@@ -165,7 +147,7 @@ SCENARIO("append_nsec_rr produces a parseable NSEC resource record", "[nsec][bit
         info.address_ipv6 = std::nullopt;
         auto owner_name = encode_dns_name(info.hostname).value();
 
-        WHEN("append_nsec_rr is called and wrapped in a DNS response packet")
+        WHEN("the record is appended and wrapped in a DNS response packet")
         {
             auto packet = nsec_answer_packet(owner_name, info);
             check_nsec_rr(packet, owner_name, info);

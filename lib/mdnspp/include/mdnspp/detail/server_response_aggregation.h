@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/server_nsec.h"
 #include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/response_packer.h"
 #include "mdnspp/detail/server_answer_plan.h"
@@ -60,11 +61,11 @@ inline bool pulls_type(const answer_plan &plan, dns_type type)
 }
 
 inline void add_nsec_record(std::vector<server_record> &records, const std::vector<std::byte> &owner_name,
-                            nsec_owner owner, const service_info &info, uint32_t ttl)
+                            nsec_owner owner, const service_info &info, const service_options &opts)
 {
     auto rdata = nsec_rdata(owner_name, owner, info);
     if(!rdata.empty())
-        records.push_back({owner_name, dns_type::nsec, std::move(rdata), ttl, true});
+        records.push_back({owner_name, dns_type::nsec, std::move(rdata), nsec_ttl(owner, info, opts), true});
 }
 
 // RFC 6762 section 6.1: the NSEC owner is the queried name whose type does not exist; its bitmap lists the types
@@ -72,13 +73,10 @@ inline void add_nsec_record(std::vector<server_record> &records, const std::vect
 inline void add_planned_nsec(std::vector<server_record> &records, const answer_plan &plan,
                              const service_wire_records &w, const service_info &info, const service_options &opts)
 {
-    const uint32_t ttl = wire_ttl(opts.fallback_record_ttl);
-    if(plan.nsec_service_type)
-        add_nsec_record(records, w.name_service_type, nsec_owner::service_type, info, ttl);
     if(plan.nsec_service_name)
-        add_nsec_record(records, w.name_service_name, nsec_owner::service_name, info, ttl);
+        add_nsec_record(records, w.name_service_name, nsec_owner::service_name, info, opts);
     if(plan.nsec_hostname)
-        add_nsec_record(records, w.name_hostname, nsec_owner::hostname, info, ttl);
+        add_nsec_record(records, w.name_hostname, nsec_owner::hostname, info, opts);
 }
 
 inline std::vector<server_record> pick_answers(const std::vector<server_record> &records, const answer_plan &plan)

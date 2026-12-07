@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/server_nsec.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_multicast.h"
 #include "mdnspp/detail/server_answer_plan.h"
@@ -81,6 +82,7 @@ private:
     void send_answers(const query_match_result &qmr, const suppression_mask &suppression, const endpoint &sender)
     {
         auto plan = plan_answers(qmr.matched, m_ctx.info);
+        drop_group_hostname_nsec(plan, m_ctx.info, m_ctx.siblings.in_group());
         if(m_ctx.opts.suppress_known_answers)
             apply_suppression(plan, suppression);
         if(plan.empty() || send_unicast(qmr, plan, sender))
@@ -124,7 +126,8 @@ private:
             return;
 
         auto plan = plan_answers(qmr.matched, m_ctx.info);
-        if(!plan.has_answers())
+        drop_group_hostname_nsec(plan, m_ctx.info, m_ctx.siblings.in_group());
+        if(plan.empty())
             return;
 
         auto [questions, qdcount] = rebuild_question_section(cdata);
@@ -134,7 +137,6 @@ private:
         response_header_options hdr;
         hdr.id = qmr.query_id;
         hdr.cache_flush = false;
-        hdr.include_nsec = false;
         hdr.ttl_cap = wire_ttl(m_ctx.mdns_opts.legacy_unicast_ttl);
         hdr.questions = std::span<const std::byte>(questions);
         hdr.qdcount = qdcount;

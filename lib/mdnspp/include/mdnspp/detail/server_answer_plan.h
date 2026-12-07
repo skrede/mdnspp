@@ -20,7 +20,6 @@ struct answer_plan
     bool txt{false};
     bool a{false};
     bool aaaa{false};
-    bool nsec_service_type{false};
     bool nsec_service_name{false};
     bool nsec_hostname{false};
 
@@ -31,7 +30,7 @@ struct answer_plan
 
     bool has_nsec() const noexcept
     {
-        return nsec_service_type || nsec_service_name || nsec_hostname;
+        return nsec_service_name || nsec_hostname;
     }
 
     bool empty() const noexcept
@@ -49,7 +48,6 @@ struct answer_plan
         txt  = txt  || other.txt;
         a    = a    || other.a;
         aaaa = aaaa || other.aaaa;
-        nsec_service_type = nsec_service_type || other.nsec_service_type;
         nsec_service_name = nsec_service_name || other.nsec_service_name;
         nsec_hostname     = nsec_hostname     || other.nsec_hostname;
     }
@@ -57,10 +55,8 @@ struct answer_plan
 
 inline void plan_service_type_question(answer_plan &plan, dns_type qtype)
 {
-    if(qtype == dns_type::ptr || qtype == dns_type::any)
-        plan.ptr = true;
-    else
-        plan.nsec_service_type = true;
+    // RFC 6762 section 6: "For shared records, NXDOMAIN and other error responses MUST NOT be sent."
+    plan.ptr = plan.ptr || qtype == dns_type::ptr || qtype == dns_type::any;
 }
 
 inline void plan_service_name_question(answer_plan &plan, dns_type qtype)

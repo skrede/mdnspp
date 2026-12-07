@@ -144,7 +144,7 @@ private:
 
     suppression_mask suppression(const query_match_result &qmr, const tc_session &session) const
     {
-        if(!m_ctx.opts.suppress_known_answers || !qmr.any_matched)
+        if(!m_ctx.opts.suppress_known_answers || !has_match(qmr))
             return suppression_mask{};
 
         auto th = make_ka_thresholds(m_ctx.opts, m_ctx.mdns_opts.tc_suppression_fraction);

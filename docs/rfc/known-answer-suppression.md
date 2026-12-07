@@ -67,6 +67,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Server-side known-answer suppression | Enabled by default; configurable via `suppress_known_answers` |
 | Implemented | Rdata matching (§7.1) | A known answer suppresses only when its name, type, class AND rdata match the record the server would send; a stale SRV (old port) does not suppress the correct answer |
 | Implemented | Per-record-type suppression | PTR, SRV, A, AAAA, TXT suppressed independently |
+| Implemented | Enumeration and subtype PTRs | The service type enumeration PTR (`_services._dns-sd._udp.local.` naming the service type) and each subtype PTR (`<label>._sub.<type>` naming the instance) are suppressed like the other records, also through TC continuation packets; the threshold derives from `fallback_record_ttl` |
 | Implemented | Full-response suppression when all records are suppressed | Response skipped if nothing remains to send |
 | Implemented | Client-side known-answer inclusion | The continuous service monitor appends cached records to its scheduled PTR queries and to its instance queries (TTL refresh, follow-ups, `query_service_instance()`); one-shot querier and discovery operations, including the follow-ups of a browse, send no known answers |
 | Implemented | Half-TTL threshold per record type | Record suppressed only when known TTL >= `ka_suppression_fraction` (default 0.5) of the per-type TTL the server would send |
@@ -97,6 +98,18 @@ suppressed, the server skips the response entirely. Partial suppression is
 also supported: individual record types (PTR, SRV, A, AAAA, TXT) are
 suppressed independently when queried with a specific type. For `ANY` queries,
 all five types are checked.
+
+The service type enumeration PTR and the subtype PTRs are shared records
+with their own owners. A known answer suppresses the enumeration answer only
+when its owner is the enumeration name, its target is this service's type and
+its TTL is at least `ka_suppression_fraction` of `fallback_record_ttl`, the TTL
+those records are sent with. A subtype PTR is suppressed the same way when its
+owner is one of this service's subtype names and its target is this instance;
+another subtype label, another instance or another service type does not
+suppress it. Each suppresses only its own answer: the service type PTR and the
+other subtypes are still sent. The same rules apply to known answers that
+arrive in the continuation packets of a truncated query, with
+`tc_suppression_fraction` in place of `ka_suppression_fraction`.
 
 The server requires at least one record type to actually be sendable before
 suppression can take effect — this avoids vacuous suppression where no

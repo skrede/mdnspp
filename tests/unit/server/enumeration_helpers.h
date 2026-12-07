@@ -7,10 +7,12 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <variant>
 #include <algorithm>
 #include <string_view>
+#include <initializer_list>
 
 inline constexpr std::string_view enumeration_name = "_services._dns-sd._udp.local.";
 inline constexpr std::string_view printer_name = "_printer._sub._http._tcp.local.";
@@ -72,6 +74,61 @@ std::size_t additional_count(const std::vector<std::byte> &packet)
     for(std::size_t i = std::size_t{ancount_of(packet)} + nscount_of(packet); i < records.size(); ++i)
         count += std::holds_alternative<Record>(records[i]) ? 1u : 0u;
     return count;
+}
+
+struct ptr_answer
+{
+    std::string_view owner;
+    uint32_t ttl;
+    std::string_view target;
+};
+
+inline void append_ptr_answer(std::vector<std::byte> &packet, const ptr_answer &answer)
+{
+    append_dns_rr(packet, encode_dns_name(answer.owner).value(), dns_type::ptr, answer.ttl,
+                  encode_dns_name(answer.target).value(), false);
+}
+
+inline void push_header_fields(std::vector<std::byte> &packet, uint16_t flags, std::size_t questions, std::size_t answers)
+{
+    for(uint16_t field : {uint16_t{0}, flags, static_cast<uint16_t>(questions), static_cast<uint16_t>(answers),
+                          uint16_t{0}, uint16_t{0}})
+        push_u16_be(packet, field);
+}
+
+inline std::vector<std::byte> ptr_query(std::initializer_list<std::string_view> questions,
+                                 std::initializer_list<ptr_answer> answers)
+{
+    std::vector<std::byte> packet;
+    push_header_fields(packet, 0, questions.size(), answers.size());
+    for(std::string_view question : questions)
+    {
+        const auto name = encode_dns_name(question).value();
+        packet.insert(packet.end(), name.begin(), name.end());
+        push_u16_be(packet, to_underlying(dns_type::ptr));
+        push_u16_be(packet, 0x0001);
+    }
+    for(const auto &answer : answers)
+        append_ptr_answer(packet, answer);
+    return packet;
+}
+
+inline std::vector<std::byte> peer_response(const ptr_answer &answer)
+{
+    std::vector<std::byte> packet;
+    push_header_fields(packet, 0x8400, 0, 1);
+    append_ptr_answer(packet, answer);
+    return packet;
+}
+
+inline record_ptr known_ptr(std::string_view owner, uint32_t ttl, std::string_view target)
+{
+    record_ptr ptr;
+    ptr.name = owner;
+    ptr.ptr_name = target;
+    ptr.ttl = ttl;
+    ptr.rclass = dns_class::in;
+    return ptr;
 }
 
 #endif

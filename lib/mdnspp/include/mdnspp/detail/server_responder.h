@@ -67,7 +67,7 @@ private:
     suppression_mask known_answer_suppression(const query_match_result &qmr, std::span<const std::byte> cdata)
     {
         suppression_mask suppression;
-        if(m_ctx.opts.suppress_known_answers && qmr.any_matched)
+        if(m_ctx.opts.suppress_known_answers && has_match(qmr))
         {
             auto th = make_ka_thresholds(m_ctx.opts, m_ctx.mdns_opts.ka_suppression_fraction);
             suppression = parse_known_answers(cdata, qmr.offset_after_questions, m_ctx.info, th);

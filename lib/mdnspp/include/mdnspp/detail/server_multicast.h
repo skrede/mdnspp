@@ -135,8 +135,12 @@ private:
 
     std::vector<mdns_record_variant> sendable_records() const
     {
+        std::vector<server_record> candidates = service_records(m_ctx.info, m_ctx.opts);
+        add_enumeration_record(candidates, m_ctx.info, m_ctx.opts);
+        add_subtype_records(candidates, m_ctx.info, m_ctx.opts);
+
         std::vector<mdns_record_variant> records;
-        const packed_response all = pack_burst(service_records(m_ctx.info, m_ctx.opts), {}, response_header_options{});
+        const packed_response all = pack_burst(candidates, {}, response_header_options{});
         for(const auto &packet : all.packets)
         {
             for(auto &rec : parse_answer_records(packet))
@@ -156,7 +160,7 @@ private:
         {
             uint32_t our_ttl = std::visit([](const auto &r) { return r.ttl; }, rec);
             if(m_suppression.is_suppressed(rec, our_ttl))
-                mark_suppressed_type(mask, rec);
+                mark_suppressed_record(mask, rec, m_ctx.info);
         }
         apply_suppression(plan, mask);
     }

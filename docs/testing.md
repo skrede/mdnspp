@@ -105,7 +105,10 @@ Unit tests cover:
   for the delay, the merge with a pending answer, the QU route, the additionals of a
   subtype answer, every subtype question answered and no datagram for a subtype label
   that does not encode; server_enumeration_legacy_test for legacy unicast replies to
-  enumeration and subtype queries)
+  enumeration and subtype queries; server_enumeration_suppression_test for known
+  answers and another responder's multicast of the enumeration and subtype PTRs,
+  direct and through TC continuations; tests/unit/server_detail/:
+  server_known_answer_enumeration_test for the known-answer matching of both owners)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

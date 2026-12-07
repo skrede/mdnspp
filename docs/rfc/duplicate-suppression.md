@@ -52,6 +52,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Multicast monitoring during response delay | Server observes all incoming answer records during 20–120 ms window |
 | Implemented | Suppression when `observed_ttl >= our_ttl` | RFC 6762 section 7.4 threshold (100%), not the 50% rule from section 7.1 |
 | Implemented | Per-record suppression | Individual answers are suppressed; the remaining records are still sent |
+| Implemented | Enumeration and subtype PTRs | A multicast of the service type enumeration PTR or of one of our subtype PTRs with a TTL at least ours suppresses that answer only, with the same rule as the service records |
 
 ## In-Depth
 

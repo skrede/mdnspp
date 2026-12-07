@@ -2,8 +2,10 @@
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_RECORD_MATCH_H
 
 #include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/address_encode.h"
 #include "mdnspp/detail/server_own_rdata.h"
+#include "mdnspp/detail/server_enumeration_match.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
@@ -13,6 +15,7 @@
 #include <vector>
 #include <cstddef>
 #include <variant>
+#include <string_view>
 #include <type_traits>
 
 namespace mdnspp::detail {
@@ -20,6 +23,25 @@ namespace mdnspp::detail {
 inline bool ptr_matches_ours(const record_ptr &r, const service_info &info)
 {
     return r.name == info.service_type && r.ptr_name == info.service_name;
+}
+
+inline bool enumeration_matches_ours(const record_ptr &r, const service_info &info)
+{
+    return r.name == dns_name{meta_query_name} && r.ptr_name == info.service_type;
+}
+
+// The label of our subtype this PTR carries; empty when it names none of ours.
+inline std::string_view subtype_matching_ours(const record_ptr &r, const service_info &info)
+{
+    if(r.ptr_name != info.service_name)
+        return {};
+    for(const auto &label : info.subtypes)
+    {
+        auto owner = subtype_owner_name(label, info);
+        if(encode_dns_name(owner).has_value() && r.name == dns_name{owner})
+            return label;
+    }
+    return {};
 }
 
 inline bool srv_matches_ours(const record_srv &r, const service_info &info)
@@ -62,7 +84,8 @@ inline bool record_matches_ours(const mdns_record_variant &rec, const service_in
     {
         using T = std::decay_t<decltype(r)>;
         if constexpr(std::is_same_v<T, record_ptr>)
-            return ptr_matches_ours(r, info);
+            return ptr_matches_ours(r, info) || enumeration_matches_ours(r, info)
+                || !subtype_matching_ours(r, info).empty();
         else if constexpr(std::is_same_v<T, record_srv>)
             return srv_matches_ours(r, info);
         else if constexpr(std::is_same_v<T, record_txt>)

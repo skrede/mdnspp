@@ -145,13 +145,18 @@ inline answer_plan plan_answers(const query_match_result &qmr, const service_inf
 }
 
 // Known answers suppress records (RFC 6762 section 7.1) but never NSEC assertions.
-inline void apply_suppression(answer_plan &plan, const suppression_mask &mask) noexcept
+inline void apply_suppression(answer_plan &plan, const suppression_mask &mask)
 {
     plan.ptr  = plan.ptr  && !mask.ptr;
     plan.srv  = plan.srv  && !mask.srv;
     plan.txt  = plan.txt  && !mask.txt;
     plan.a    = plan.a    && !mask.a;
     plan.aaaa = plan.aaaa && !mask.aaaa;
+    plan.meta = plan.meta && !mask.meta;
+    std::erase_if(plan.subtypes, [&mask](const std::string &label)
+    {
+        return std::ranges::find(mask.subtypes, label) != mask.subtypes.end();
+    });
 }
 
 // Queries arriving while the multicast response delay is pending join one response (RFC 6762 section 6.4).

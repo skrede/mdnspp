@@ -93,6 +93,12 @@ public:
             opts.on_error(ec, context);
     }
 
+    void report_oversize(uint32_t records)
+    {
+        if(records > 0)
+            report_error(std::make_error_code(std::errc::message_size), "record too large to send");
+    }
+
     void send_to(response_mode mode, const endpoint &sender, std::span<const std::byte> packet,
                  std::string_view context)
     {

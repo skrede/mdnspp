@@ -80,6 +80,13 @@ Unit tests cover:
 - Query deduplication and response aggregation (tests/unit/server_detail/:
   server_response_aggregation_test, server_answer_plan_test,
   server_answer_response_test; duplicate_answer_suppression_test)
+- Response size and header counts (tests/unit/server_detail/: server_response_packer_test,
+  server_response_packer_additional_test, server_response_packer_single_test, which
+  pin the packet boundaries at 1452 and 8952 bytes, whole record sets, left-out
+  additionals and the single-packet legacy reply; tests/unit/server/:
+  server_response_split_test for multicast, QU and legacy replies to a large TXT
+  record and the oversize report, server_record_counts_test for header counts that
+  equal the records a packet holds)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

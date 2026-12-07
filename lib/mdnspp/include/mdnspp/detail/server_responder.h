@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace mdnspp::detail {
 
@@ -103,10 +104,15 @@ private:
            || qu_requires_multicast(m_multicast.last_multicast(), clock_type::now(),
                                     min_planned_ttl(plan, m_ctx.opts)))
             return false;
-        auto pkt = build_answer_response(m_ctx.info, plan, m_ctx.opts);
-        if(!pkt.empty())
-            m_ctx.send_to(response_mode::unicast, sender, pkt, "response send");
+        send_packets(build_answer_packets(m_ctx.info, plan, m_ctx.opts), sender, "response send");
         return true;
+    }
+
+    void send_packets(const packed_response &response, const endpoint &sender, std::string_view context)
+    {
+        for(const auto &packet : response.packets)
+            m_ctx.send_to(response_mode::unicast, sender, packet, context);
+        m_ctx.report_oversize(response.oversize);
     }
 
     // RFC 6762 section 6.7: the response repeats the query ID and the whole question section ("MUST repeat"), so a
@@ -133,9 +139,8 @@ private:
         hdr.questions = std::span<const std::byte>(questions);
         hdr.qdcount = qdcount;
 
-        auto pkt = build_answer_response(m_ctx.info, plan, m_ctx.opts, hdr);
-        if(!pkt.empty())
-            m_ctx.send_to(response_mode::unicast, sender, pkt, "legacy unicast response");
+        send_packets(build_answer_packets(m_ctx.info, plan, m_ctx.opts, hdr, true), sender,
+                     "legacy unicast response");
     }
 
     void send_meta_and_subtype_responses(const query_match_result &qmr, const endpoint &sender)

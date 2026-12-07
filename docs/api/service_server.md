@@ -171,6 +171,14 @@ srv.update_service_info(mdnspp::service_info{
 // Announcement is multicast automatically after the update executes on the event loop.
 ```
 
+### Response size
+
+A response to a query is built as packets whose DNS payload is at most 1452 bytes each (1500 minus the IPv6 and UDP headers). A record that is larger than that goes alone in a packet of its own, and a packet is never larger than 9000 bytes including the IP and UDP headers (8952 bytes of DNS payload); a record that cannot fit even alone is left out and reported through `on_error` with `std::errc::message_size` and the context `"record too large to send"`, and the rest of the response is still sent.
+
+A set of unique records (SRV, TXT, A, AAAA under one name) stays whole in one packet when it fits one. A set too large for one packet is spread over consecutive packets sent back to back, with the cache-flush bit on every member (RFC 6762 section 10.2). Answers keep their order across packets. An additional record set (for example the SRV, TXT and address records that follow a PTR answer) goes whole into the first packet with room, or is left out; it never opens a packet while there are answers and is never split.
+
+The TC bit is never set on a multicast or QU response (RFC 6762 section 18.5). A legacy unicast reply cannot be split: it is one packet that repeats the question, takes whole record sets in order while they fit 1452 bytes including the question, and sets TC when any record set was left out.
+
 ### Error reporting
 
 Fire-and-forget send failures (probe, announce, response, goodbye sends) and address encoding errors are reported through the `service_options::on_error` field:
@@ -193,6 +201,7 @@ The handler receives the error code and a context string identifying the failure
 | `"response send"` | sending a multicast or QU unicast answer |
 | `"meta-query response send"`, `"subtype response send"` | answering a service type enumeration or subtype query |
 | `"legacy unicast response"` | answering a legacy unicast query (RFC 6762 section 6.7) |
+| `"record too large to send"` | a record that cannot fit a packet of at most 9000 bytes including the IP and UDP headers; the record is left out (`std::errc::message_size`), once per response |
 | `"goodbye send"` | sending the goodbye on `stop()` |
 | `"receive"` | the receive loop |
 | `"interface enumeration"` | enumerating interfaces to resolve `auto_address` fields; the addresses stay unresolved |

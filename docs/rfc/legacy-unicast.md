@@ -61,6 +61,7 @@ Legacy unicast response handling is enabled by default. To disable it, set
 | Implemented | Question echo (§6.7 MUST) | The response repeats the query's question section |
 | Implemented | No cache-flush bit (§6.7 MUST) | The cache-flush bit is never set in legacy unicast responses |
 | Implemented | Unicast response routing | Response sent directly to sender's address and port |
+| Implemented | One packet | The reply is never split; a record set that does not fit 1452 bytes with the question is left out whole and TC is set |
 | Implemented | TTL cap on outgoing records | `mdns_options::legacy_unicast_ttl` (default 10 s) |
 | Implemented | Configurable opt-out | `service_options::respond_to_legacy_unicast` |
 
@@ -75,6 +76,15 @@ not consulted for detection (a fully compliant mDNS querier always sends
 from port 5353, so the port check alone is decisive). The query's message ID
 is, however, echoed back in the response as §6.7 requires, together with the
 question section, and the cache-flush bit is suppressed on all records.
+
+### Size
+
+A legacy unicast reply is one packet. It repeats the question section, then takes whole record sets in order
+while the packet stays within 1452 bytes including the question; the first answer set is taken even above that, up
+to the 9000-byte limit of RFC 6762 §17 including the IP and UDP headers. When a record set, answer or additional,
+does not fit it is left out and the TC bit is set, so a resolver can tell the answer is incomplete. A resolver that
+retries over TCP gets no answer: mdnspp serves no TCP. A record that cannot fit even alone is left out and
+reported through `on_error` with the context `"record too large to send"`.
 
 ### TTL capping
 

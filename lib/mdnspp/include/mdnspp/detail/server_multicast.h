@@ -91,9 +91,10 @@ public:
 
     void send_plan(const answer_plan &plan)
     {
-        auto response = build_answer_response(m_ctx.info, plan, m_ctx.opts);
-        if(!response.empty())
-            send_stamped(response, "response send");
+        const packed_response response = build_answer_packets(m_ctx.info, plan, m_ctx.opts);
+        for(const auto &packet : response.packets)
+            send_stamped(packet, "response send");
+        m_ctx.report_oversize(response.oversize);
     }
 
     void send_stamped(std::span<const std::byte> packet, std::string_view context)

@@ -21,9 +21,16 @@
 
 namespace {
 
+std::vector<std::byte> first_packet(const service_info &info, const answer_plan &plan, const service_options &opts,
+                                    const response_header_options &hdr = {}, bool single = false)
+{
+    auto packed = build_answer_packets(info, plan, opts, hdr, single);
+    return packed.packets.empty() ? std::vector<std::byte>{} : packed.packets.front();
+}
+
 parsed_rr planned_nsec(const service_info &info, const answer_plan &plan, const dns_name &owner)
 {
-    auto response = build_answer_response(info, plan, service_options{});
+    auto response = first_packet(info, plan, service_options{});
     REQUIRE_FALSE(response.empty());
     auto rrs = collect_rrs(response);
     auto *nsec = find_rr(rrs, dns_type::nsec);
@@ -53,7 +60,7 @@ void ptr_and_empty_plan_sections(const service_info &info)
 {
     SECTION("produces valid packet for a PTR plan")
     {
-        auto response = build_answer_response(info, answer_plan{.ptr = true}, service_options{});
+        auto response = first_packet(info, answer_plan{.ptr = true}, service_options{});
         REQUIRE(response.size() >= 12);
         CHECK(read_u16_be(response.data() + 2) == 0x8400);
         auto rrs = collect_rrs(response);
@@ -68,7 +75,7 @@ void ptr_and_empty_plan_sections(const service_info &info)
 
     SECTION("returns empty for an empty plan")
     {
-        CHECK(build_answer_response(info, answer_plan{}, service_options{}).empty());
+        CHECK(first_packet(info, answer_plan{}, service_options{}).empty());
     }
 }
 
@@ -110,7 +117,7 @@ void service_type_nsec_and_ttl_sections(const service_info &info)
 
     SECTION("uses per-type TTLs from service_options")
     {
-        auto response = build_answer_response(info, answer_plan{.ptr = true}, uniform_ttls(std::chrono::seconds{1234}));
+        auto response = first_packet(info, answer_plan{.ptr = true}, uniform_ttls(std::chrono::seconds{1234}));
         auto rrs = collect_rrs(response);
         REQUIRE_FALSE(rrs.empty());
         for(const auto &rr : rrs)
@@ -129,7 +136,7 @@ std::vector<std::byte> legacy_ptr_response(const service_info &info)
     hdr.ttl_cap = 10;
     hdr.questions = std::span<const std::byte>(questions);
     hdr.qdcount = 1;
-    return build_answer_response(info, answer_plan{.ptr = true}, service_options{}, hdr);
+    return first_packet(info, answer_plan{.ptr = true}, service_options{}, hdr, true);
 }
 
 void repeated_question_and_ttl_cap_sections(const service_info &info, const std::vector<std::byte> &response)
@@ -156,7 +163,7 @@ void repeated_question_and_ttl_cap_sections(const service_info &info, const std:
 
 }
 
-TEST_CASE("build_answer_response", "[server_response_aggregation]")
+TEST_CASE("build_answer_packets", "[server_response_aggregation]")
 {
     auto info = make_subtype_test_info();
     ptr_and_empty_plan_sections(info);
@@ -164,7 +171,7 @@ TEST_CASE("build_answer_response", "[server_response_aggregation]")
     service_type_nsec_and_ttl_sections(info);
 }
 
-TEST_CASE("build_answer_response legacy unicast framing (RFC 6762 section 6.7)",
+TEST_CASE("build_answer_packets legacy unicast framing (RFC 6762 section 6.7)",
           "[server_response_aggregation][legacy]")
 {
     auto info = make_subtype_test_info();

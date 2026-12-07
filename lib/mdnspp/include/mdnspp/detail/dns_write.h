@@ -29,8 +29,9 @@ inline uint32_t wire_ttl(std::chrono::seconds ttl, uint32_t cap = max_wire_ttl)
 }
 
 // Callers resolve name-encoding failures first; the guard only protects packet structure against an empty owner
-// name or rdata over the uint16_t RDLENGTH limit.
-inline void append_dns_rr(std::vector<std::byte> &buf,
+// name or rdata over the uint16_t RDLENGTH limit. Returns whether the record was written, so a header count can
+// follow what the packet holds.
+inline bool append_dns_rr(std::vector<std::byte> &buf,
                           const std::vector<std::byte> &name,
                           dns_type rtype,
                           uint32_t ttl,
@@ -38,13 +39,14 @@ inline void append_dns_rr(std::vector<std::byte> &buf,
                           bool cache_flush = false)
 {
     if(name.empty() || rdata.size() > UINT16_MAX)
-        return;
+        return false;
     buf.insert(buf.end(), name.begin(), name.end());
     push_u16_be(buf, detail::to_underlying(rtype));
     push_u16_be(buf, cache_flush ? uint16_t{0x8001} : uint16_t{0x0001});
     push_u32_be(buf, ttl);
     push_u16_be(buf, static_cast<uint16_t>(rdata.size()));
     buf.insert(buf.end(), rdata.begin(), rdata.end());
+    return true;
 }
 
 // RFC 6763 §6.1: an entry over 255 bytes is skipped, and an empty TXT record is one zero-length string, never
@@ -129,21 +131,30 @@ inline std::vector<std::byte> build_nsec_bitmap(nsec_owner owner, const mdnspp::
     return result;
 }
 
-// RFC 6762 section 6.1: the next domain name is the owner name itself. Skipped when no types exist at the owner.
+// RFC 6762 section 6.1: the next domain name is the owner name itself. Empty when no types exist at the owner.
+inline std::vector<std::byte> nsec_rdata(const std::vector<std::byte> &owner_name,
+                                         nsec_owner owner,
+                                         const mdnspp::service_info &info)
+{
+    auto bitmap = build_nsec_bitmap(owner, info);
+    if(bitmap.empty())
+        return {};
+    std::vector<std::byte> rdata;
+    rdata.reserve(owner_name.size() + bitmap.size());
+    rdata.insert(rdata.end(), owner_name.begin(), owner_name.end());
+    rdata.insert(rdata.end(), bitmap.begin(), bitmap.end());
+    return rdata;
+}
+
 inline void append_nsec_rr(std::vector<std::byte> &buf,
                            const std::vector<std::byte> &owner_name,
                            nsec_owner owner,
                            const mdnspp::service_info &info,
                            uint32_t ttl)
 {
-    auto bitmap = build_nsec_bitmap(owner, info);
-    if(bitmap.empty())
-        return;
-    std::vector<std::byte> rdata;
-    rdata.reserve(owner_name.size() + bitmap.size());
-    rdata.insert(rdata.end(), owner_name.begin(), owner_name.end());
-    rdata.insert(rdata.end(), bitmap.begin(), bitmap.end());
-    append_dns_rr(buf, owner_name, dns_type::nsec, ttl, rdata);
+    auto rdata = nsec_rdata(owner_name, owner, info);
+    if(!rdata.empty())
+        append_dns_rr(buf, owner_name, dns_type::nsec, ttl, rdata);
 }
 
 }

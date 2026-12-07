@@ -1,169 +1,115 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_RESPONSE_AGGREGATION_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_RESPONSE_AGGREGATION_H
 
-#include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/server_records.h"
+#include "mdnspp/detail/response_packer.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/dns_service_records.h"
-#include "mdnspp/detail/server_meta_response.h"
 
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
-#include <span>
 #include <chrono>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
+#include <iterator>
 #include <algorithm>
 
 namespace mdnspp::detail {
 
-struct response_header_options
+inline bool answers_type(const answer_plan &plan, dns_type type)
 {
-    uint16_t id{0};                          // legacy unicast echoes the query ID (RFC 6762 §6.7)
-    bool cache_flush{true};                  // legacy unicast must not set cache-flush
-    bool include_nsec{true};
-    uint32_t ttl_cap{UINT32_MAX};            // legacy unicast caps TTLs (RFC 6762 §6.7)
-    std::span<const std::byte> questions{};  // legacy unicast repeats the question section
-    uint16_t qdcount{0};
-};
-
-class answer_sections
-{
-public:
-    explicit answer_sections(const response_header_options &hdr)
-        : m_ancount(0)
-        , m_arcount(0)
-        , m_hdr(hdr)
+    switch(type)
     {
+    case dns_type::ptr:
+        return plan.ptr;
+    case dns_type::srv:
+        return plan.srv;
+    case dns_type::txt:
+        return plan.txt;
+    case dns_type::a:
+        return plan.a;
+    case dns_type::aaaa:
+        return plan.aaaa;
+    default:
+        return false;
     }
-
-    uint32_t ttl_for(std::chrono::seconds t) const
-    {
-        return wire_ttl(t, m_hdr.ttl_cap);
-    }
-
-    void add_answer(const std::vector<std::byte> &name, dns_type rtype, uint32_t ttl,
-                    const std::vector<std::byte> &rdata)
-    {
-        append_dns_rr(m_answers, name, rtype, ttl, rdata, is_unique(rtype));
-        ++m_ancount;
-    }
-
-    void add_additional(const std::vector<std::byte> &name, dns_type rtype, uint32_t ttl,
-                        const std::vector<std::byte> &rdata)
-    {
-        append_dns_rr(m_additional, name, rtype, ttl, rdata, is_unique(rtype));
-        ++m_arcount;
-    }
-
-    void add_nsec(const std::vector<std::byte> &owner_name, nsec_owner owner, const service_info &info, uint32_t ttl)
-    {
-        std::size_t before = m_additional.size();
-        append_nsec_rr(m_additional, owner_name, owner, info, ttl);
-        if(m_additional.size() > before)
-            ++m_arcount;
-    }
-
-    std::vector<std::byte> assemble() const
-    {
-        if(m_ancount == 0 && m_arcount == 0)
-            return {};
-        std::vector<std::byte> packet;
-        packet.reserve(12 + m_hdr.questions.size() + m_answers.size() + m_additional.size());
-        push_u16_be(packet, m_hdr.id);
-        push_u16_be(packet, 0x8400); // flags: QR=1, AA=1
-        push_u16_be(packet, m_hdr.qdcount);
-        push_u16_be(packet, m_ancount);
-        push_u16_be(packet, 0x0000); // nscount
-        push_u16_be(packet, m_arcount);
-        packet.insert(packet.end(), m_hdr.questions.begin(), m_hdr.questions.end());
-        packet.insert(packet.end(), m_answers.begin(), m_answers.end());
-        packet.insert(packet.end(), m_additional.begin(), m_additional.end());
-        return packet;
-    }
-
-private:
-    uint16_t m_ancount;
-    uint16_t m_arcount;
-    std::vector<std::byte> m_answers;
-    std::vector<std::byte> m_additional;
-    const response_header_options &m_hdr;
-
-    bool is_unique(dns_type t) const
-    {
-        if(!m_hdr.cache_flush)
-            return false;
-        return t == dns_type::srv || t == dns_type::a || t == dns_type::aaaa || t == dns_type::txt;
-    }
-};
-
-inline void add_planned_answers(answer_sections &out, const answer_plan &plan, const service_wire_records &w,
-                                const service_options &opts)
-{
-    if(plan.ptr)
-        out.add_answer(w.name_service_type, dns_type::ptr, out.ttl_for(opts.ptr_ttl), w.rdata_ptr);
-    if(plan.srv)
-        out.add_answer(w.name_service_name, dns_type::srv, out.ttl_for(opts.srv_ttl), w.rdata_srv);
-    if(plan.txt)
-        out.add_answer(w.name_service_name, dns_type::txt, out.ttl_for(opts.txt_ttl), w.rdata_txt);
-    if(plan.a && !w.rdata_a.empty())
-        out.add_answer(w.name_hostname, dns_type::a, out.ttl_for(opts.a_ttl), w.rdata_a);
-    if(plan.aaaa && !w.rdata_aaaa.empty())
-        out.add_answer(w.name_hostname, dns_type::aaaa, out.ttl_for(opts.aaaa_ttl), w.rdata_aaaa);
 }
 
 // RFC 6763 section 12: a PTR answer pulls SRV, TXT and the addresses; an SRV answer pulls the addresses.
-inline void add_planned_additionals(answer_sections &out, const answer_plan &plan, const service_wire_records &w,
-                                    const service_options &opts)
+inline bool pulls_type(const answer_plan &plan, dns_type type)
 {
-    if(plan.ptr)
+    switch(type)
     {
-        if(!plan.srv)
-            out.add_additional(w.name_service_name, dns_type::srv, out.ttl_for(opts.srv_ttl), w.rdata_srv);
-        if(!plan.txt)
-            out.add_additional(w.name_service_name, dns_type::txt, out.ttl_for(opts.txt_ttl), w.rdata_txt);
+    case dns_type::srv:
+    case dns_type::txt:
+        return plan.ptr;
+    case dns_type::a:
+    case dns_type::aaaa:
+        return plan.ptr || plan.srv;
+    default:
+        return false;
     }
-    if(plan.ptr || plan.srv)
-    {
-        if(!plan.a && !w.rdata_a.empty())
-            out.add_additional(w.name_hostname, dns_type::a, out.ttl_for(opts.a_ttl), w.rdata_a);
-        if(!plan.aaaa && !w.rdata_aaaa.empty())
-            out.add_additional(w.name_hostname, dns_type::aaaa, out.ttl_for(opts.aaaa_ttl), w.rdata_aaaa);
-    }
+}
+
+inline void add_nsec_record(std::vector<server_record> &records, const std::vector<std::byte> &owner_name,
+                            nsec_owner owner, const service_info &info, uint32_t ttl)
+{
+    auto rdata = nsec_rdata(owner_name, owner, info);
+    if(!rdata.empty())
+        records.push_back({owner_name, dns_type::nsec, std::move(rdata), ttl, true});
 }
 
 // RFC 6762 section 6.1: the NSEC owner is the queried name whose type does not exist; its bitmap lists the types
 // that do.
-inline void add_planned_nsec(answer_sections &out, const answer_plan &plan, const service_wire_records &w,
-                             const service_info &info, const service_options &opts)
+inline void add_planned_nsec(std::vector<server_record> &records, const answer_plan &plan,
+                             const service_wire_records &w, const service_info &info, const service_options &opts)
 {
-    uint32_t nsec_ttl = out.ttl_for(opts.fallback_record_ttl);
+    const uint32_t ttl = wire_ttl(opts.fallback_record_ttl);
     if(plan.nsec_service_type)
-        out.add_nsec(w.name_service_type, nsec_owner::service_type, info, nsec_ttl);
+        add_nsec_record(records, w.name_service_type, nsec_owner::service_type, info, ttl);
     if(plan.nsec_service_name)
-        out.add_nsec(w.name_service_name, nsec_owner::service_name, info, nsec_ttl);
+        add_nsec_record(records, w.name_service_name, nsec_owner::service_name, info, ttl);
     if(plan.nsec_hostname)
-        out.add_nsec(w.name_hostname, nsec_owner::hostname, info, nsec_ttl);
+        add_nsec_record(records, w.name_hostname, nsec_owner::hostname, info, ttl);
 }
 
-inline std::vector<std::byte> build_answer_response(const service_info &info, const answer_plan &plan,
-                                                    const service_options &opts,
-                                                    const response_header_options &hdr = {})
+inline std::vector<server_record> pick_answers(const std::vector<server_record> &records, const answer_plan &plan)
 {
-    if(plan.empty())
+    std::vector<server_record> answers;
+    std::ranges::copy_if(records, std::back_inserter(answers),
+                         [&](const server_record &record) { return answers_type(plan, record.rtype); });
+    return answers;
+}
+
+inline std::vector<server_record> pick_additionals(const std::vector<server_record> &records,
+                                                   const answer_plan &plan)
+{
+    std::vector<server_record> additionals;
+    std::ranges::copy_if(records, std::back_inserter(additionals), [&](const server_record &record)
+    {
+        return !answers_type(plan, record.rtype) && pulls_type(plan, record.rtype);
+    });
+    return additionals;
+}
+
+inline packed_response build_answer_packets(const service_info &info, const answer_plan &plan,
+                                            const service_options &opts,
+                                            const response_header_options &hdr = {}, bool single = false)
+{
+    const service_wire_records w = encode_service_records(info);
+    if(plan.empty() || !w.valid)
         return {};
-    auto w = encode_service_records(info);
-    if(!w.valid)
-        return {};
-    answer_sections out(hdr);
-    add_planned_answers(out, plan, w, opts);
-    add_planned_additionals(out, plan, w, opts);
+    const std::vector<server_record> records = service_records(w, opts);
+    auto answers = pick_answers(records, plan);
+    auto additionals = pick_additionals(records, plan);
     if(hdr.include_nsec)
-        add_planned_nsec(out, plan, w, info, opts);
-    return out.assemble();
+        add_planned_nsec(additionals, plan, w, info, opts);
+    return single ? pack_single(answers, additionals, hdr) : pack_burst(answers, additionals, hdr);
 }
 
 // The QU quarter-TTL rule (RFC 6762 section 5.4) uses the smallest TTL a plan would send.

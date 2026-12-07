@@ -1,2 +1,7 @@
 make_subdir_test(server_known_answer_rdata_test server/known_answer_rdata.cpp)
 make_subdir_test(server_known_answer_bounds_test server_detail/known_answer_bounds.cpp)
+make_subdir_test(server_response_split_test server/response_split.cpp)
+make_subdir_test(server_response_packer_test server_detail/response_packer.cpp)
+make_subdir_test(server_response_packer_additional_test server_detail/response_packer_additional.cpp)
+make_subdir_test(server_response_packer_single_test server_detail/response_packer_single.cpp)
+make_subdir_test(server_record_counts_test server/record_counts.cpp)

@@ -49,8 +49,8 @@ public:
     {
         bool unique = rtype == dns_type::srv || rtype == dns_type::a || rtype == dns_type::aaaa ||
             rtype == dns_type::txt;
-        append_dns_rr(m_bytes, name, rtype, ttl, rdata, unique);
-        ++m_count;
+        if(append_dns_rr(m_bytes, name, rtype, ttl, rdata, unique))
+            ++m_count;
     }
 
     void add_addresses(const service_wire_records &w, const response_ttls &ttls)

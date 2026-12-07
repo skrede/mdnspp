@@ -6,6 +6,7 @@
 #include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
+#include "mdnspp/detail/server_meta_response.h"
 #include "mdnspp/detail/server_response_aggregation.h"
 
 #include <catch2/catch_test_macros.hpp>

@@ -45,6 +45,12 @@ inline void set_ancount(std::vector<std::byte> &packet, uint16_t ancount)
     packet[7] = static_cast<std::byte>(static_cast<uint8_t>(ancount & 0xFF));
 }
 
+inline void set_nscount(std::vector<std::byte> &packet, uint16_t nscount)
+{
+    packet[8] = static_cast<std::byte>(static_cast<uint8_t>(nscount >> 8));
+    packet[9] = static_cast<std::byte>(static_cast<uint8_t>(nscount & 0xFF));
+}
+
 // An empty packet means the name failed to encode. The QU bit is bit 15 of QCLASS (RFC 6762 section 5.4).
 inline std::vector<std::byte> build_dns_query(std::string_view name, dns_type qtype,
                                               response_mode mode = response_mode::multicast)
@@ -118,13 +124,18 @@ inline std::vector<std::byte> build_probe_query(const service_info &info,
     std::vector<std::byte> packet;
     packet.reserve(12 + name_service->size() + name_host->size() + 8 + proposed.size() * 32);
     const bool ask_host = owns_host(info);
-    append_query_header(packet, static_cast<uint16_t>(ask_host ? 2 : 1), static_cast<uint16_t>(proposed.size()));
+    append_query_header(packet, static_cast<uint16_t>(ask_host ? 2 : 1), 0);
     const uint16_t qclass = mode == response_mode::unicast ? uint16_t{0x8001} : uint16_t{0x0001};
     append_question(packet, *name_service, dns_type::any, qclass);
     if(ask_host)
         append_question(packet, *name_host, dns_type::any, qclass);
+    uint16_t written = 0;
     for(const auto &rec : proposed)
-        append_dns_rr(packet, rec.owner, rec.rtype, probe_authority_ttl, rec.rdata);
+    {
+        if(append_dns_rr(packet, rec.owner, rec.rtype, probe_authority_ttl, rec.rdata))
+            ++written;
+    }
+    set_nscount(packet, written);
     return packet;
 }
 

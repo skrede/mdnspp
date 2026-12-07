@@ -1,4 +1,5 @@
 #include "fixture.h"
+#include "retirement_support.h"
 
 #include "mdnspp/detail/nic_group_retirement.h"
 
@@ -9,8 +10,6 @@
 #include <thread>
 #include <cstdint>
 #include <utility>
-#include <string_view>
-#include <system_error>
 
 namespace {
 
@@ -48,13 +47,6 @@ struct executor_thread_scope
     executor_thread_scope(const executor_thread_scope &) = delete;
     executor_thread_scope &operator=(const executor_thread_scope &) = delete;
 };
-
-service_options holding(std::shared_ptr<int32_t> token)
-{
-    service_options opts;
-    opts.on_error = [token = std::move(token)](std::error_code, std::string_view) {};
-    return opts;
-}
 
 struct live_server
 {

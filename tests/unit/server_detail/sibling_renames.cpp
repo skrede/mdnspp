@@ -140,7 +140,8 @@ TEST_CASE("a rename stays while a member that held the old name has not adopted 
     CHECK(members.joined_name() == name_of("svc-1").str());
 }
 
-TEST_CASE("a member back on the old name still finds the rename while another member has not adopted it", "[sibling_renames]")
+TEST_CASE("a member back on the old name still finds the rename while another member has not adopted it",
+          "[sibling_renames]")
 {
     pair_of_members members;
 

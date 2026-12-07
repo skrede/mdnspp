@@ -1,4 +1,5 @@
 #include "fixture.h"
+#include "retirement_support.h"
 
 #include "mdnspp/detail/server_lifecycle.h"
 #include "mdnspp/detail/nic_group_retirement.h"
@@ -9,19 +10,11 @@
 #include <thread>
 #include <cstdint>
 #include <utility>
-#include <string_view>
 #include <system_error>
 
 namespace {
 
 using retirement = detail::retired_servers<inproc_test_policy>;
-
-service_options holding(std::shared_ptr<int32_t> token)
-{
-    service_options opts;
-    opts.on_error = [token = std::move(token)](std::error_code, std::string_view) {};
-    return opts;
-}
 
 struct tracked_server
 {

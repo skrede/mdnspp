@@ -9,17 +9,14 @@
 #include <string>
 #include <cstdint>
 
-using namespace mdnspp;
-using namespace mdnspp::detail;
-
-inline dns_name name_of(const std::string &label)
+inline mdnspp::dns_name name_of(const std::string &label)
 {
-    return dns_name{label + "._test._tcp.local."};
+    return mdnspp::dns_name{label + "._test._tcp.local."};
 }
 
-inline service_info info_hosted(const std::string &label, const std::string &host)
+inline mdnspp::service_info info_hosted(const std::string &label, const std::string &host)
 {
-    service_info info;
+    mdnspp::service_info info;
     info.service_name = name_of(label);
     info.service_type = "_test._tcp.local.";
     info.hostname = host;
@@ -27,7 +24,7 @@ inline service_info info_hosted(const std::string &label, const std::string &hos
     return info;
 }
 
-inline service_info info_named(const std::string &label)
+inline mdnspp::service_info info_named(const std::string &label)
 {
     return info_hosted(label, "host.local.");
 }
@@ -50,12 +47,12 @@ struct pair_of_members
 
     std::string joined_name()
     {
-        service_info late = info_named("svc");
+        mdnspp::service_info late = info_named("svc");
         registry.apply_renames(registry.join(0), late);
         return late.service_name.str();
     }
 
-    sibling_records registry;
+    mdnspp::detail::sibling_records registry;
     uint64_t first;
     uint64_t second;
 };

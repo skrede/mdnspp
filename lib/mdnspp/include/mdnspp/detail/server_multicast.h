@@ -5,6 +5,8 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_records.h"
+#include "mdnspp/detail/response_packer.h"
 #include "mdnspp/detail/server_identity.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
@@ -109,9 +111,7 @@ public:
     {
         if(!m_ctx.opts.send_goodbye)
             return;
-        auto goodbye = build_withdrawal(m_ctx.announced);
-        if(!goodbye.empty())
-            m_ctx.send_to(response_mode::multicast, {}, goodbye, "goodbye send");
+        send_withdrawal(m_ctx, m_ctx.announced, "goodbye send");
     }
 
 private:
@@ -134,19 +134,26 @@ private:
         send_plan(plan);
     }
 
+    std::vector<mdns_record_variant> sendable_records() const
+    {
+        std::vector<mdns_record_variant> records;
+        const packed_response all = pack_burst(service_records(m_ctx.info, m_ctx.opts), {}, response_header_options{});
+        for(const auto &packet : all.packets)
+        {
+            for(auto &rec : parse_answer_records(packet))
+                records.push_back(std::move(rec));
+        }
+        return records;
+    }
+
     // RFC 6762 section 7.4: a record type another responder multicast with a TTL at least ours is dropped.
     void apply_duplicate_suppression(answer_plan &plan)
     {
         if(m_suppression.empty())
             return;
 
-        auto candidate_pkt = build_dns_response(m_ctx.info, dns_type::any, m_ctx.opts);
-        std::vector<mdns_record_variant> candidates;
-        walk_dns_frame(std::span<const std::byte>(candidate_pkt.data(), candidate_pkt.size()), endpoint{},
-                       [&](mdns_record_variant rv) { candidates.push_back(std::move(rv)); });
-
         suppression_mask mask;
-        for(const auto &rec : candidates)
+        for(const auto &rec : sendable_records())
         {
             uint32_t our_ttl = std::visit([](const auto &r) { return r.ttl; }, rec);
             if(m_suppression.is_suppressed(rec, our_ttl))

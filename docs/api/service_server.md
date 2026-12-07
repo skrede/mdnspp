@@ -179,6 +179,8 @@ A set of unique records (SRV, TXT, A, AAAA under one name) stays whole in one pa
 
 The TC bit is never set on a multicast or QU response (RFC 6762 section 18.5). A legacy unicast reply cannot be split: it is one packet that repeats the question, takes whole record sets in order while they fit 1452 bytes including the question, and sets TC when any record set was left out.
 
+Announcements and goodbyes are packed the same way. Each announcement round is one burst: the PTR, SRV, TXT and address records, the subtype PTRs when `announce_subtypes` is set and the service type enumeration PTR when `respond_to_meta_queries` is set all travel together in the Answer section, in one packet when they fit and in several sent back to back when they do not. The stop goodbye and the goodbye for a changed identity are bursts of TTL 0 records in the same way, and every announced record is withdrawn exactly once; the enumeration PTR is never withdrawn.
+
 ### Error reporting
 
 Fire-and-forget send failures (probe, announce, response, goodbye sends) and address encoding errors are reported through the `service_options::on_error` field:

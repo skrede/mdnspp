@@ -6,6 +6,7 @@
 #include "mdnspp/detail/qu_history.h"
 #include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/address_encode.h"
+#include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/transport_traits.h"
 #include "mdnspp/detail/interface_resolve.h"
 #include "mdnspp/detail/server_own_history.h"
@@ -156,7 +157,7 @@ public:
     probe_announce_state pa_state;
     sibling_membership siblings;
     announced_history<policy_clock_t<P>> own_history;
-    std::vector<announced_record> announced;
+    std::vector<server_record> announced;
     const mdns_options &mdns_opts;
 
 private:

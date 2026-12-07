@@ -4,13 +4,17 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/dns_service_records.h"
+#include "mdnspp/detail/server_meta_response.h"
 
+#include "mdnspp/dns_name.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
 #include <vector>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
+#include <algorithm>
 
 namespace mdnspp::detail {
 
@@ -24,6 +28,14 @@ struct server_record
 
     bool operator==(const server_record &) const = default;
 };
+
+inline bool same_name_bytes(const std::vector<std::byte> &a, const std::vector<std::byte> &b)
+{
+    return std::ranges::equal(a, b, [](std::byte x, std::byte y)
+    {
+        return dns_name::ascii_fold(static_cast<char>(x)) == dns_name::ascii_fold(static_cast<char>(y));
+    });
+}
 
 inline void add_address_records(std::vector<server_record> &records, const service_wire_records &w,
                                 const service_options &opts)
@@ -50,6 +62,28 @@ inline std::vector<server_record> service_records(const service_info &info, cons
     if(!w.valid)
         return {};
     return service_records(w, opts);
+}
+
+inline void add_subtype_records(std::vector<server_record> &records, const service_info &info,
+                                const service_wire_records &w, const service_options &opts)
+{
+    for(const auto &label : info.subtypes)
+    {
+        auto owner = encode_dns_name(subtype_owner_name(label, info));
+        if(owner.has_value())
+            records.push_back(
+                {std::move(*owner), dns_type::ptr, w.rdata_ptr, wire_ttl(opts.fallback_record_ttl), true});
+    }
+}
+
+inline void add_enumeration_record(std::vector<server_record> &records, const service_info &info,
+                                   const service_options &opts)
+{
+    auto owner = encode_dns_name(meta_query_name);
+    auto rdata = encode_dns_name(info.service_type);
+    if(owner.has_value() && rdata.has_value())
+        records.push_back(
+            {std::move(*owner), dns_type::ptr, std::move(*rdata), wire_ttl(opts.fallback_record_ttl), true});
 }
 
 }

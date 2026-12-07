@@ -87,6 +87,11 @@ Unit tests cover:
   server_response_split_test for multicast, QU and legacy replies to a large TXT
   record and the oversize report, server_record_counts_test for header counts that
   equal the records a packet holds)
+- Announcements and goodbyes as bounded bursts (tests/unit/server/:
+  server_announce_burst_test for the records of an announcement round, large and small,
+  with the subtype and enumeration PTRs; server_goodbye_burst_test for the stop and
+  identity goodbyes of a large service and duplicate answer suppression across the
+  packets of a burst)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

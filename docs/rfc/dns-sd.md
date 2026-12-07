@@ -94,7 +94,7 @@ See also: [examples/service_discovery/](../../examples/service_discovery/)
 |--------|--------|-------|
 | Implemented | Service type enumeration (section 9) | `async_enumerate_types()` via `_services._dns-sd._udp.local.` |
 | Implemented | Subtype queries (section 7.1) | `async_discover_subtype()` constructs `_sub._service._tcp.local.` queries |
-| Implemented | Server-side meta-query response | `respond_to_meta_queries` in `service_options` (default: `true`) |
+| Implemented | Server-side meta-query response | `respond_to_meta_queries` in `service_options` (default: `true`); the enumeration PTR is also announced together with the service records |
 | Implemented | Subtype PTR records in announcements | Opt-in via `announce_subtypes` in `service_options` |
 | Implemented | Resolving an instance name (section 5) | One derivation shared by `service_monitor`, `aggregate()` and `async_browse`: SRV anchor by priority and weight, addresses of the anchor target, one TXT record; the same records give the same result in any order within one packet or one snapshot; across packets the monitor follows arrival time |
 | Implemented | Resolving a saved instance name (sections 4.2 and 5) | `query_service_instance()` asks for the SRV and TXT records of the name and needs no PTR |

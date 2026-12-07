@@ -1,7 +1,6 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_OWN_HISTORY_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_OWN_HISTORY_H
 
-#include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/server_record_match.h"
 
 #include "mdnspp/records.h"
@@ -9,22 +8,9 @@
 
 #include <deque>
 #include <chrono>
-#include <vector>
-#include <cstddef>
-#include <utility>
 #include <algorithm>
 
 namespace mdnspp::detail {
-
-struct announced_record
-{
-    std::vector<std::byte> owner;
-    dns_type rtype;
-    std::vector<std::byte> rdata;
-    bool shared;
-
-    bool operator==(const announced_record &) const = default;
-};
 
 // Identities a server announced recently: an announcement of the identity before an update can still arrive,
 // looped back or delayed by the network, and is then no conflict.

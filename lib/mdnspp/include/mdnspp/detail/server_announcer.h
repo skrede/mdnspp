@@ -2,18 +2,18 @@
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_ANNOUNCER_H
 
 #include "mdnspp/detail/compat.h"
-#include "mdnspp/detail/dns_enums.h"
-#include "mdnspp/detail/dns_write.h"
-#include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_records.h"
+#include "mdnspp/detail/response_packer.h"
 #include "mdnspp/detail/server_identity.h"
 #include "mdnspp/detail/server_multicast.h"
-#include "mdnspp/detail/server_meta_response.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
 #include "mdnspp/policy.h"
+#include "mdnspp/service_info.h"
+#include "mdnspp/service_options.h"
 
-#include <cstdint>
+#include <vector>
 #include <utility>
 #include <system_error>
 
@@ -21,6 +21,14 @@ namespace mdnspp::detail {
 
 // The announcement bursts of RFC 6762 sections 8.3 and 8.4 on the response timer. live_cb follows the
 // last announcement after probing.
+inline std::vector<server_record> announcement_records(const service_info &info, const service_options &opts)
+{
+    std::vector<server_record> records = identity_records(info, opts);
+    if(opts.respond_to_meta_queries)
+        add_enumeration_record(records, info, opts);
+    return records;
+}
+
 template <policy_like P>
 class server_announcer
 {
@@ -92,33 +100,16 @@ private:
     void send_announcement()
     {
         m_ctx.validate_addresses();
-        auto response = build_dns_response(m_ctx.info, dns_type::any, m_ctx.opts);
-        if(!response.empty())
-        {
-            m_multicast.send_stamped(response, "announcement send");
-            m_ctx.own_history.record(m_ctx.info);
-            m_ctx.announced = identity_records(m_ctx.info, m_ctx.opts);
-        }
-        send_enumeration_announcements();
-    }
-
-    void send_enumeration_announcements()
-    {
-        uint32_t ttl = wire_ttl(m_ctx.opts.fallback_record_ttl);
-        if(m_ctx.opts.respond_to_meta_queries)
-        {
-            auto pkt = build_meta_query_response(m_ctx.info, ttl);
-            if(!pkt.empty())
-                m_ctx.send_to(response_mode::multicast, {}, pkt, "announcement send");
-        }
-        if(!m_ctx.opts.announce_subtypes)
+        const std::vector<server_record> records = announcement_records(m_ctx.info, m_ctx.opts);
+        const packed_response burst = pack_burst(records, {}, response_header_options{});
+        for(const auto &packet : burst.packets)
+            m_multicast.send_stamped(packet, "announcement send");
+        m_ctx.report_oversize(burst.oversize);
+        std::vector<server_record> identity = identity_records(m_ctx.info, m_ctx.opts);
+        if(identity.empty())
             return;
-        for(const auto &sub : m_ctx.info.subtypes)
-        {
-            auto pkt = build_subtype_response(sub, m_ctx.info, ttl);
-            if(!pkt.empty())
-                m_ctx.send_to(response_mode::multicast, {}, pkt, "announcement send");
-        }
+        m_ctx.own_history.record(m_ctx.info);
+        m_ctx.announced = std::move(identity);
     }
 };
 

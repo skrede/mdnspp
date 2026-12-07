@@ -60,7 +60,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Goodbye packet (TTL=0) on shutdown | Sent when `send_goodbye = true` (default) |
 | Implemented | Goodbyes for the records an identity change removes | Sent by `update_service_info()` and an accepted conflict rename, whatever `send_goodbye` says |
 | Implemented | Stop goodbye covers the last announcement | The type PTR, SRV, TXT, the owned A/AAAA and, with `announce_subtypes`, the subtype PTRs; nothing when nothing was announced. Also sent while re-probing after a live conflict or a renaming update |
-| Implemented | Best-effort send on the executor | Built and sent by the teardown that `stop()` posts; single multicast UDP packet |
+| Implemented | Best-effort send on the executor | Built and sent by the teardown that `stop()` posts; one multicast UDP packet, or several back to back when the records do not fit one |
 | Implemented | Cache-side goodbye handling | `record_cache` shortens a cached record to at most `goodbye_grace` (default 1 s), never lengthens it, creates nothing and never flushes |
 | Implemented | Goodbye flag on the cached entry | `cache_entry::goodbye` is true from the goodbye until a positive record of the same identity clears it |
 | Implemented | Monitor loss follows the PTR goodbye | `service_monitor` reports `on_lost(goodbye)` once the PTR's grace has passed; an SRV goodbye alone is an SRV-removed update |
@@ -72,9 +72,12 @@ See also: [examples/service_server/](../../examples/service_server/)
 When `stop()` is called on a `service_server` and the `send_goodbye` option is
 `true`, the server sends the records of its last announcement with TTL set to 0:
 the service type PTR, SRV, TXT, the A and AAAA records of a host the server owns
-and, with `announce_subtypes`, the subtype PTRs. This is a single multicast UDP
-packet sent to the configured multicast group before the receive loop is torn
-down.
+and, with `announce_subtypes`, the subtype PTRs. They are sent to the configured
+multicast group before the receive loop is torn down, in one multicast UDP packet
+when they fit. A goodbye that does not fit one packet (a large TXT record, for
+example) is sent as several packets back to back, each holding at most 1452 bytes
+of DNS payload unless it carries a single larger record, and every record is
+withdrawn exactly once.
 
 A TTL of 0 tells mDNS caches on the network that the associated records are
 about to become invalid, so they drop them a second later.

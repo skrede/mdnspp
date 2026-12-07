@@ -28,6 +28,5 @@ Keep `announce_subtypes = false` (the default) when:
 
 ## Danger
 
-- **Enabling with many subtypes increases the announcement packet count and size.** Each subtype adds one PTR record to every announcement packet.
-- If announcement packets grow large enough (beyond `mdns_options::max_query_payload`), they may be fragmented. Keep the total subtype count small.
+- **Enabling with many subtypes increases the announcement size.** Each subtype adds one PTR record to every announcement round; the subtype PTRs travel in the same packet as the service records, and a round that outgrows one packet is sent as several packets of at most 1452 bytes each. Keep the total subtype count small.
 - Subtype records are always answered in response to direct queries regardless of this flag; `announce_subtypes` controls only unsolicited proactive announcements.

@@ -107,7 +107,9 @@ inline bool ptr_answer_matches(std::span<const std::byte> data, const dns_name &
 {
     if(name == info.service_type && ka.ttl >= th.ptr)
     {
-        auto target = read_dns_name(data, ka.rdata_offset);
+        // The name must end inside this record's RDATA, so a short RDATA cannot borrow the next record's owner.
+        auto record = data.first(ka.rdata_offset + ka.rdlength);
+        auto target = read_dns_name(record, ka.rdata_offset);
         return target.has_value() && dns_name{*target} == info.service_name;
     }
     return false;
@@ -122,7 +124,8 @@ inline bool srv_answer_matches(std::span<const std::byte> data, const dns_name &
         uint16_t prio = read_u16_be(rdata);
         uint16_t weight = read_u16_be(rdata + 2);
         uint16_t port = read_u16_be(rdata + 4);
-        auto target = read_dns_name(data, ka.rdata_offset + 6);
+        auto record = data.first(ka.rdata_offset + ka.rdlength);
+        auto target = read_dns_name(record, ka.rdata_offset + 6);
         return prio == info.priority && weight == info.weight && port == info.port
             && target.has_value() && dns_name{*target} == info.hostname;
     }

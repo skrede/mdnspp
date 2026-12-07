@@ -82,6 +82,9 @@ matching owner name, type, class, and rdata (byte-exact for SRV/A/AAAA/TXT;
 for PTR, the rdata target must equal the service instance name). A querier
 holding stale rdata — for example an SRV with an old port — therefore still
 receives the correct answer.
+A PTR or SRV known answer suppresses only when its target name lies wholly
+inside its own RDATA: a name that would run past the end of the record, into
+the next record of the packet, does not suppress.
 
 In addition, the known answer's TTL must be at least
 `mdns_options::ka_suppression_fraction` (default 0.5, the RFC's half-TTL

@@ -1,0 +1,2 @@
+make_subdir_test(server_known_answer_rdata_test server/known_answer_rdata.cpp)
+make_subdir_test(server_known_answer_bounds_test server_detail/known_answer_bounds.cpp)

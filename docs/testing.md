@@ -73,7 +73,8 @@ Unit tests cover:
   held and by the order's moves on refresh, goodbye and cache-flush
   (cache_evict_cost_test)
 - Known-answer suppression and record ownership (tests/unit/server_detail/:
-  server_known_answer_test, server_record_match_test)
+  server_known_answer_test, server_known_answer_bounds_test,
+  server_record_match_test; tests/unit/server/: server_known_answer_rdata_test)
 - Truncated-query handling of the service server (server_query_tc_test, and the
   server_tc_*_test family in tests/unit/server/ and tests/unit/server_detail/)
 - Query deduplication and response aggregation (tests/unit/server_detail/:

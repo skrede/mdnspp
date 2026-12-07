@@ -109,6 +109,12 @@ Unit tests cover:
   answers and another responder's multicast of the enumeration and subtype PTRs,
   direct and through TC continuations; tests/unit/server_detail/:
   server_known_answer_enumeration_test for the known-answer matching of both owners)
+- QU routing by the per-record multicast history (tests/unit/server/:
+  server_qu_history_test for the unicast or multicast route by quarter of each
+  record's own TTL, the split of one query, the boundary, the enumeration and subtype
+  PTRs and unicast answers that stamp nothing; tests/unit/server_detail/:
+  server_multicast_history_test for the history's keys, boundary, pruning and the
+  erase on goodbye)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

@@ -102,9 +102,7 @@ private:
         m_ctx.validate_addresses();
         const std::vector<server_record> records = announcement_records(m_ctx.info, m_ctx.opts);
         const packed_response burst = pack_burst(records, {}, response_header_options{});
-        for(const auto &packet : burst.packets)
-            m_multicast.send_stamped(packet, "announcement send");
-        m_ctx.report_oversize(burst.oversize);
+        m_multicast.send_burst(burst, "announcement send");
         std::vector<server_record> identity = identity_records(m_ctx.info, m_ctx.opts);
         if(identity.empty())
             return;

@@ -12,7 +12,6 @@
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
-#include <chrono>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -130,29 +129,6 @@ inline packed_response build_answer_packets(const service_info &info, const answ
     if(hdr.include_nsec)
         add_planned_nsec(additionals, plan, w, info, opts);
     return single ? pack_single(answers, additionals, hdr) : pack_burst(answers, additionals, hdr);
-}
-
-// The QU quarter-TTL rule (RFC 6762 section 5.4) uses the smallest TTL a plan would send.
-inline std::chrono::seconds min_planned_ttl(const answer_plan &plan, const service_options &opts)
-{
-    auto min_ttl = (std::chrono::seconds::max)();
-    if(plan.ptr)  min_ttl = (std::min)(min_ttl, opts.ptr_ttl);
-    if(plan.srv)  min_ttl = (std::min)(min_ttl, opts.srv_ttl);
-    if(plan.txt)  min_ttl = (std::min)(min_ttl, opts.txt_ttl);
-    if(plan.a)    min_ttl = (std::min)(min_ttl, opts.a_ttl);
-    if(plan.aaaa) min_ttl = (std::min)(min_ttl, opts.aaaa_ttl);
-    if(plan.meta || !plan.subtypes.empty()) min_ttl = (std::min)(min_ttl, opts.fallback_record_ttl);
-    if(min_ttl == (std::chrono::seconds::max)())
-        min_ttl = opts.fallback_record_ttl;
-    return min_ttl;
-}
-
-// RFC 6762 section 5.4: a QU question is still answered by multicast when the record was not multicast within the
-// last quarter of its TTL, so passive listeners and new joiners see it.
-template <typename TimePoint>
-inline bool qu_requires_multicast(TimePoint last_multicast, TimePoint now, std::chrono::seconds min_ttl)
-{
-    return (now - last_multicast) > min_ttl / 4;
 }
 
 }

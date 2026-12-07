@@ -46,7 +46,7 @@ automatically for every incoming query.
 |--------|--------|-------|
 | Implemented | QU bit detection | Reads the top bit of QCLASS in incoming questions |
 | Implemented | Unicast response routing | QU queries receive a unicast response to the sender |
-| Implemented | Quarter-TTL multicast rule (§5.4) | A QU question is answered via multicast instead when the records have not been multicast within the last quarter of their TTL |
+| Implemented | Quarter-TTL multicast rule (§5.4) | Each answer record is judged by its own TTL: one not multicast within the last quarter of that TTL is answered via multicast instead |
 | Implemented | Multicast response routing | QM queries receive a multicast response |
 | Implemented | Probe QU queries | Outgoing probes use QU to reduce multicast load during probing; servers in a `nic_group` probe with QM (§15.1) |
 | Implemented | Unicast response acceptance (§6) | A unicast response is accepted only if it answers a QU question this peer sent within `qu_response_window` |
@@ -75,13 +75,17 @@ This is appropriate for queries that seek all responders, not just one.
 ### Response routing rules (RFC 6762 §5.4, §6)
 
 When a `service_server` receives a query:
-- If the QU bit is set and the planned records have been multicast within the
-  last quarter of their TTL, the response is sent unicast to the querier's
-  address and port.
-- If the QU bit is set but the records have NOT been multicast within the
-  last quarter of their TTL (computed from the smallest TTL among the planned
-  record types), the response is multicast instead, so passive listeners and
-  new joiners on the segment also see the record (§5.4).
+- If the QU bit is set, each answer record is decided by its own history: a record
+  multicast within the last quarter of its own TTL goes by unicast to the querier's
+  address and port; a record not multicast that recently, or never, is multicast, so
+  passive listeners and new joiners on the segment also see it (§5.4). One query may
+  therefore be answered partly by unicast and partly by multicast.
+- The history is kept per server, which is per interface (each `nic_group` member
+  has its own). It covers the records of the instance, the service type
+  enumeration PTR and the subtype PTRs (all with `fallback_record_ttl`), and the
+  negative answers. A multicast response or announcement counts as a multicast of
+  every record it carried; a unicast answer counts as nothing, and a goodbye clears
+  the history of the records it withdraws.
 - If the QU bit is clear (QM query), the response is multicast to `224.0.0.251:5353`
   (IPv4) or `[ff02::fb]:5353` (IPv6).
 

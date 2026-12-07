@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_frame.h"
+#include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/response_packer.h"
@@ -19,11 +20,9 @@
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
-#include <span>
 #include <chrono>
 #include <random>
 #include <vector>
-#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <variant>
@@ -35,18 +34,13 @@ namespace mdnspp::detail {
 template <policy_like P>
 class server_multicast
 {
-    using clock_type = std::chrono::steady_clock;
-
 public:
     explicit server_multicast(server_context<P> &ctx)
         : m_ctx(ctx)
         , m_pending()
-        , m_last_multicast()
         , m_suppression()
     {
     }
-
-    clock_type::time_point last_multicast() const noexcept { return m_last_multicast; }
 
     bool pending() const noexcept { return m_pending.armed; }
 
@@ -92,16 +86,18 @@ public:
 
     void send_plan(const answer_plan &plan)
     {
-        const packed_response response = build_answer_packets(m_ctx.info, plan, m_ctx.opts);
-        for(const auto &packet : response.packets)
-            send_stamped(packet, "response send");
-        m_ctx.report_oversize(response.oversize);
+        send_burst(build_answer_packets(m_ctx.info, plan, m_ctx.opts), "response send");
     }
 
-    void send_stamped(std::span<const std::byte> packet, std::string_view context)
+    void send_burst(const packed_response &burst, std::string_view context)
     {
-        m_ctx.send_to(response_mode::multicast, {}, packet, context);
-        m_last_multicast = clock_type::now();
+        for(const auto &packet : burst.packets)
+            m_ctx.send_to(response_mode::multicast, {}, packet, context);
+        const auto now = policy_clock_t<P>::now();
+        m_ctx.multicasts.prune(now);
+        for(const server_record &record : burst.placed)
+            m_ctx.multicasts.stamp(record, now);
+        m_ctx.report_oversize(burst.oversize);
     }
 
     // RFC 6762 section 10.1: withdraws the records of the last announcement, which peers may still cache; nothing
@@ -116,7 +112,6 @@ public:
 private:
     server_context<P> &m_ctx;
     pending_response m_pending;
-    clock_type::time_point m_last_multicast;
     duplicate_suppression_state m_suppression;
 
     void fire_pending_response()

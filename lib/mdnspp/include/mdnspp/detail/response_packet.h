@@ -36,6 +36,7 @@ struct packed_response
 {
     std::vector<std::vector<std::byte>> packets;
     uint32_t oversize;
+    std::vector<server_record> placed;
 };
 
 using record_unit = std::span<const server_record>;
@@ -94,6 +95,8 @@ public:
 
     const response_header_options &header() const { return m_hdr; }
 
+    const std::vector<server_record> &placed() const { return m_placed; }
+
     std::size_t size() const { return fixed_bytes(m_hdr) + m_answers.size() + m_additionals.size(); }
 
     void add_answers(record_unit unit)
@@ -126,14 +129,23 @@ private:
     const response_header_options &m_hdr;
     std::vector<std::byte> m_answers;
     std::vector<std::byte> m_additionals;
+    std::vector<server_record> m_placed;
 
     void write(const server_record &record, std::vector<std::byte> &section, uint16_t &count)
     {
         const uint32_t ttl = (std::min)(record.ttl, m_hdr.ttl_cap);
-        if(append_dns_rr(section, record.owner, record.rtype, ttl, record.rdata, !record.shared && m_hdr.cache_flush))
-            ++count;
+        if(!append_dns_rr(section, record.owner, record.rtype, ttl, record.rdata, !record.shared && m_hdr.cache_flush))
+            return;
+        ++count;
+        m_placed.push_back(record);
     }
 };
+
+inline void append_body(packed_response &out, const packet_body &body, uint16_t flags)
+{
+    out.packets.push_back(body.assemble(flags));
+    out.placed.insert(out.placed.end(), body.placed().begin(), body.placed().end());
+}
 
 }
 

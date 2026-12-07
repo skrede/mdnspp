@@ -104,7 +104,7 @@ TEST_CASE("every subtype question of one query is answered", "[server_enumeratio
 
 TEST_CASE("a QU subtype query is answered by unicast", "[server_enumeration_path]")
 {
-    server_fixture f{with_subtypes({"_printer"})};
+    server_fixture f{with_subtypes({"_printer"}), service_options{.announce_subtypes = true}};
     live(f);
 
     f.inject(asker(), build_dns_query(printer_name, dns_type::ptr, response_mode::unicast));

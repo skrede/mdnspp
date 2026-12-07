@@ -68,6 +68,8 @@ void send_withdrawal(server_context<P> &ctx, const std::vector<server_record> &r
     const packed_response withdrawal = withdrawal_packets(records);
     for(const auto &packet : withdrawal.packets)
         ctx.send_to(response_mode::multicast, {}, packet, context);
+    for(const server_record &record : records)
+        ctx.multicasts.erase(record);
     ctx.report_oversize(withdrawal.oversize);
 }
 

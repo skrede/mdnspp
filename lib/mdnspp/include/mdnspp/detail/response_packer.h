@@ -40,7 +40,7 @@ public:
         for(const packet_body &body : m_bodies)
         {
             if(!body.empty())
-                out.packets.push_back(body.assemble(response_flags));
+                append_body(out, body, response_flags);
         }
         return out;
     }
@@ -146,8 +146,7 @@ inline packed_response pack_single(std::span<const server_record> answers,
     const bool answers_taken = take_answers(body, answers, out.oversize);
     const bool additionals_taken = take_additionals(body, additionals);
     if(!body.empty())
-        out.packets.push_back(
-            body.assemble(answers_taken && additionals_taken ? response_flags : response_flags_truncated));
+        append_body(out, body, answers_taken && additionals_taken ? response_flags : response_flags_truncated);
     return out;
 }
 

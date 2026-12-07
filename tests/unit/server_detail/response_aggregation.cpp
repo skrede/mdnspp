@@ -55,27 +55,6 @@ TEST_CASE("apply_suppression clears suppressed record types but never NSEC", "[s
     CHECK(plan.nsec_hostname);
 }
 
-TEST_CASE("min_planned_ttl and qu_requires_multicast", "[server_response_aggregation][qu]")
-{
-    service_options opts;
-    opts.ptr_ttl = std::chrono::seconds{4500};
-    opts.srv_ttl = std::chrono::seconds{120};
-
-    answer_plan plan;
-    plan.ptr = true;
-    plan.srv = true;
-    CHECK(min_planned_ttl(plan, opts) == std::chrono::seconds{120});
-
-    using tp = std::chrono::steady_clock::time_point;
-    tp epoch{};
-
-    // Multicast 10 s ago with a 120 s TTL: within the last quarter (30 s) -> unicast OK.
-    CHECK_FALSE(qu_requires_multicast(epoch, epoch + std::chrono::seconds{10}, std::chrono::seconds{120}));
-
-    // Multicast 31 s ago: outside the quarter -> must multicast (RFC 6762 section 5.4).
-    CHECK(qu_requires_multicast(epoch, epoch + std::chrono::seconds{31}, std::chrono::seconds{120}));
-}
-
 namespace {
 
 std::vector<std::byte> only_packet(const answer_plan &plan, const service_options &opts)
@@ -122,7 +101,6 @@ TEST_CASE("enumeration and subtype answers use the fallback record TTL", "[serve
     REQUIRE(rrs.size() >= 2);
     CHECK(rrs[0].ttl == 600);
     CHECK(rrs[1].ttl == 600);
-    CHECK(min_planned_ttl(plan, opts) == std::chrono::seconds{600});
 }
 
 TEST_CASE("merging plans unions the subtype labels without duplicates", "[server_response_aggregation]")

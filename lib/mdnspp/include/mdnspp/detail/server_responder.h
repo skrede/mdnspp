@@ -4,7 +4,9 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/server_nsec.h"
+#include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_qu_split.h"
 #include "mdnspp/detail/server_multicast.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_query_match.h"
@@ -16,7 +18,6 @@
 #include "mdnspp/endpoint.h"
 
 #include <span>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -26,8 +27,6 @@ namespace mdnspp::detail {
 template <policy_like P>
 class server_responder
 {
-    using clock_type = std::chrono::steady_clock;
-
 public:
     server_responder(server_context<P> &ctx, server_multicast<P> &multicast)
         : m_ctx(ctx)
@@ -81,7 +80,9 @@ private:
         drop_group_hostname_nsec(plan, m_ctx.info, m_ctx.siblings.in_group());
         if(m_ctx.opts.suppress_known_answers)
             apply_suppression(plan, suppression);
-        if(plan.empty() || send_unicast(qmr, plan, sender))
+        if(qmr.mode == response_mode::unicast)
+            plan = answer_recent_by_unicast(plan, sender);
+        if(plan.empty())
             return;
 
         // RFC 6762 section 6: responses carrying only unique, probe-verified records may go immediately;
@@ -94,16 +95,15 @@ private:
         m_multicast.schedule(plan);
     }
 
-    // RFC 6762 section 5.4: a QU question is answered via multicast instead when the records have not been
-    // multicast within the last quarter of their TTL. Returns whether the question was answered by unicast.
-    bool send_unicast(const query_match_result &qmr, const answer_plan &plan, const endpoint &sender)
+    // RFC 6762 section 5.4: the RRsets multicast within the last quarter of their TTL go to the querier; the rest
+    // is returned for the multicast path.
+    answer_plan answer_recent_by_unicast(const answer_plan &plan, const endpoint &sender)
     {
-        if(qmr.mode != response_mode::unicast
-           || qu_requires_multicast(m_multicast.last_multicast(), clock_type::now(),
-                                    min_planned_ttl(plan, m_ctx.opts)))
-            return false;
-        send_packets(build_answer_packets(m_ctx.info, plan, m_ctx.opts), sender, "response send");
-        return true;
+        const qu_split split = split_by_history(plan, m_ctx.multicasts, policy_clock_t<P>::now(), m_ctx.info,
+                                                m_ctx.opts);
+        if(!split.recent.empty())
+            send_packets(build_answer_packets(m_ctx.info, split.recent, m_ctx.opts), sender, "response send");
+        return split.rest;
     }
 
     void send_packets(const packed_response &response, const endpoint &sender, std::string_view context)

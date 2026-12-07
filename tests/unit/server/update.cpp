@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <utility>
 
@@ -44,6 +45,8 @@ void delayed_response_sections(server_fixture &f)
     AND_WHEN("the delay timer fires")
     {
         auto sent_before = f.sent().size();
+        // The burst multicast the PTR a moment ago, so the response waits out the one-second limit.
+        mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
         f.server.delay_timer().fire();
 
         THEN("the delayed response still goes out")

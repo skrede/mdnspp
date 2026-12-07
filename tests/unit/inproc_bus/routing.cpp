@@ -65,6 +65,7 @@ TEST_CASE("Observer captures all traffic", "[inproc][routing]")
                                              "observed.local.", 9000));
     server.async_start();
     check_ceremony_records(h, captured);
+    h.advance(past_multicast_limit);
 
     std::size_t query_response_count = 0;
     live_observer obs2{h, record_counter(query_response_count)};
@@ -92,6 +93,7 @@ TEST_CASE("Multiple services and types routing", "[inproc][routing]")
     server_b.async_start();
     // advance_to_live steps the shared clock, so both servers go live together.
     h.advance_to_live(server_a);
+    h.advance(past_multicast_limit);
     h.executor.drain();
 
     service_events http;

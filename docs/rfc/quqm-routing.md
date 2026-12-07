@@ -86,6 +86,11 @@ When a `service_server` receives a query:
   negative answers. A multicast response or announcement counts as a multicast of
   every record it carried; a unicast answer counts as nothing, and a goodbye clears
   the history of the records it withdraws.
+- A probe (a query with a non-empty Authority section) with the QU bit set is always
+  answered by unicast, whatever the history says: "In the case of answering a probe
+  question (Section 8.1) with the unicast-response bit set, the responder should
+  always generate the requested unicast response". The multicast rate limit never
+  delays a unicast answer.
 - If the QU bit is clear (QM query), the response is multicast to `224.0.0.251:5353`
   (IPv4) or `[ff02::fb]:5353` (IPv6).
 

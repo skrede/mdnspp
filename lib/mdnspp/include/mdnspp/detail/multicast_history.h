@@ -12,6 +12,7 @@
 #include <compare>
 #include <cstddef>
 #include <utility>
+#include <optional>
 
 namespace mdnspp::detail {
 
@@ -58,6 +59,16 @@ public:
     {
         const auto found = m_entries.find(key_of(record));
         return found == m_entries.end() || quarter_elapsed(found->second, now);
+    }
+
+    // RFC 6762 section 6: no multicast of a record until a second after its last one, or 250 ms after it when
+    // defending against a probe.
+    std::optional<time_point> eligible_at(const server_record &record, bool probe_defense) const
+    {
+        const auto found = m_entries.find(key_of(record));
+        if(found == m_entries.end())
+            return std::nullopt;
+        return found->second.stamp + (probe_defense ? std::chrono::milliseconds{250} : std::chrono::seconds{1});
     }
 
     void prune(time_point now)

@@ -115,6 +115,9 @@ struct service_events
     std::vector<loss_reason> reasons;
 };
 
+// A server answers right after going live as if its announcements were long ago, past the one-second multicast limit.
+inline constexpr std::chrono::milliseconds past_multicast_limit = 1000ms;
+
 struct live_server
 {
     inproc_server server;
@@ -124,6 +127,7 @@ struct live_server
     {
         server.async_start();
         h.advance_to_live(server);
+        h.advance(past_multicast_limit);
         h.executor.drain();
     }
 };

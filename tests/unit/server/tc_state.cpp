@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <string>
 #include <cstdint>
 #include <optional>
@@ -159,6 +160,7 @@ TEST_CASE("a non-rename update keeps the pending sequence and answers from the u
     CHECK(s.f.server.tc_timer().has_pending());
 
     s.f.clear_sent();
+    mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
     s.expire();
     CHECK(calls.queries.size() == 1);
     REQUIRE_FALSE(s.f.sent().empty());

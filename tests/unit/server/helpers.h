@@ -11,12 +11,14 @@
 
 #include "mdnspp/detail/dns_wire.h"
 
+#include "mdnspp/testing/test_clock.h"
 #include "mdnspp/testing/mock_policy.h"
 
 #include "support/wire_bytes.h"
 #include "support/service_responses.h"
 
 #include <span>
+#include <chrono>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -76,7 +78,8 @@ inline std::vector<std::byte> make_ptr_query(std::string_view service_type)
 }
 
 // Probing takes four timer fires: the initial delay, probes two and three, then the conflict window. The first
-// announcement needs no fire; each further one does.
+// announcement needs no fire; each further one does. The clock then moves past the one-second multicast limit, so a
+// query right after going live is answered as if the announcements were long ago.
 inline void advance_to_live(basic_service_server<mock_policy> &server, uint32_t announce_count = 2)
 {
     for(uint32_t i = 0; i < 4; ++i)
@@ -84,6 +87,8 @@ inline void advance_to_live(basic_service_server<mock_policy> &server, uint32_t 
 
     for(uint32_t i = 1; i < announce_count; ++i)
         server.timer().fire();
+
+    mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
 }
 
 inline std::vector<std::byte> make_conflict_response(const service_info &info)

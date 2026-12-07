@@ -81,7 +81,7 @@ private:
         if(m_ctx.opts.suppress_known_answers)
             apply_suppression(plan, suppression);
         if(qmr.mode == response_mode::unicast)
-            plan = answer_recent_by_unicast(plan, sender);
+            plan = answer_recent_by_unicast(plan, sender, qmr.probe);
         if(plan.empty())
             return;
 
@@ -89,18 +89,20 @@ private:
         // shared records (PTR) take the 20-120 ms random delay, as does anything merged into a pending window.
         if(!m_multicast.pending() && !plan.has_shared())
         {
-            m_multicast.send_plan(plan);
+            m_multicast.emit_or_defer(plan, qmr.probe);
             return;
         }
-        m_multicast.schedule(plan);
+        m_multicast.schedule(plan, qmr.probe);
     }
 
     // RFC 6762 section 5.4: the RRsets multicast within the last quarter of their TTL go to the querier; the rest
-    // is returned for the multicast path.
-    answer_plan answer_recent_by_unicast(const answer_plan &plan, const endpoint &sender)
+    // is returned for the multicast path. "In the case of answering a probe question (Section 8.1) with the
+    // unicast-response bit set, the responder should always generate the requested unicast response".
+    answer_plan answer_recent_by_unicast(const answer_plan &plan, const endpoint &sender, bool probe)
     {
-        const qu_split split = split_by_history(plan, m_ctx.multicasts, policy_clock_t<P>::now(), m_ctx.info,
-                                                m_ctx.opts);
+        const qu_split split = probe ? qu_split{plan, answer_plan{}}
+                                     : split_by_history(plan, m_ctx.multicasts, policy_clock_t<P>::now(), m_ctx.info,
+                                                        m_ctx.opts);
         if(!split.recent.empty())
             send_packets(build_answer_packets(m_ctx.info, split.recent, m_ctx.opts), sender, "response send");
         return split.rest;

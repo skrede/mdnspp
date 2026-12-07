@@ -39,6 +39,7 @@ struct query_match_result
     response_mode mode{response_mode::unicast};
     bool any_matched{false};
     bool meta_matched{false};
+    bool probe{false};
     std::vector<std::string> matched_subtypes;
     size_t offset_after_questions{0};
     uint16_t query_id{0};
@@ -138,6 +139,7 @@ inline query_match_result match_queries(std::span<const std::byte> data, const s
     if(data.size() < 12)
         return result;
     result.query_id = read_u16_be(data.data());
+    result.probe = read_u16_be(data.data() + 8) != 0;
     uint16_t qdcount = read_u16_be(data.data() + 4);
     if(qdcount == 0)
         return result;

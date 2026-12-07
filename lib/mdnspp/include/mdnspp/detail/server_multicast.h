@@ -5,11 +5,14 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/policy_clock.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_pending.h"
 #include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/response_packer.h"
 #include "mdnspp/detail/server_identity.h"
+#include "mdnspp/detail/server_rate_split.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
+#include "mdnspp/detail/server_duplicate_plan.h"
 #include "mdnspp/detail/server_probe_announce.h"
 #include "mdnspp/detail/server_response_aggregation.h"
 #include "mdnspp/detail/duplicate_answer_suppression.h"
@@ -26,6 +29,8 @@
 #include <cstdint>
 #include <utility>
 #include <variant>
+#include <optional>
+#include <algorithm>
 #include <string_view>
 #include <system_error>
 
@@ -34,6 +39,8 @@ namespace mdnspp::detail {
 template <policy_like P>
 class server_multicast
 {
+    using time_point = typename policy_clock_t<P>::time_point;
+
 public:
     explicit server_multicast(server_context<P> &ctx)
         : m_ctx(ctx)
@@ -64,29 +71,37 @@ public:
         }
     }
 
-    void schedule(const answer_plan &plan)
+    void schedule(const answer_plan &plan, bool probe)
     {
-        bool was_armed = m_pending.armed;
-        m_pending.merge(plan);
-        if(was_armed)
+        m_pending.merge(plan, probe);
+        if(m_pending.armed)
             return;
 
         std::uniform_int_distribution<std::chrono::milliseconds::rep> dist(m_ctx.mdns_opts.response_delay_min.count(),
                                                                            m_ctx.mdns_opts.response_delay_max.count());
-        m_ctx.delay_timer.expires_after(std::chrono::milliseconds(dist(m_ctx.rng)));
-        m_ctx.delay_timer.async_wait([this](std::error_code ec)
-        {
-            if(ec || m_ctx.stopped())
-                return;
-            if(m_ctx.pa_state.state != server_state::live)
-                return;
-            fire_pending_response();
-        });
+        m_pending.open_window(policy_clock_t<P>::now() + std::chrono::milliseconds(dist(m_ctx.rng)));
+        flush_held();
     }
 
+    // RFC 6762 section 6: a record is not multicast again on an interface within a second, so what is not yet
+    // eligible stays held and goes out, in one burst per instant, when it is.
+    void emit_or_defer(const answer_plan &plan, bool probe)
+    {
+        m_pending.hold(plan, probe);
+        flush_held();
+    }
+
+    // RFC 6762 section 6: an additional record counts as multicast too, so one multicast within the last second
+    // is left out of the response.
     void send_plan(const answer_plan &plan)
     {
-        send_burst(build_answer_packets(m_ctx.info, plan, m_ctx.opts), "response send");
+        const time_point now = policy_clock_t<P>::now();
+        const auto may_multicast = [&](const server_record &record)
+        {
+            const std::optional<time_point> at = m_ctx.multicasts.eligible_at(record, false);
+            return !at || *at <= now;
+        };
+        send_burst(build_answer_packets(m_ctx.info, plan, m_ctx.opts, {}, false, may_multicast), "response send");
     }
 
     void send_burst(const packed_response &burst, std::string_view context)
@@ -111,53 +126,46 @@ public:
 
 private:
     server_context<P> &m_ctx;
-    pending_response m_pending;
+    pending_response<policy_clock_t<P>> m_pending;
     duplicate_suppression_state m_suppression;
 
-    void fire_pending_response()
+    void on_delay_timer(std::error_code ec)
     {
-        auto plan = m_pending.plan;
-        m_pending.reset();
+        if(ec || m_ctx.stopped() || m_ctx.pa_state.state != server_state::live)
+            return;
+        if(m_pending.window_elapsed(policy_clock_t<P>::now()))
+            release_window();
+        flush_held();
+    }
 
-        apply_duplicate_suppression(plan);
+    void release_window()
+    {
+        answer_plan plan = m_pending.close_window();
+        apply_duplicate_suppression(m_ctx, m_suppression, plan);
         m_suppression.reset();
-
-        if(plan.empty())
-            return;
-
-        send_plan(plan);
+        m_pending.hold(plan, false);
     }
 
-    std::vector<mdns_record_variant> sendable_records() const
+    void flush_held()
     {
-        std::vector<server_record> candidates = service_records(m_ctx.info, m_ctx.opts);
-        add_enumeration_record(candidates, m_ctx.info, m_ctx.opts);
-        add_subtype_records(candidates, m_ctx.info, m_ctx.opts);
-
-        std::vector<mdns_record_variant> records;
-        const packed_response all = pack_burst(candidates, {}, response_header_options{});
-        for(const auto &packet : all.packets)
-        {
-            for(auto &rec : parse_answer_records(packet))
-                records.push_back(std::move(rec));
-        }
-        return records;
+        const time_point now = policy_clock_t<P>::now();
+        const rate_split<time_point> split = split_by_eligibility(m_pending.held, m_ctx.multicasts, now,
+                                                                  m_pending.probe, m_ctx.info, m_ctx.opts);
+        m_pending.retain(split.limited);
+        if(!split.ready.empty())
+            send_plan(split.ready);
+        arm_delay_timer(now, split.due);
     }
 
-    // RFC 6762 section 7.4: a record type another responder multicast with a TTL at least ours is dropped.
-    void apply_duplicate_suppression(answer_plan &plan)
+    void arm_delay_timer(time_point now, std::optional<time_point> held_due)
     {
-        if(m_suppression.empty())
+        const std::optional<time_point> due = m_pending.next_due(held_due);
+        if(!due)
             return;
 
-        suppression_mask mask;
-        for(const auto &rec : sendable_records())
-        {
-            uint32_t our_ttl = std::visit([](const auto &r) { return r.ttl; }, rec);
-            if(m_suppression.is_suppressed(rec, our_ttl))
-                mark_suppressed_record(mask, rec, m_ctx.info);
-        }
-        apply_suppression(plan, mask);
+        const auto wait = std::max(*due - now, typename time_point::duration{});
+        m_ctx.delay_timer.expires_after(std::chrono::ceil<std::chrono::milliseconds>(wait));
+        m_ctx.delay_timer.async_wait([this](std::error_code ec) { on_delay_timer(ec); });
     }
 };
 

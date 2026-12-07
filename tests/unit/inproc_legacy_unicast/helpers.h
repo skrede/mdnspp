@@ -17,6 +17,7 @@
 #include "mdnspp/detail/dns_query.h"
 
 #include <span>
+#include <chrono>
 #include <string>
 #include <cstddef>
 #include <cstdint>
@@ -70,6 +71,8 @@ inline void send_ptr_query(inproc_socket<test_clock> &client)
 
 // Sockets queue bus traffic from construction on, so the fixtures build the server, then the observer, then the
 // querying client, each after the previous one's traffic has drained.
+inline constexpr std::chrono::milliseconds past_multicast_limit{1000};
+
 struct live_server
 {
     inproc_server server;
@@ -79,6 +82,7 @@ struct live_server
     {
         server.async_start();
         h.advance_to_live(server);
+        h.advance(past_multicast_limit);
         h.executor.drain();
     }
 };

@@ -104,20 +104,27 @@ inline void add_enumeration_answers(std::vector<server_record> &answers, const a
     }
 }
 
-inline std::vector<server_record> pick_additionals(const std::vector<server_record> &records,
-                                                   const answer_plan &plan)
+struct keep_all
+{
+    bool operator()(const server_record &) const noexcept { return true; }
+};
+
+template <typename Keep>
+std::vector<server_record> pick_additionals(const std::vector<server_record> &records, const answer_plan &plan,
+                                            Keep keep)
 {
     std::vector<server_record> additionals;
     std::ranges::copy_if(records, std::back_inserter(additionals), [&](const server_record &record)
     {
-        return !answers_type(plan, record.rtype) && pulls_type(plan, record.rtype);
+        return !answers_type(plan, record.rtype) && pulls_type(plan, record.rtype) && keep(record);
     });
     return additionals;
 }
 
-inline packed_response build_answer_packets(const service_info &info, const answer_plan &plan,
-                                            const service_options &opts,
-                                            const response_header_options &hdr = {}, bool single = false)
+// Additional records are optional, so a caller may leave out those it must not send now.
+template <typename Keep = keep_all>
+packed_response build_answer_packets(const service_info &info, const answer_plan &plan, const service_options &opts,
+                                     const response_header_options &hdr = {}, bool single = false, Keep keep = {})
 {
     const service_wire_records w = encode_service_records(info);
     if(plan.empty() || !w.valid)
@@ -125,7 +132,7 @@ inline packed_response build_answer_packets(const service_info &info, const answ
     const std::vector<server_record> records = service_records(w, opts);
     auto answers = pick_answers(records, plan);
     add_enumeration_answers(answers, plan, info, opts);
-    auto additionals = answers.empty() ? std::vector<server_record>{} : pick_additionals(records, plan);
+    auto additionals = answers.empty() ? std::vector<server_record>{} : pick_additionals(records, plan, keep);
     if(hdr.include_nsec)
         add_planned_nsec(additionals, plan, w, info, opts);
     return single ? pack_single(answers, additionals, hdr) : pack_burst(answers, additionals, hdr);

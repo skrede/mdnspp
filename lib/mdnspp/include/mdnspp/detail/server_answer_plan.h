@@ -159,25 +159,6 @@ inline void apply_suppression(answer_plan &plan, const suppression_mask &mask)
     });
 }
 
-// Queries arriving while the multicast response delay is pending join one response (RFC 6762 section 6.4).
-struct pending_response
-{
-    bool armed{false};
-    answer_plan plan{};
-
-    void merge(const answer_plan &new_plan)
-    {
-        armed = true;
-        plan.merge(new_plan);
-    }
-
-    void reset()
-    {
-        armed = false;
-        plan = {};
-    }
-};
-
 }
 
 #endif

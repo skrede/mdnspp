@@ -143,11 +143,12 @@ struct group_fixture
     }
 
     // Steps a default-option server through the first-probe delay bound, two more probes, the conflict window and
-    // the second announcement.
+    // the second announcement, then past the one-second multicast limit.
     void advance_to_live()
     {
         for(int32_t i = 0; i < 4; ++i)
             advance(250ms);
+        advance(1000ms);
         advance(1000ms);
     }
 

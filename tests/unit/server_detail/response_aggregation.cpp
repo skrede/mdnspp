@@ -3,7 +3,10 @@
 
 #include "mdnspp/service_options.h"
 
+#include "mdnspp/testing/test_clock.h"
+
 #include "mdnspp/detail/byte_order.h"
+#include "mdnspp/detail/server_pending.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
 #include "mdnspp/detail/server_response_aggregation.h"
@@ -18,19 +21,20 @@
 
 TEST_CASE("pending_response merges plans", "[server_response_aggregation]")
 {
-    pending_response pr;
+    pending_response<mdnspp::testing::test_clock> pr;
     CHECK_FALSE(pr.armed);
 
     answer_plan p1;
     p1.ptr = true;
-    pr.merge(p1);
+    pr.merge(p1, false);
+    pr.open_window(pr.window_due);
     CHECK(pr.armed);
     CHECK(pr.plan.ptr);
 
     answer_plan p2;
     p2.srv = true;
     p2.nsec_hostname = true;
-    pr.merge(p2);
+    pr.merge(p2, false);
     CHECK(pr.plan.ptr);
     CHECK(pr.plan.srv);
     CHECK(pr.plan.nsec_hostname);
@@ -38,6 +42,21 @@ TEST_CASE("pending_response merges plans", "[server_response_aggregation]")
     pr.reset();
     CHECK_FALSE(pr.armed);
     CHECK(pr.plan.empty());
+}
+
+TEST_CASE("pending_response keeps the probe flag until it is reset", "[server_response_aggregation]")
+{
+    pending_response<mdnspp::testing::test_clock> pr;
+    CHECK_FALSE(pr.probe);
+
+    pr.merge(answer_plan{}, true);
+    pr.merge(answer_plan{}, false);
+    pr.hold(answer_plan{}, false);
+    CHECK(pr.probe);
+
+    pr.reset();
+    CHECK_FALSE(pr.probe);
+    CHECK(pr.held.empty());
 }
 
 TEST_CASE("apply_suppression clears suppressed record types but never NSEC", "[server_response_aggregation]")

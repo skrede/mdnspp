@@ -139,6 +139,7 @@ TEST_CASE("an in-process querier takes the answer of an in-process server on ano
     auto server = h.make_server(gate_service("Gate"), {}, std::move(server_socket));
     server.async_start();
     h.advance_to_live(server);
+    h.advance(1000ms);
 
     auto querier = h.make_querier(query_options{.silence_timeout = 500ms});
     querier.async_query("_http._tcp.local.", dns_type::ptr, [](std::error_code, std::vector<mdns_record_variant>) {});

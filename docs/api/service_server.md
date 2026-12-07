@@ -183,6 +183,12 @@ The TC bit is never set on a multicast or QU response (RFC 6762 section 18.5). A
 
 Announcements and goodbyes are packed the same way. Each announcement round is one burst: the PTR, SRV, TXT and address records, the subtype PTRs when `announce_subtypes` is set and the service type enumeration PTR when `respond_to_meta_queries` is set all travel together in the Answer section, in one packet when they fit and in several sent back to back when they do not. The stop goodbye and the goodbye for a changed identity are bursts of TTL 0 records in the same way, and every announced record is withdrawn exactly once; the enumeration PTR is never withdrawn.
 
+### Rate limit
+
+A record is multicast at most once a second per interface (RFC 6762 section 6). The history is kept per server, which is per interface, and covers every record a multicast response or announcement carried, additional records included. A response whose records were multicast less than a second ago is delayed, never dropped: it stays pending on the one delay timer and goes out as soon as its records may be multicast again. A response that mixes records that may go out with records that may not is split: the first are sent at their normal time and the others in a later packet burst, and an RRset never waits longer than its own limit. The members of a unique RRset are never sent apart, so the RRset waits for its most recently multicast member. An additional record multicast within the last second is left out of the response.
+
+A query with a non-empty Authority section is a probe. Answering a probe by multicast waits only until 250 ms have passed since the record's last multicast, and a probe question with the QU bit is always answered by unicast. Goodbyes and unicast answers (QU and legacy unicast) are never delayed by the limit, and an announcement counts in the history but follows its own schedule. Stopping the server, resetting it to probing and a re-probe discard the delayed answers.
+
 ### Error reporting
 
 Fire-and-forget send failures (probe, announce, response, goodbye sends) and address encoding errors are reported through the `service_options::on_error` field:

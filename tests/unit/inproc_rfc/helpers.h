@@ -73,6 +73,8 @@ inline void inject(inproc_harness &h, std::span<const std::byte> data)
 
 // Sockets queue bus traffic from construction on, so a server built and brought live here, before the fixture's
 // monitors or observers exist, keeps its probes and announcements out of their receive queues.
+inline constexpr std::chrono::milliseconds past_multicast_limit = 1000ms;
+
 struct live_server
 {
     inproc_server server;
@@ -83,6 +85,7 @@ struct live_server
     {
         server.async_start();
         h.advance_to_live(server);
+        h.advance(past_multicast_limit);
         h.executor.drain();
     }
 };

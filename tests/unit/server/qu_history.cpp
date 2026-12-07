@@ -15,6 +15,8 @@ using namespace std::chrono_literals;
 
 constexpr std::string_view service_type_name = "_http._tcp.local.";
 constexpr std::string_view instance_name = "MyService._http._tcp.local.";
+constexpr auto quarter_ttl = 30s;
+constexpr auto after_live = 1s;
 
 void advance(std::chrono::milliseconds elapsed)
 {
@@ -85,7 +87,7 @@ TEST_CASE("a record multicast exactly a quarter of its TTL ago still counts as r
 {
     server_fixture f{make_test_info()};
     live(f);
-    advance(30s);
+    advance(quarter_ttl - after_live);
 
     ask_qu(f, instance_name, dns_type::srv);
 
@@ -98,7 +100,7 @@ TEST_CASE("a record multicast a millisecond more than a quarter of its TTL ago i
 {
     server_fixture f{make_test_info()};
     live(f);
-    advance(30s + 1ms);
+    advance(quarter_ttl - after_live + 1ms);
 
     ask_qu(f, instance_name, dns_type::srv);
 

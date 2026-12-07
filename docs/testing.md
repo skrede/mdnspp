@@ -115,6 +115,13 @@ Unit tests cover:
   PTRs and unicast answers that stamp nothing; tests/unit/server_detail/:
   server_multicast_history_test for the history's keys, boundary, pruning and the
   erase on goodbye)
+- Multicast rate limit (tests/unit/server/: server_rate_limit_test for the
+  delay of a repeated answer, the one-second boundary and the exempt goodbye and
+  unicast answers; server_rate_limit_split_test for mixed responses split by RRset,
+  one burst per instant, additionals left out, and the delayed answers discarded on
+  stop and on a conflict; server_rate_limit_probe_test for the 250 ms probe floor
+  and the unicast answer to a probe's QU question; tests/unit/server_detail/:
+  server_rate_limit_eligibility_test for the eligibility time and the split of a plan)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

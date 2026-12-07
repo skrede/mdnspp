@@ -12,7 +12,7 @@
 #include "mdnspp/service_options.h"
 #include "mdnspp/observer_options.h"
 
-#include "mdnspp/detail/dns_response.h"
+#include "support/service_responses.h"
 
 #include <map>
 #include <span>
@@ -29,7 +29,7 @@ inline std::vector<std::byte> make_ptr_response(std::string_view service_name, s
                                                 std::string_view host, uint16_t port)
 {
     service_options srv_opts;
-    return detail::build_dns_response(make_service(service_name, service_type, host, port), dns_type::ptr, srv_opts);
+    return test_support::build_dns_response(make_service(service_name, service_type, host, port), dns_type::ptr, srv_opts);
 }
 
 // The PTR answer and its SRV, A and TXT additionals.

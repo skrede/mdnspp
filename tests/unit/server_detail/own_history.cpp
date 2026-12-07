@@ -6,6 +6,8 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/server_own_history.h"
 
+#include "support/service_responses.h"
+
 #include "mdnspp/testing/test_clock.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -30,7 +32,7 @@ service_info on_port(uint16_t port)
 mdns_record_variant srv_of(uint16_t port)
 {
     mdns_record_variant srv = record_srv{};
-    const auto packet = build_dns_response(on_port(port), dns_type::srv, {});
+    const auto packet = test_support::build_dns_response(on_port(port), dns_type::srv, {});
     walk_dns_frame(std::span<const std::byte>(packet), endpoint{}, [&](mdns_record_variant rv)
     {
         if(std::holds_alternative<record_srv>(rv))

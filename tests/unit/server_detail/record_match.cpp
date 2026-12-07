@@ -6,6 +6,8 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/server_record_match.h"
 
+#include "support/service_responses.h"
+
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
@@ -46,7 +48,7 @@ void check_srv_ownership(const service_info &info)
 record_txt announced_txt(const service_info &info)
 {
     record_txt parsed;
-    auto packet = build_dns_response(info, dns_type::txt, {});
+    auto packet = test_support::build_dns_response(info, dns_type::txt, {});
     walk_dns_frame(std::span<const std::byte>(packet), endpoint{}, [&](mdns_record_variant rv)
     {
         if(auto *txt = std::get_if<record_txt>(&rv))

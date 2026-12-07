@@ -5,7 +5,6 @@
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/dns_query_tc.h"
-#include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/dns_record_encode.h"
 #include "mdnspp/detail/dns_service_records.h"
 

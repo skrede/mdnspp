@@ -6,7 +6,7 @@
 
 #include "mdnspp/inproc/inproc_socket.h"
 
-#include "mdnspp/detail/dns_response.h"
+#include "support/service_responses.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/endpoint.h"
@@ -143,7 +143,7 @@ struct conflict_injector
     {
         service_info info = make_service(std::move(instance));
         info.port = 9091;
-        const auto packet = detail::build_dns_response(info, dns_type::srv, service_options{});
+        const auto packet = test_support::build_dns_response(info, dns_type::srv, service_options{});
         socket.send(endpoint{ipv4_group, 5353}, packet);
     }
 

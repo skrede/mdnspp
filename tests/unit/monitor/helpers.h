@@ -7,6 +7,8 @@
 
 #include "mdnspp/detail/dns_wire.h"
 
+#include "support/service_responses.h"
+
 #include "mdnspp/testing/test_clock.h"
 #include "mdnspp/testing/mock_policy.h"
 
@@ -48,7 +50,7 @@ inline std::vector<std::byte> make_ptr_packet(const std::string &service_type,
     info.hostname     = hostname;
     info.port         = 8080;
     info.address_ipv4 = ipv4;
-    return mdnspp::detail::build_dns_response(info, mdnspp::dns_type::ptr, make_uniform_opts(ttl));
+    return mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::ptr, make_uniform_opts(ttl));
 }
 
 inline std::vector<std::byte> make_srv_packet(const std::string &instance_name,
@@ -62,7 +64,7 @@ inline std::vector<std::byte> make_srv_packet(const std::string &instance_name,
     info.hostname     = hostname;
     info.port         = port;
     info.address_ipv4 = "1.2.3.4";
-    return mdnspp::detail::build_dns_response(info, mdnspp::dns_type::srv, make_uniform_opts(ttl));
+    return mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::srv, make_uniform_opts(ttl));
 }
 
 inline std::vector<std::byte> make_a_packet(const std::string &service_type,
@@ -77,7 +79,7 @@ inline std::vector<std::byte> make_a_packet(const std::string &service_type,
     info.hostname     = hostname;
     info.port         = 8080;
     info.address_ipv4 = ipv4;
-    return mdnspp::detail::build_dns_response(info, mdnspp::dns_type::a, make_uniform_opts(ttl));
+    return mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::a, make_uniform_opts(ttl));
 }
 
 inline std::vector<std::byte> make_txt_packet(const std::string &service_type,
@@ -92,7 +94,7 @@ inline std::vector<std::byte> make_txt_packet(const std::string &service_type,
     info.hostname      = hostname;
     info.port          = 8080;
     info.txt_records   = txt;
-    return mdnspp::detail::build_dns_response(info, mdnspp::dns_type::txt, make_uniform_opts(ttl));
+    return mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::txt, make_uniform_opts(ttl));
 }
 
 inline std::vector<std::byte> make_single_record_packet(std::string_view owner, mdnspp::dns_type type,

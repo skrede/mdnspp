@@ -1,7 +1,6 @@
-#ifndef HPP_GUARD_MDNSPP_DETAIL_DNS_RESPONSE_H
-#define HPP_GUARD_MDNSPP_DETAIL_DNS_RESPONSE_H
+#ifndef HPP_GUARD_MDNSPP_SUPPORT_SERVICE_RESPONSES_H
+#define HPP_GUARD_MDNSPP_SUPPORT_SERVICE_RESPONSES_H
 
-#include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/dns_service_records.h"
@@ -15,7 +14,11 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace mdnspp::detail {
+namespace mdnspp::test_support {
+
+namespace response_layout {
+
+using bytes = std::vector<std::byte>;
 
 struct response_ttls
 {
@@ -27,10 +30,10 @@ struct response_ttls
 };
 
 // A cap below UINT32_MAX limits every TTL for legacy unicast responses (RFC 6762 section 6.7).
-inline response_ttls make_response_ttls(const mdnspp::service_options &opts, uint32_t legacy_unicast_cap)
+inline response_ttls ttls_for(const service_options &opts, uint32_t legacy_unicast_cap)
 {
     auto ttl_for = [&](std::chrono::seconds t) -> uint32_t {
-        return wire_ttl(t, legacy_unicast_cap);
+        return detail::wire_ttl(t, legacy_unicast_cap);
     };
     return {ttl_for(opts.ptr_ttl), ttl_for(opts.srv_ttl), ttl_for(opts.txt_ttl), ttl_for(opts.a_ttl),
             ttl_for(opts.aaaa_ttl)};
@@ -45,15 +48,15 @@ public:
     }
 
     // RFC 6762 section 10.2: PTR is shared and never cache-flush; SRV, A, AAAA and TXT are unique.
-    void add(const std::vector<std::byte> &name, dns_type rtype, uint32_t ttl, const std::vector<std::byte> &rdata)
+    void add(const bytes &name, dns_type rtype, uint32_t ttl, const bytes &rdata)
     {
         bool unique = rtype == dns_type::srv || rtype == dns_type::a || rtype == dns_type::aaaa ||
             rtype == dns_type::txt;
-        if(append_dns_rr(m_bytes, name, rtype, ttl, rdata, unique))
+        if(detail::append_dns_rr(m_bytes, name, rtype, ttl, rdata, unique))
             ++m_count;
     }
 
-    void add_addresses(const service_wire_records &w, const response_ttls &ttls)
+    void add_addresses(const detail::service_wire_records &w, const response_ttls &ttls)
     {
         if(!w.rdata_a.empty())
             add(w.name_hostname, dns_type::a, ttls.a, w.rdata_a);
@@ -63,14 +66,15 @@ public:
 
     uint16_t count() const { return m_count; }
 
-    const std::vector<std::byte> &bytes() const { return m_bytes; }
+    const bytes &data() const { return m_bytes; }
 
 private:
     uint16_t m_count;
-    std::vector<std::byte> m_bytes;
+    bytes m_bytes;
 };
 
-inline void add_any_answers(response_section &answers, const service_wire_records &w, const response_ttls &ttls)
+inline void add_any_answers(response_section &answers, const detail::service_wire_records &w,
+                            const response_ttls &ttls)
 {
     answers.add(w.name_service_type, dns_type::ptr, ttls.ptr, w.rdata_ptr);
     answers.add(w.name_service_name, dns_type::srv, ttls.srv, w.rdata_srv);
@@ -78,7 +82,7 @@ inline void add_any_answers(response_section &answers, const service_wire_record
     answers.add(w.name_service_name, dns_type::txt, ttls.txt, w.rdata_txt);
 }
 
-inline bool add_answer_records(response_section &answers, dns_type qtype, const service_wire_records &w,
+inline bool add_answer_records(response_section &answers, dns_type qtype, const detail::service_wire_records &w,
                                const response_ttls &ttls)
 {
     switch(qtype)
@@ -107,8 +111,8 @@ inline bool add_answer_records(response_section &answers, dns_type qtype, const 
 }
 
 // The TXT record is mandatory for a DNS-SD instance (RFC 6763 section 6.1), so a PTR answer always carries it.
-inline void add_additional_records(response_section &additional, dns_type qtype, const service_wire_records &w,
-                                   const response_ttls &ttls)
+inline void add_additional_records(response_section &additional, dns_type qtype,
+                                   const detail::service_wire_records &w, const response_ttls &ttls)
 {
     if(qtype == dns_type::ptr)
     {
@@ -120,42 +124,43 @@ inline void add_additional_records(response_section &additional, dns_type qtype,
         additional.add_addresses(w, ttls);
 }
 
-inline std::vector<std::byte> assemble_response(const response_section &answers, const response_section &additional)
+inline bytes assemble_response(const response_section &answers, const response_section &additional)
 {
-    std::vector<std::byte> packet;
-    packet.reserve(12 + answers.bytes().size() + additional.bytes().size());
-    push_u16_be(packet, 0x0000);
-    push_u16_be(packet, 0x8400); // QR=1, AA=1
-    push_u16_be(packet, 0x0000);
-    push_u16_be(packet, answers.count());
-    push_u16_be(packet, 0x0000);
-    push_u16_be(packet, additional.count());
-    packet.insert(packet.end(), answers.bytes().begin(), answers.bytes().end());
-    packet.insert(packet.end(), additional.bytes().begin(), additional.bytes().end());
+    bytes packet;
+    packet.reserve(12 + answers.data().size() + additional.data().size());
+    detail::push_u16_be(packet, 0x0000);
+    detail::push_u16_be(packet, 0x8400);
+    detail::push_u16_be(packet, 0x0000);
+    detail::push_u16_be(packet, answers.count());
+    detail::push_u16_be(packet, 0x0000);
+    detail::push_u16_be(packet, additional.count());
+    packet.insert(packet.end(), answers.data().begin(), answers.data().end());
+    packet.insert(packet.end(), additional.data().begin(), additional.data().end());
     return packet;
 }
 
+}
+
 // RFC 6762 section 6 response layout with RFC 6763 DNS-SD additional records; empty for an unsupported query type
-// or an address query whose address is unset.
-inline std::vector<std::byte> build_dns_response(const mdnspp::service_info &info,
-                                                 dns_type qtype,
-                                                 const mdnspp::service_options &opts,
+// or an address query whose address is unset. Independent of the library's packer so a test can play a peer.
+inline std::vector<std::byte> build_dns_response(const service_info &info, dns_type qtype,
+                                                 const service_options &opts,
                                                  uint32_t legacy_unicast_cap = UINT32_MAX)
 {
-    auto ttls = make_response_ttls(opts, legacy_unicast_cap);
-    auto w = encode_service_records(info);
+    auto ttls = response_layout::ttls_for(opts, legacy_unicast_cap);
+    auto w = detail::encode_service_records(info);
     if(!w.valid)
         return {};
     if(qtype == dns_type::a && w.rdata_a.empty())
         return {};
     if(qtype == dns_type::aaaa && w.rdata_aaaa.empty())
         return {};
-    response_section answers;
-    response_section additional;
-    if(!add_answer_records(answers, qtype, w, ttls))
+    response_layout::response_section answers;
+    response_layout::response_section additional;
+    if(!response_layout::add_answer_records(answers, qtype, w, ttls))
         return {};
-    add_additional_records(additional, qtype, w, ttls);
-    return assemble_response(answers, additional);
+    response_layout::add_additional_records(additional, qtype, w, ttls);
+    return response_layout::assemble_response(answers, additional);
 }
 
 }

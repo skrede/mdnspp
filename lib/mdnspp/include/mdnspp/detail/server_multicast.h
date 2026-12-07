@@ -3,7 +3,6 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_frame.h"
-#include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/response_packer.h"

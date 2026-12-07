@@ -43,7 +43,7 @@ std::vector<std::byte> rival_claim()
 {
     service_info rival = gate_service("Gate");
     rival.port = 9999;
-    return detail::build_dns_response(rival, dns_type::srv, service_options{});
+    return test_support::build_dns_response(rival, dns_type::srv, service_options{});
 }
 
 }

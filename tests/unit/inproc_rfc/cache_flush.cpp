@@ -2,7 +2,7 @@
 
 #include "mdnspp/cache_options.h"
 
-#include "mdnspp/detail/dns_response.h"
+#include "support/service_responses.h"
 
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -79,7 +79,7 @@ struct flush_fixture
     // Other rdata for the server's own hostname, as a stale or conflicting host would announce it.
     void inject_stale_address()
     {
-        auto packet = detail::build_dns_response(flush_service("10.0.0.99"), dns_type::a, service_options{});
+        auto packet = test_support::build_dns_response(flush_service("10.0.0.99"), dns_type::a, service_options{});
         inject(h, std::span<const std::byte>(packet));
         h.executor.drain();
     }

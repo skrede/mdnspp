@@ -11,7 +11,8 @@
 #include "mdnspp/service_options.h"
 
 #include "mdnspp/detail/dns_enums.h"
-#include "mdnspp/detail/dns_response.h"
+
+#include "support/service_responses.h"
 
 #include <chrono>
 #include <string>
@@ -41,7 +42,7 @@ inline std::vector<std::byte> response_for(const raw_service &svc, dns_type qtyp
     service_options opts;
     opts.srv_ttl = svc.srv_ttl;
     opts.ptr_ttl = svc.ptr_ttl;
-    return detail::build_dns_response(info, qtype, opts);
+    return test_support::build_dns_response(info, qtype, opts);
 }
 
 struct group_sender

@@ -5,8 +5,8 @@
 #include "netns/grouped_pair.h"
 
 #include "support/netns.h"
+#include "support/service_responses.h"
 
-#include "mdnspp/detail/dns_response.h"
 #include "mdnspp/detail/native_sockaddr.h"
 #include "mdnspp/detail/server_question_section.h"
 
@@ -108,7 +108,7 @@ inline void send_conflicting_srv(int32_t fd, const mdnspp::detail::sockaddr_resu
     mdnspp::service_info other = grouped_service();
     other.port = 9090;
     const std::vector<std::byte> packet =
-        mdnspp::detail::build_dns_response(other, mdnspp::dns_type::srv, mdnspp::service_options{});
+        mdnspp::test_support::build_dns_response(other, mdnspp::dns_type::srv, mdnspp::service_options{});
     const ssize_t sent = ::sendto(fd, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr *>(&to.ss),
                                   to.len);
     REQUIRE(sent == static_cast<ssize_t>(packet.size()));

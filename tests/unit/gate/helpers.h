@@ -19,7 +19,8 @@
 #include "mdnspp/basic_service_discovery.h"
 
 #include "mdnspp/detail/dns_query.h"
-#include "mdnspp/detail/dns_response.h"
+
+#include "support/service_responses.h"
 
 #include "mdnspp/testing/test_clock.h"
 #include "mdnspp/testing/mock_policy.h"
@@ -62,7 +63,7 @@ inline service_info gate_service(std::string_view instance)
 
 inline std::vector<std::byte> service_response(std::string_view instance)
 {
-    return detail::build_dns_response(gate_service(instance), dns_type::ptr, service_options{});
+    return test_support::build_dns_response(gate_service(instance), dns_type::ptr, service_options{});
 }
 
 inline std::vector<std::byte> service_query()

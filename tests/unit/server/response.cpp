@@ -1,9 +1,13 @@
 #include "fixture.h"
 
+#include "support/answer_packets.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <vector>
 #include <cstddef>
+
+using mdnspp::test_support::first_answer_packet;
 
 namespace {
 
@@ -33,15 +37,15 @@ void ptr_response_sections(const std::vector<std::byte> &pkt)
 
 }
 
-SCENARIO("build_dns_response produces valid PTR response", "[build_dns_response][PTR]")
+SCENARIO("build_answer_packets produces valid PTR response", "[build_answer_packets][PTR]")
 {
     GIVEN("a fully populated service_info")
     {
         auto info = make_test_service();
 
-        WHEN("build_dns_response is called with qtype=12 (PTR)")
+        WHEN("build_answer_packets is called with qtype=12 (PTR)")
         {
-            auto pkt = build_dns_response(info, dns_type::ptr, service_options{});
+            auto pkt = first_answer_packet(info, dns_type::ptr, service_options{});
 
             THEN("the packet is non-empty")
             {
@@ -53,15 +57,16 @@ SCENARIO("build_dns_response produces valid PTR response", "[build_dns_response]
     }
 }
 
-SCENARIO("build_dns_response PTR response includes additional SRV and A records", "[build_dns_response][PTR][additional]")
+SCENARIO("build_answer_packets PTR response includes additional SRV and A records",
+         "[build_answer_packets][PTR][additional]")
 {
     GIVEN("a service_info with both IPv4 address and TXT records")
     {
         auto info = make_test_service();
 
-        WHEN("build_dns_response is called with qtype=12 (PTR)")
+        WHEN("build_answer_packets is called with qtype=12 (PTR)")
         {
-            auto pkt = build_dns_response(info, dns_type::ptr, service_options{});
+            auto pkt = first_answer_packet(info, dns_type::ptr, service_options{});
 
             THEN("walk_dns_frame yields PTR, SRV, and A records in the packet")
             {
@@ -73,15 +78,15 @@ SCENARIO("build_dns_response PTR response includes additional SRV and A records"
     }
 }
 
-SCENARIO("build_dns_response produces valid A response", "[build_dns_response][A]")
+SCENARIO("build_answer_packets produces valid A response", "[build_answer_packets][A]")
 {
     GIVEN("a service_info with address_ipv4 = \"192.168.1.10\"")
     {
         auto info = make_test_service();
 
-        WHEN("build_dns_response is called with qtype=1 (A)")
+        WHEN("build_answer_packets is called with qtype=1 (A)")
         {
-            auto pkt = build_dns_response(info, dns_type::a, service_options{});
+            auto pkt = first_answer_packet(info, dns_type::a, service_options{});
 
             THEN("walk_dns_frame parses a record_a with address_string \"192.168.1.10\"")
             {
@@ -94,16 +99,16 @@ SCENARIO("build_dns_response produces valid A response", "[build_dns_response][A
     }
 }
 
-SCENARIO("build_dns_response returns empty for A when no IPv4 address", "[build_dns_response][A][no-ipv4]")
+SCENARIO("build_answer_packets returns empty for A when no IPv4 address", "[build_answer_packets][A][no-ipv4]")
 {
     GIVEN("a service_info without address_ipv4")
     {
         auto info = make_test_service();
         info.address_ipv4 = std::nullopt;
 
-        WHEN("build_dns_response is called with qtype=1 (A)")
+        WHEN("build_answer_packets is called with qtype=1 (A)")
         {
-            auto pkt = build_dns_response(info, dns_type::a, service_options{});
+            auto pkt = first_answer_packet(info, dns_type::a, service_options{});
 
             THEN("the returned vector is empty")
             {
@@ -113,15 +118,15 @@ SCENARIO("build_dns_response returns empty for A when no IPv4 address", "[build_
     }
 }
 
-SCENARIO("build_dns_response produces valid SRV response", "[build_dns_response][SRV]")
+SCENARIO("build_answer_packets produces valid SRV response", "[build_answer_packets][SRV]")
 {
     GIVEN("a service_info with port=8080")
     {
         auto info = make_test_service();
 
-        WHEN("build_dns_response is called with qtype=33 (SRV)")
+        WHEN("build_answer_packets is called with qtype=33 (SRV)")
         {
-            auto pkt = build_dns_response(info, dns_type::srv, service_options{});
+            auto pkt = first_answer_packet(info, dns_type::srv, service_options{});
 
             THEN("walk_dns_frame parses a record_srv with port 8080")
             {
@@ -131,16 +136,16 @@ SCENARIO("build_dns_response produces valid SRV response", "[build_dns_response]
     }
 }
 
-SCENARIO("build_dns_response returns empty for unknown qtype", "[build_dns_response][unknown]")
+SCENARIO("build_answer_packets returns empty for unknown qtype", "[build_answer_packets][unknown]")
 {
     GIVEN("a service_info")
     {
         auto info = make_test_service();
 
-        WHEN("build_dns_response is called with qtype=255 (ANY -- not in required set)")
+        WHEN("build_answer_packets is called with qtype=255 (ANY -- not in required set)")
         {
             // ANY is handled separately, so the case uses a type no record builder knows.
-            auto pkt = build_dns_response(info, static_cast<dns_type>(999), service_options{});
+            auto pkt = first_answer_packet(info, static_cast<dns_type>(999), service_options{});
 
             THEN("the returned vector is empty")
             {
@@ -150,15 +155,15 @@ SCENARIO("build_dns_response returns empty for unknown qtype", "[build_dns_respo
     }
 }
 
-SCENARIO("build_dns_response produces valid TXT response", "[build_dns_response][TXT]")
+SCENARIO("build_answer_packets produces valid TXT response", "[build_answer_packets][TXT]")
 {
     GIVEN("a service_info with txt_records = [{path, /api}, {ver}]")
     {
         auto info = make_test_service();
 
-        WHEN("build_dns_response is called with qtype=16 (TXT)")
+        WHEN("build_answer_packets is called with qtype=16 (TXT)")
         {
-            auto pkt = build_dns_response(info, dns_type::txt, service_options{});
+            auto pkt = first_answer_packet(info, dns_type::txt, service_options{});
 
             THEN("the packet is non-empty")
             {

@@ -11,7 +11,8 @@
 
 #include "mdnspp/default/default_policy.h"
 
-#include "mdnspp/detail/dns_response.h"
+#include "support/service_responses.h"
+
 #include "mdnspp/detail/native_sockaddr.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -61,7 +62,7 @@ inline mdnspp::service_info attribution_service()
 inline void announce_and_close(int32_t fd, const std::string &group)
 {
     const std::vector<std::byte> packet =
-        mdnspp::detail::build_dns_response(attribution_service(), mdnspp::dns_type::ptr, mdnspp::service_options{});
+        mdnspp::test_support::build_dns_response(attribution_service(), mdnspp::dns_type::ptr, mdnspp::service_options{});
     const std::optional<mdnspp::detail::sockaddr_result> to =
         mdnspp::detail::build_sockaddr(mdnspp::endpoint{group, mdns_port});
     REQUIRE(to.has_value());

@@ -14,6 +14,7 @@
 #include "mdnspp/testing/mock_policy.h"
 
 #include "support/wire_bytes.h"
+#include "support/service_responses.h"
 
 #include <span>
 #include <string>
@@ -28,6 +29,7 @@ using namespace mdnspp::detail;
 using namespace mdnspp::testing;
 using mdnspp::dns_type;
 using mdnspp::test_support::read_u16_be;
+using mdnspp::test_support::build_dns_response;
 
 inline service_info make_test_service()
 {

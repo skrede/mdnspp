@@ -11,7 +11,8 @@
 #include "mdnspp/service_options.h"
 
 #include "mdnspp/detail/dns_enums.h"
-#include "mdnspp/detail/dns_response.h"
+
+#include "support/service_responses.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -57,7 +58,7 @@ service_options uniform_ttl_opts(uint32_t ttl)
 void inject_ptr_response(inproc_harness &h, std::string_view instance_name, uint32_t ttl = 4500)
 {
     service_info info = make_service(instance_name, "_http._tcp.local.", "host.local.", 80);
-    auto pkt = detail::build_dns_response(info, dns_type::ptr, uniform_ttl_opts(ttl));
+    auto pkt = test_support::build_dns_response(info, dns_type::ptr, uniform_ttl_opts(ttl));
     inproc_socket<test_clock> injector{h.executor};
     injector.send(endpoint{"224.0.0.251", 5353}, std::span<const std::byte>(pkt));
     h.executor.drain();

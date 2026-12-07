@@ -1,8 +1,10 @@
 #include "helpers.h"
 
+#include "support/answer_packets.h"
+
 #include <algorithm>
 
-using mdnspp::detail::build_dns_response;
+using mdnspp::test_support::first_answer_packet;
 
 template <typename Record>
 static bool contains_record(const std::vector<mdnspp::mdns_record_variant> &records)
@@ -57,9 +59,9 @@ static void check_empty_txt_answer()
         auto info = make_test_service_v46();
         info.txt_records.clear();
 
-        WHEN("build_dns_response is called with qtype=16 (TXT)")
+        WHEN("build_answer_packets is called with qtype=16 (TXT)")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::txt, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::txt, mdnspp::service_options{});
 
             THEN("the packet is non-empty")
             {
@@ -71,15 +73,15 @@ static void check_empty_txt_answer()
     }
 }
 
-SCENARIO("build_dns_response produces valid AAAA response", "[build_dns_response][AAAA]")
+SCENARIO("build_answer_packets produces valid AAAA response", "[build_answer_packets][AAAA]")
 {
     GIVEN("a service_info with address_ipv6 = \"::1\"")
     {
         auto info = make_test_service_v46();
 
-        WHEN("build_dns_response is called with qtype=28 (AAAA)")
+        WHEN("build_answer_packets is called with qtype=28 (AAAA)")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::aaaa, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::aaaa, mdnspp::service_options{});
 
             THEN("walk_dns_frame parses a record_aaaa")
             {
@@ -90,16 +92,16 @@ SCENARIO("build_dns_response produces valid AAAA response", "[build_dns_response
     }
 }
 
-SCENARIO("build_dns_response returns empty for AAAA when no IPv6 address", "[build_dns_response][AAAA][no-ipv6]")
+SCENARIO("build_answer_packets returns empty for AAAA when no IPv6 address", "[build_answer_packets][AAAA][no-ipv6]")
 {
     GIVEN("a service_info without address_ipv6")
     {
         auto info = make_test_service_v46();
         info.address_ipv6 = std::nullopt;
 
-        WHEN("build_dns_response is called with qtype=28 (AAAA)")
+        WHEN("build_answer_packets is called with qtype=28 (AAAA)")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::aaaa, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::aaaa, mdnspp::service_options{});
 
             THEN("the returned vector is empty")
             {
@@ -109,15 +111,15 @@ SCENARIO("build_dns_response returns empty for AAAA when no IPv6 address", "[bui
     }
 }
 
-SCENARIO("build_dns_response ANY produces all records as answers (no additional)", "[build_dns_response][ANY]")
+SCENARIO("build_answer_packets ANY produces all records as answers (no additional)", "[build_answer_packets][ANY]")
 {
     GIVEN("a service_info with both IPv4 and IPv6")
     {
         auto info = make_test_service_v46();
 
-        WHEN("build_dns_response is called with qtype=255 (ANY)")
+        WHEN("build_answer_packets is called with qtype=255 (ANY)")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::any, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::any, mdnspp::service_options{});
 
             THEN("the packet is non-empty and arcount is 0")
             {
@@ -131,7 +133,8 @@ SCENARIO("build_dns_response ANY produces all records as answers (no additional)
     }
 }
 
-SCENARIO("build_dns_response TXT with empty txt_records encodes a single zero byte", "[build_dns_response][TXT][empty]")
+SCENARIO("build_answer_packets TXT with empty txt_records encodes a single zero byte",
+         "[build_answer_packets][TXT][empty]")
 {
     check_empty_txt_answer();
 
@@ -140,9 +143,9 @@ SCENARIO("build_dns_response TXT with empty txt_records encodes a single zero by
         auto info = make_test_service_v46();
         info.txt_records.clear();
 
-        WHEN("build_dns_response is called with qtype=12 (PTR)")
+        WHEN("build_answer_packets is called with qtype=12 (PTR)")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::ptr, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::ptr, mdnspp::service_options{});
 
             THEN("the TXT record is still included (mandatory for DNS-SD instances)")
             {
@@ -153,15 +156,15 @@ SCENARIO("build_dns_response TXT with empty txt_records encodes a single zero by
     }
 }
 
-SCENARIO("build_dns_response PTR includes AAAA additional when service has IPv6", "[build_dns_response][PTR][AAAA]")
+SCENARIO("build_answer_packets PTR includes AAAA additional when service has IPv6", "[build_answer_packets][PTR][AAAA]")
 {
     GIVEN("a service_info with both IPv4 and IPv6 addresses")
     {
         auto info = make_test_service_v46();
 
-        WHEN("build_dns_response is called with qtype=12 (PTR)")
+        WHEN("build_answer_packets is called with qtype=12 (PTR)")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::ptr, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::ptr, mdnspp::service_options{});
 
             THEN("walk_dns_frame yields PTR, SRV, A, and AAAA records")
             {
@@ -172,17 +175,17 @@ SCENARIO("build_dns_response PTR includes AAAA additional when service has IPv6"
     }
 }
 
-SCENARIO("build_dns_response ANY omits A record for invalid IPv4 address",
-         "[build_dns_response][error_handling][ipv4]")
+SCENARIO("build_answer_packets ANY omits A record for invalid IPv4 address",
+         "[build_answer_packets][error_handling][ipv4]")
 {
     GIVEN("a service_info with an invalid IPv4 address and valid IPv6 address")
     {
         auto info = make_test_service_v46();
         info.address_ipv4 = "999.1.2.3";
 
-        WHEN("build_dns_response is called with qtype=ANY")
+        WHEN("build_answer_packets is called with qtype=ANY")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::any, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::any, mdnspp::service_options{});
 
             THEN("the packet is non-empty (other records are present)")
             {

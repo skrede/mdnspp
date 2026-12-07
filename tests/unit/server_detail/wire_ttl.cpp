@@ -3,7 +3,7 @@
 
 #include "mdnspp/service_options.h"
 
-#include "mdnspp/detail/dns_response.h"
+#include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
 #include "mdnspp/detail/server_response_aggregation.h"
@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <algorithm>
 
 namespace {
 
@@ -20,6 +21,14 @@ constexpr uint32_t rfc2181_max_ttl = 2147483647u;
 std::chrono::seconds above_uint32(int64_t extra)
 {
     return std::chrono::seconds{(int64_t{1} << 32) + extra};
+}
+
+uint32_t record_ttl(const service_options &opts, dns_type type)
+{
+    auto records = service_records(make_test_info(), opts);
+    auto record = std::ranges::find(records, type, &server_record::rtype);
+    REQUIRE(record != records.end());
+    return record->ttl;
 }
 
 uint32_t built_ptr_ttl(const response_header_options &hdr, std::chrono::seconds ptr_ttl)
@@ -36,21 +45,21 @@ uint32_t built_ptr_ttl(const response_header_options &hdr, std::chrono::seconds 
 
 }
 
-TEST_CASE("make_response_ttls clamps a TTL above 32 bits before the legacy unicast cap", "[server_wire_ttl]")
+TEST_CASE("service_records clamps a TTL above 32 bits before the legacy unicast cap", "[server_wire_ttl]")
 {
     service_options opts;
     opts.ptr_ttl = above_uint32(5);
 
-    CHECK(make_response_ttls(opts, UINT32_MAX).ptr == rfc2181_max_ttl);
-    CHECK(make_response_ttls(opts, 10).ptr == 10);
+    CHECK(record_ttl(opts, dns_type::ptr) == rfc2181_max_ttl);
+    CHECK(wire_ttl(opts.ptr_ttl, 10) == 10);
 }
 
-TEST_CASE("make_response_ttls sends a TTL with the top bit set as 2^31 - 1", "[server_wire_ttl]")
+TEST_CASE("service_records sends a TTL with the top bit set as 2^31 - 1", "[server_wire_ttl]")
 {
     service_options opts;
     opts.srv_ttl = std::chrono::seconds{int64_t{rfc2181_max_ttl} + 2};
 
-    CHECK(make_response_ttls(opts, UINT32_MAX).srv == rfc2181_max_ttl);
+    CHECK(record_ttl(opts, dns_type::srv) == rfc2181_max_ttl);
 }
 
 TEST_CASE("a built answer packet clamps a TTL above 32 bits before its cap", "[server_wire_ttl]")

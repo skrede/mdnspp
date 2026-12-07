@@ -59,7 +59,7 @@ TEST_CASE("incremental resolution: PTR then SRV then A fires on_found", "[monito
     found_log found{};
     monitor_fixture f{log_found(found)};
     f.watch_and_start({"_http._tcp.local"});
-    // build_dns_response(ptr) always adds SRV and A as additionals, so one packet carries the whole chain.
+    // A PTR response always adds SRV and A as additionals, so one packet carries the whole chain.
     f.inject(make_ptr_packet("_http._tcp.local", "MyServer._http._tcp.local", "myserver.local", "192.168.1.1"));
 
     REQUIRE(found.services.size() == 1);

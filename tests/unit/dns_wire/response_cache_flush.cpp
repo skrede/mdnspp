@@ -1,6 +1,8 @@
 #include "helpers.h"
 
-using mdnspp::detail::build_dns_response;
+#include "support/answer_packets.h"
+
+using mdnspp::test_support::first_answer_packet;
 using mdnspp::detail::skip_dns_name;
 using mdnspp::detail::read_u16_be;
 
@@ -14,15 +16,15 @@ static uint16_t find_first_rr_rrclass(const std::vector<std::byte> &pkt)
     return read_u16_be(pkt.data() + offset + 2);
 }
 
-SCENARIO("build_dns_response PTR answer does NOT have cache-flush bit set", "[build_dns_response][cache_flush]")
+SCENARIO("build_answer_packets PTR answer does NOT have cache-flush bit set", "[build_answer_packets][cache_flush]")
 {
     GIVEN("a service_info with both addresses")
     {
         auto info = make_test_service_v46();
 
-        WHEN("build_dns_response is called with qtype=PTR")
+        WHEN("build_answer_packets is called with qtype=PTR")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::ptr, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::ptr, mdnspp::service_options{});
 
             THEN("the first RR (PTR answer) has rrclass 0x0001 (no cache-flush bit)")
             {
@@ -33,15 +35,15 @@ SCENARIO("build_dns_response PTR answer does NOT have cache-flush bit set", "[bu
     }
 }
 
-SCENARIO("build_dns_response SRV answer has cache-flush bit set", "[build_dns_response][cache_flush]")
+SCENARIO("build_answer_packets SRV answer has cache-flush bit set", "[build_answer_packets][cache_flush]")
 {
     GIVEN("a service_info with both addresses")
     {
         auto info = make_test_service_v46();
 
-        WHEN("build_dns_response is called with qtype=SRV")
+        WHEN("build_answer_packets is called with qtype=SRV")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::srv, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::srv, mdnspp::service_options{});
 
             THEN("the first RR (SRV answer) has rrclass 0x8001 (cache-flush bit set)")
             {
@@ -52,15 +54,15 @@ SCENARIO("build_dns_response SRV answer has cache-flush bit set", "[build_dns_re
     }
 }
 
-SCENARIO("build_dns_response ANY sets cache-flush on unique records only", "[build_dns_response][cache_flush]")
+SCENARIO("build_answer_packets ANY sets cache-flush on unique records only", "[build_answer_packets][cache_flush]")
 {
     GIVEN("a service_info with both addresses and TXT records")
     {
         auto info = make_test_service_v46();
 
-        WHEN("build_dns_response is called with qtype=ANY")
+        WHEN("build_answer_packets is called with qtype=ANY")
         {
-            auto pkt = build_dns_response(info, mdnspp::dns_type::any, mdnspp::service_options{});
+            auto pkt = first_answer_packet(info, mdnspp::dns_type::any, mdnspp::service_options{});
 
             THEN("PTR has rrclass 0x0001, SRV/A/AAAA/TXT have rrclass 0x8001")
             {

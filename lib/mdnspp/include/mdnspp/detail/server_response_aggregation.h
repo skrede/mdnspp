@@ -41,6 +41,8 @@ inline bool answers_type(const answer_plan &plan, dns_type type)
 }
 
 // RFC 6763 section 12: a PTR answer pulls SRV, TXT and the addresses; an SRV answer pulls the addresses.
+// RFC 6762 section 6.2: "it SHOULD also place any records of the other address type with the same name into the
+// additional section, if there is space in the message".
 inline bool pulls_type(const answer_plan &plan, dns_type type)
 {
     switch(type)
@@ -49,8 +51,9 @@ inline bool pulls_type(const answer_plan &plan, dns_type type)
     case dns_type::txt:
         return plan.ptr;
     case dns_type::a:
+        return plan.ptr || plan.srv || plan.aaaa;
     case dns_type::aaaa:
-        return plan.ptr || plan.srv;
+        return plan.ptr || plan.srv || plan.a;
     default:
         return false;
     }
@@ -106,7 +109,7 @@ inline packed_response build_answer_packets(const service_info &info, const answ
         return {};
     const std::vector<server_record> records = service_records(w, opts);
     auto answers = pick_answers(records, plan);
-    auto additionals = pick_additionals(records, plan);
+    auto additionals = answers.empty() ? std::vector<server_record>{} : pick_additionals(records, plan);
     if(hdr.include_nsec)
         add_planned_nsec(additionals, plan, w, info, opts);
     return single ? pack_single(answers, additionals, hdr) : pack_burst(answers, additionals, hdr);

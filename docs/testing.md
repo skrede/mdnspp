@@ -92,6 +92,10 @@ Unit tests cover:
   with the subtype and enumeration PTRs; server_goodbye_burst_test for the stop and
   identity goodbyes of a large service and duplicate answer suppression across the
   packets of a burst)
+- Address records delivered together (tests/unit/server/: server_additionals_test for
+  the other address family as an additional of a lone A or AAAA answer in multicast,
+  QU and legacy replies, no repeated address set, and no address record for an
+  external host)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

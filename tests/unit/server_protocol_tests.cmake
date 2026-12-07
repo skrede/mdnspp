@@ -7,3 +7,4 @@ make_subdir_test(server_response_packer_single_test server_detail/response_packe
 make_subdir_test(server_record_counts_test server/record_counts.cpp)
 make_subdir_test(server_announce_burst_test server/announce_burst.cpp)
 make_subdir_test(server_goodbye_burst_test server/goodbye_burst.cpp)
+make_subdir_test(server_additionals_test server/additionals.cpp)

@@ -21,6 +21,13 @@ inline service_info make_large_txt_service(std::size_t txt_bytes)
     return info;
 }
 
+inline service_info make_dual_stack_service()
+{
+    service_info info = make_test_info();
+    info.address_ipv6 = "2001:db8::10";
+    return info;
+}
+
 inline uint16_t flags_of(const std::vector<std::byte> &packet)
 {
     return read_u16_be(packet, 2);

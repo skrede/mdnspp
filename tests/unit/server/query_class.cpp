@@ -21,11 +21,6 @@ query_match_result match_class_question(std::string_view name, uint16_t qclass)
     return match_queries(std::span(packet), info, service_options{});
 }
 
-bool matched(const query_match_result &result)
-{
-    return result.any_matched || result.meta_matched || !result.matched_subtype.empty();
-}
-
 }
 
 TEST_CASE("questions of class IN or ANY match owned, meta and subtype names", "[server_query_match][qclass]")
@@ -37,7 +32,7 @@ TEST_CASE("questions of class IN or ANY match owned, meta and subtype names", "[
 
     auto result = match_class_question(name, static_cast<uint16_t>(qclass | qu));
 
-    CHECK(matched(result));
+    CHECK(has_match(result));
     CHECK(result.mode == (qu != 0 ? response_mode::unicast : response_mode::multicast));
 }
 
@@ -50,7 +45,7 @@ TEST_CASE("questions of class CH or HS match nothing and leave the response mode
 
     auto result = match_class_question(name, static_cast<uint16_t>(qclass | qu));
 
-    CHECK_FALSE(matched(result));
+    CHECK_FALSE(has_match(result));
     CHECK(result.matched.empty());
     CHECK(result.mode == response_mode::unicast);
 }

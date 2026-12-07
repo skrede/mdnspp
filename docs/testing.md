@@ -101,6 +101,11 @@ Unit tests cover:
   NSEC for the shared service type and none from a group member that would deny an
   address family; server_nsec_legacy_test for NSEC records in legacy unicast
   replies)
+- Enumeration and subtype answers (tests/unit/server/: server_enumeration_path_test
+  for the delay, the merge with a pending answer, the QU route, the additionals of a
+  subtype answer, every subtype question answered and no datagram for a subtype label
+  that does not encode; server_enumeration_legacy_test for legacy unicast replies to
+  enumeration and subtype queries)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

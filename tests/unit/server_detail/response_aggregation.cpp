@@ -6,12 +6,14 @@
 #include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
-#include "mdnspp/detail/server_meta_response.h"
 #include "mdnspp/detail/server_response_aggregation.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <string>
+#include <vector>
+#include <cstddef>
 #include <cstdint>
 
 TEST_CASE("pending_response merges plans", "[server_response_aggregation]")
@@ -74,46 +76,67 @@ TEST_CASE("min_planned_ttl and qu_requires_multicast", "[server_response_aggrega
     CHECK(qu_requires_multicast(epoch, epoch + std::chrono::seconds{31}, std::chrono::seconds{120}));
 }
 
-TEST_CASE("build_meta_query_response", "[server_response_aggregation]")
-{
-    auto info = make_subtype_test_info();
-    auto response = build_meta_query_response(info);
+namespace {
 
-    REQUIRE(response.size() >= 12);
-    uint16_t flags = read_u16_be(response.data() + 2);
-    CHECK(flags == 0x8400);
-    uint16_t ancount = read_u16_be(response.data() + 6);
-    CHECK(ancount == 1);
+std::vector<std::byte> only_packet(const answer_plan &plan, const service_options &opts)
+{
+    auto packed = build_answer_packets(make_subtype_test_info(), plan, opts);
+    REQUIRE(packed.packets.size() == 1);
+    return packed.packets.front();
 }
 
-TEST_CASE("build_subtype_response", "[server_response_aggregation]")
-{
-    auto info = make_subtype_test_info();
-    auto response = build_subtype_response("_printer", info);
-
-    REQUIRE(response.size() >= 12);
-    uint16_t flags = read_u16_be(response.data() + 2);
-    CHECK(flags == 0x8400);
-    uint16_t ancount = read_u16_be(response.data() + 6);
-    CHECK(ancount == 1);
 }
 
-TEST_CASE("build_meta_query_response uses custom TTL", "[server_response_aggregation]")
+TEST_CASE("an enumeration plan builds one PTR answer", "[server_response_aggregation]")
 {
-    auto info = make_subtype_test_info();
-    auto response = build_meta_query_response(info, 600);
+    answer_plan plan;
+    plan.meta = true;
+    auto response = only_packet(plan, service_options{});
 
-    auto rrs = collect_rrs(response);
-    REQUIRE(rrs.size() == 1);
+    CHECK(read_u16_be(response.data() + 2) == 0x8400);
+    CHECK(read_u16_be(response.data() + 6) == 1);
+    CHECK(read_u16_be(response.data() + 10) == 0);
+}
+
+TEST_CASE("a subtype plan builds one PTR answer and the instance records as additionals",
+          "[server_response_aggregation]")
+{
+    answer_plan plan;
+    plan.add_subtype("_printer");
+    auto response = only_packet(plan, service_options{});
+
+    CHECK(read_u16_be(response.data() + 2) == 0x8400);
+    CHECK(read_u16_be(response.data() + 6) == 1);
+    CHECK(read_u16_be(response.data() + 10) >= 2);
+}
+
+TEST_CASE("enumeration and subtype answers use the fallback record TTL", "[server_response_aggregation]")
+{
+    service_options opts;
+    opts.fallback_record_ttl = std::chrono::seconds{600};
+    answer_plan plan;
+    plan.meta = true;
+    plan.add_subtype("_printer");
+
+    auto rrs = collect_rrs(only_packet(plan, opts));
+    REQUIRE(rrs.size() >= 2);
     CHECK(rrs[0].ttl == 600);
+    CHECK(rrs[1].ttl == 600);
+    CHECK(min_planned_ttl(plan, opts) == std::chrono::seconds{600});
 }
 
-TEST_CASE("build_subtype_response uses custom TTL", "[server_response_aggregation]")
+TEST_CASE("merging plans unions the subtype labels without duplicates", "[server_response_aggregation]")
 {
-    auto info = make_subtype_test_info();
-    auto response = build_subtype_response("_printer", info, 900);
+    answer_plan first;
+    first.add_subtype("_printer");
+    answer_plan second;
+    second.meta = true;
+    second.add_subtype("_printer");
+    second.add_subtype("_scanner");
 
-    auto rrs = collect_rrs(response);
-    REQUIRE(rrs.size() == 1);
-    CHECK(rrs[0].ttl == 900);
+    first.merge(second);
+
+    CHECK(first.meta);
+    CHECK(first.subtypes == std::vector<std::string>{"_printer", "_scanner"});
+    CHECK(first.has_shared());
 }

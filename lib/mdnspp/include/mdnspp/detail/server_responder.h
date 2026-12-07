@@ -9,7 +9,6 @@
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_query_match.h"
 #include "mdnspp/detail/server_known_answer.h"
-#include "mdnspp/detail/server_meta_response.h"
 #include "mdnspp/detail/server_question_section.h"
 #include "mdnspp/detail/server_response_aggregation.h"
 
@@ -58,10 +57,7 @@ public:
         if(m_ctx.opts.on_query && qmr.any_matched)
             m_ctx.opts.on_query(sender, qmr.accumulated_qtype, qmr.mode);
 
-        send_meta_and_subtype_responses(qmr, sender);
-
-        if(qmr.any_matched)
-            send_answers(qmr, suppression, sender);
+        send_answers(qmr, suppression, sender);
     }
 
 private:
@@ -81,7 +77,7 @@ private:
 
     void send_answers(const query_match_result &qmr, const suppression_mask &suppression, const endpoint &sender)
     {
-        auto plan = plan_answers(qmr.matched, m_ctx.info);
+        auto plan = plan_answers(qmr, m_ctx.info);
         drop_group_hostname_nsec(plan, m_ctx.info, m_ctx.siblings.in_group());
         if(m_ctx.opts.suppress_known_answers)
             apply_suppression(plan, suppression);
@@ -122,10 +118,10 @@ private:
     void answer_legacy_unicast(const endpoint &sender, std::span<const std::byte> cdata)
     {
         auto qmr = match_queries(cdata, m_ctx.info, m_ctx.opts);
-        if(!qmr.any_matched)
+        if(!has_match(qmr))
             return;
 
-        auto plan = plan_answers(qmr.matched, m_ctx.info);
+        auto plan = plan_answers(qmr, m_ctx.info);
         drop_group_hostname_nsec(plan, m_ctx.info, m_ctx.siblings.in_group());
         if(plan.empty())
             return;
@@ -143,23 +139,6 @@ private:
 
         send_packets(build_answer_packets(m_ctx.info, plan, m_ctx.opts, hdr, true), sender,
                      "legacy unicast response");
-    }
-
-    void send_meta_and_subtype_responses(const query_match_result &qmr, const endpoint &sender)
-    {
-        if(qmr.meta_matched)
-        {
-            uint32_t meta_ttl = wire_ttl(m_ctx.opts.fallback_record_ttl);
-            auto pkt = build_meta_query_response(m_ctx.info, meta_ttl);
-            m_ctx.send_to(qmr.mode, sender, pkt, "meta-query response send");
-        }
-
-        if(!qmr.matched_subtype.empty())
-        {
-            uint32_t sub_ttl = wire_ttl(m_ctx.opts.fallback_record_ttl);
-            auto pkt = build_subtype_response(qmr.matched_subtype, m_ctx.info, sub_ttl);
-            m_ctx.send_to(qmr.mode, sender, pkt, "subtype response send");
-        }
     }
 };
 

@@ -7,6 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <span>
+#include <string>
+#include <vector>
 #include <string_view>
 
 namespace {
@@ -50,7 +52,7 @@ void check_enumeration_questions(const service_info &info, const service_options
     SECTION("subtype query is detected")
     {
         auto result = match_one("_printer._sub._http._tcp.local.", dns_type::ptr, info, opts);
-        CHECK(result.matched_subtype == "_printer");
+        CHECK(result.matched_subtypes == std::vector<std::string>{"_printer"});
         CHECK_FALSE(result.any_matched);
     }
 }
@@ -158,6 +160,13 @@ TEST_CASE("matches_subtype_query", "[server_query_match]")
     SECTION("returns empty for non-matching subtype")
     {
         auto encoded = wire_name("_scanner._sub._http._tcp.local.");
+        CHECK(matches_subtype_query(std::span(encoded), 0, info).empty());
+    }
+
+    SECTION("a label that does not encode matches no question, not even the root name")
+    {
+        info.subtypes = {std::string(64, 'a')};
+        auto encoded = wire_name(".");
         CHECK(matches_subtype_query(std::span(encoded), 0, info).empty());
     }
 }

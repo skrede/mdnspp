@@ -39,14 +39,14 @@ struct query_match_result
     response_mode mode{response_mode::unicast};
     bool any_matched{false};
     bool meta_matched{false};
-    std::string matched_subtype;
+    std::vector<std::string> matched_subtypes;
     size_t offset_after_questions{0};
     uint16_t query_id{0};
 };
 
 inline bool has_match(const query_match_result &qmr) noexcept
 {
-    return qmr.any_matched || qmr.meta_matched || !qmr.matched_subtype.empty();
+    return qmr.any_matched || qmr.meta_matched || !qmr.matched_subtypes.empty();
 }
 
 inline bool query_name_matches(std::span<const std::byte> data, size_t name_start,
@@ -127,7 +127,7 @@ inline void record_enumeration_match(query_match_result &result, const enumerati
     if(match.meta)
         result.meta_matched = true;
     else
-        result.matched_subtype = match.subtype;
+        result.matched_subtypes.emplace_back(match.subtype);
     note_response_mode(result, qclass);
 }
 

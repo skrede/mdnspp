@@ -203,7 +203,6 @@ The handler receives the error code and a context string identifying the failure
 | `"probe send"` | sending a probe query |
 | `"announcement send"` | sending an announcement, meta-query announcement or subtype announcement |
 | `"response send"` | sending a multicast or QU unicast answer |
-| `"meta-query response send"`, `"subtype response send"` | answering a service type enumeration or subtype query |
 | `"legacy unicast response"` | answering a legacy unicast query (RFC 6762 section 6.7) |
 | `"record too large to send"` | a record that cannot fit a packet of at most 9000 bytes including the IP and UDP headers; the record is left out (`std::errc::message_size`), once per response |
 | `"goodbye send"` | sending the goodbye on `stop()` |

@@ -8,6 +8,10 @@
 #include "mdnspp/service_info.h"
 
 #include <span>
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <string_view>
 
 namespace mdnspp::detail {
 
@@ -22,10 +26,12 @@ struct answer_plan
     bool aaaa{false};
     bool nsec_service_name{false};
     bool nsec_hostname{false};
+    bool meta{false};
+    std::vector<std::string> subtypes{};
 
     bool has_answers() const noexcept
     {
-        return ptr || srv || txt || a || aaaa;
+        return ptr || srv || txt || a || aaaa || meta || !subtypes.empty();
     }
 
     bool has_nsec() const noexcept
@@ -39,9 +45,15 @@ struct answer_plan
     }
 
     // RFC 6762 section 6: only shared records (PTR) need the 20-120 ms random delay.
-    bool has_shared() const noexcept { return ptr; }
+    bool has_shared() const noexcept { return ptr || meta || !subtypes.empty(); }
 
-    void merge(const answer_plan &other) noexcept
+    void add_subtype(std::string_view label)
+    {
+        if(std::ranges::find(subtypes, label) == subtypes.end())
+            subtypes.emplace_back(label);
+    }
+
+    void merge(const answer_plan &other)
     {
         ptr  = ptr  || other.ptr;
         srv  = srv  || other.srv;
@@ -50,6 +62,9 @@ struct answer_plan
         aaaa = aaaa || other.aaaa;
         nsec_service_name = nsec_service_name || other.nsec_service_name;
         nsec_hostname     = nsec_hostname     || other.nsec_hostname;
+        meta = meta || other.meta;
+        for(const auto &label : other.subtypes)
+            add_subtype(label);
     }
 };
 
@@ -117,6 +132,15 @@ inline answer_plan plan_answers(std::span<const question_match> questions, const
             break;
         }
     }
+    return plan;
+}
+
+inline answer_plan plan_answers(const query_match_result &qmr, const service_info &info)
+{
+    answer_plan plan = plan_answers(std::span<const question_match>(qmr.matched), info);
+    plan.meta = qmr.meta_matched;
+    for(const auto &label : qmr.matched_subtypes)
+        plan.add_subtype(label);
     return plan;
 }
 

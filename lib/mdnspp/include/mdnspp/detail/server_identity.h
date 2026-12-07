@@ -28,7 +28,7 @@ inline std::vector<server_record> identity_records(const service_info &info, con
         return {};
     std::vector<server_record> records = service_records(w, opts);
     if(opts.announce_subtypes)
-        add_subtype_records(records, info, w, opts);
+        add_subtype_records(records, info, opts);
     return records;
 }
 

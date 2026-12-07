@@ -54,10 +54,10 @@ SCENARIO("server responds to meta-query with PTR to service type", "[meta-query]
         WHEN("a PTR query for _services._dns-sd._udp.local. is injected")
         {
             f.inject(querier(), ptr_query("_services._dns-sd._udp.local."));
+            f.server.delay_timer().fire();
 
             THEN("a response is sent with PTR record pointing to service type")
             {
-                // Sent at once, not deferred through aggregation.
                 REQUIRE_FALSE(f.sent().empty());
                 REQUIRE(any_ptr(f.sent(), "_services._dns-sd._udp", "_http._tcp"));
             }
@@ -96,6 +96,7 @@ SCENARIO("server responds to subtype PTR query", "[subtype]")
         WHEN("a PTR query for _printer._sub._http._tcp.local. is injected")
         {
             f.inject(querier(), ptr_query("_printer._sub._http._tcp.local."));
+            f.server.delay_timer().fire();
 
             THEN("a response is sent with PTR record pointing to service instance name")
             {

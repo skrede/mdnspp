@@ -34,7 +34,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     auto buf = std::span<const std::byte>(reinterpret_cast<const std::byte *>(data), size);
 
     auto match = mdnspp::detail::match_queries(buf, info, opts);
-    auto plan = mdnspp::detail::plan_answers(match.matched, info);
+    auto plan = mdnspp::detail::plan_answers(match, info);
     (void)plan;
     auto rebuilt = mdnspp::detail::rebuild_question_section(buf);
     (void)rebuilt;

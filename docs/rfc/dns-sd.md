@@ -110,7 +110,11 @@ See also: [examples/service_discovery/](../../examples/service_discovery/)
 `async_enumerate_types()` queries the well-known meta-query name
 `_services._dns-sd._udp.local.` with PTR type. Responding servers that have
 `respond_to_meta_queries` enabled reply with PTR records pointing to their
-service type (e.g., `_http._tcp.local.`).
+service type (e.g., `_http._tcp.local.`). The enumeration PTR is a shared
+record: it is answered like the service type PTR, after the random 20-120 ms
+delay, in one packet with any other answer pending, by unicast when the
+question carries the QU bit, and with a legacy unicast reply to a querier that
+does not use the multicast port.
 
 The results are returned as a vector of `service_type_info` structs, each
 containing the parsed service type name, protocol, and domain. Parsing is
@@ -128,6 +132,13 @@ Servers always respond to subtype queries for their registered subtypes,
 regardless of the `announce_subtypes` setting. The `announce_subtypes` option
 only controls whether subtype PTR records are included in unsolicited
 announcements.
+
+A subtype answer is a shared answer like the service type PTR: it is delayed
+20-120 ms, aggregated with other pending answers, routed by the QU bit and
+answered on the legacy port. It carries the instance's SRV, TXT and address
+records as additionals (RFC 6763 section 12.1), and every subtype question of
+one query is answered. A subtype label that does not encode as a DNS label is
+ignored: it matches no question and yields no record.
 
 ### Registering subtypes
 

@@ -91,11 +91,33 @@ Suppression only applies to the immediate response being built. After the
 response timer fires and any remaining records are sent, `duplicate_suppression_state::reset()`
 clears the seen-answer list. The next query triggers a fresh observation window.
 
+### Short TTL repeats (section 6.6)
+
+Section 7.4 and section 6.6 look at the same kind of event, another responder
+multicasting one of the server's records with identical rdata, and differ in
+the TTL it carries:
+
+- a TTL at least the server's own suppresses the server's pending answer for
+  that record (section 7.4), and only while a response is pending;
+- a TTL above 0 but less than half the server's own makes the live server
+  multicast the record again with its true TTL (section 6.6), whether or not a
+  response is pending. Otherwise caches that heard the other responder would
+  drop the record early.
+
+The comparison is exact (twice the observed TTL less than ours): with a TTL of
+120 an observed 59 triggers the correction and 60 does not; with 121, 60
+triggers and 61 does not. A TTL 0 record is a goodbye, possibly the server's
+own looped back, and triggers nothing. The correction is merged into the
+pending response, so it takes the 20–120 ms delay, aggregates with a pending
+answer and obeys the one-second per-record limit of section 6.
+
 ### Implementation references
 
 - `mdnspp/detail/duplicate_answer_suppression.h` — `duplicate_suppression_state`,
   `seen_answer`, `is_suppressed`, `observe`
 - `mdnspp/record_cache.h` — `record_identity_equal`, `rdata_equal`
+- `mdnspp/detail/server_corrective.h` — `corrective_plan`, the section 6.6
+  check
 
 ## See Also
 

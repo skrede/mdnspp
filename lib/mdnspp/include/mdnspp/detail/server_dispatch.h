@@ -6,6 +6,7 @@
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_multicast.h"
 #include "mdnspp/detail/server_responder.h"
+#include "mdnspp/detail/server_corrective.h"
 #include "mdnspp/detail/server_tc_queries.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
@@ -70,8 +71,19 @@ private:
     void on_response(std::span<const std::byte> cdata)
     {
         auto records = parse_answer_records(cdata);
-        if(!m_prober.screen(records))
-            m_multicast.observe(records);
+        if(m_prober.screen(records))
+            return;
+        m_multicast.observe(records);
+        correct_short_ttls(records);
+    }
+
+    void correct_short_ttls(std::span<const mdns_record_variant> records)
+    {
+        if(m_ctx.pa_state.state != server_state::live)
+            return;
+        const answer_plan plan = corrective_plan(records, m_ctx.info, m_ctx.opts);
+        if(!plan.empty())
+            m_multicast.schedule(plan, false);
     }
 
     void on_query(const endpoint &sender, std::span<const std::byte> cdata, uint16_t flags)

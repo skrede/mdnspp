@@ -122,6 +122,13 @@ Unit tests cover:
   stop and on a conflict; server_rate_limit_probe_test for the 250 ms probe floor
   and the unicast answer to a probe's QU question; tests/unit/server_detail/:
   server_rate_limit_eligibility_test for the eligibility time and the split of a plan)
+- Corrective multicast (tests/unit/server/: server_corrective_test for the
+  delayed re-announcement of a record another responder repeats with less than
+  half its TTL, the exact-half and goodbye guards, the server's own goodbye
+  coming back, the one-second limit and the merge with a pending answer;
+  tests/unit/server_detail/: server_corrective_plan_test for the TTL boundary at
+  even and odd TTLs, the per-type TTLs, differing rdata or class and an external
+  host's address)
 - Outgoing TTL limits (tests/unit/server_detail/: server_wire_ttl_test)
 - Service monitor and discovery aggregation (tests/unit/monitor/:
   monitor_*_test, covering PTR-based loss, SRV removal and return, flush

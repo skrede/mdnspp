@@ -4,9 +4,12 @@
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/ip_address_ops.h"
 
 #include "mdnspp/records.h"
+#include "mdnspp/ip_address.h"
 
+#include <span>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -23,6 +26,17 @@ inline std::vector<std::byte> encode_srv_rdata(uint16_t priority, uint16_t weigh
     push_u16_be(rdata, port);
     rdata.insert(rdata.end(), target.begin(), target.end());
     return rdata;
+}
+
+inline dns_type address_record_type(address_family family) noexcept
+{
+    return family == address_family::ipv4 ? dns_type::a : dns_type::aaaa;
+}
+
+inline std::vector<std::byte> encode_address_rdata(const ip_address &address)
+{
+    const auto bytes = std::span{address.bytes}.first(address_width(address.family));
+    return {bytes.begin(), bytes.end()};
 }
 
 inline void append_record_rr(std::vector<std::byte> &buf, const std::vector<std::byte> &name, const record_ptr &r)

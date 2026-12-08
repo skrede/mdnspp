@@ -3,8 +3,10 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/server_answer_plan.h"
 
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
@@ -36,9 +38,10 @@ inline void set_owner_type_bits(std::vector<uint8_t> &bitmap, nsec_owner owner, 
         set_bit(dns_type::srv);
         return;
     }
-    if(info.address_ipv4.has_value())
+    const std::vector<ip_address> &addresses = host_addresses(info);
+    if(has_family(addresses, address_family::ipv4))
         set_bit(dns_type::a);
-    if(info.address_ipv6.has_value())
+    if(has_family(addresses, address_family::ipv6))
         set_bit(dns_type::aaaa);
 }
 
@@ -88,10 +91,11 @@ inline uint32_t nsec_ttl(nsec_owner owner, const mdnspp::service_info &info, con
 {
     if(owner == nsec_owner::service_name)
         return wire_ttl((std::min)(opts.srv_ttl, opts.txt_ttl));
+    const std::vector<ip_address> &addresses = host_addresses(info);
     auto ttl = (std::chrono::seconds::max)();
-    if(info.address_ipv4.has_value())
+    if(has_family(addresses, address_family::ipv4))
         ttl = (std::min)(ttl, opts.a_ttl);
-    if(info.address_ipv6.has_value())
+    if(has_family(addresses, address_family::ipv6))
         ttl = (std::min)(ttl, opts.aaaa_ttl);
     return wire_ttl(ttl);
 }
@@ -101,7 +105,8 @@ inline uint32_t nsec_ttl(nsec_owner owner, const mdnspp::service_info &info, con
 // denies none.
 inline void drop_group_hostname_nsec(answer_plan &plan, const mdnspp::service_info &info, bool in_group)
 {
-    if(in_group && !(info.address_ipv4.has_value() && info.address_ipv6.has_value()))
+    const std::vector<ip_address> &addresses = host_addresses(info);
+    if(in_group && !(has_family(addresses, address_family::ipv4) && has_family(addresses, address_family::ipv6)))
         plan.nsec_hostname = false;
 }
 

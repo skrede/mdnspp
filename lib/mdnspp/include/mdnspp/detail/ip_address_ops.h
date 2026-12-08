@@ -5,6 +5,7 @@
 #include "mdnspp/detail/native_sockaddr.h"
 
 #include "mdnspp/ip_address.h"
+#include "mdnspp/mdns_error.h"
 
 #include <bit>
 #include <span>
@@ -16,6 +17,7 @@
 #include <optional>
 #include <algorithm>
 #include <string_view>
+#include <system_error>
 
 namespace mdnspp::detail {
 
@@ -54,6 +56,11 @@ inline std::optional<ip_address> parse_ip_address(std::string_view text)
     if(parse_ipv6(text, addr6))
         return to_ip_address(addr6.sin6_addr);
     return std::nullopt;
+}
+
+inline bool has_family(std::span<const ip_address> addresses, address_family family) noexcept
+{
+    return std::ranges::any_of(addresses, [family](const ip_address &address) { return address.family == family; });
 }
 
 inline std::string format_ip_address(const ip_address &address)
@@ -99,6 +106,21 @@ inline void clear_embedded_scope(ip_address &address) noexcept
                             (address.bytes[1] & std::byte{0xC0}) == std::byte{0x80};
     if(link_local)
         address.bytes[2] = address.bytes[3] = std::byte{0};
+}
+
+}
+
+namespace mdnspp {
+
+// RFC 4007 section 11: a zone index follows '%'. An address record carries no zone, so text with one is rejected.
+inline ip_address make_ip_address(std::string_view text, std::error_code &ec)
+{
+    ec.clear();
+    if(auto parsed = detail::parse_ip_address(text); parsed.has_value() && text.find('%') == std::string_view::npos)
+        return *parsed;
+    const bool ipv6 = text.find(':') != std::string_view::npos;
+    ec = make_error_code(ipv6 ? mdns_error::invalid_ipv6_address : mdns_error::invalid_ipv4_address);
+    return {};
 }
 
 }

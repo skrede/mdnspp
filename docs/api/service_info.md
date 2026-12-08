@@ -57,8 +57,8 @@ struct service_info
 | `port` | `uint16_t` | TCP/UDP port carried in the SRV record. |
 | `priority` | `uint16_t` | SRV priority (lower = more preferred). |
 | `weight` | `uint16_t` | SRV weight (load balancing among equal-priority targets). |
-| `address_ipv4` | `std::optional<std::string>` | IPv4 address for the A record. Unset: no A record (unless `auto_address`). |
-| `address_ipv6` | `std::optional<std::string>` | IPv6 address for the AAAA record. Unset: no AAAA record (unless `auto_address`). |
+| `address_ipv4` | `std::optional<std::string>` | IPv4 address for the A record, read as [`make_ip_address`](ip_address.md#make_ip_address) reads it: dotted-quad only, so text with a leading zero in an octet (`192.168.001.010`) is rejected. Unset: no A record (unless `auto_address`). |
+| `address_ipv6` | `std::optional<std::string>` | IPv6 address for the AAAA record, read as `make_ip_address` reads it: text with a `%` zone is rejected. Unset: no AAAA record (unless `auto_address`). |
 | `txt_records` | `std::vector<service_txt>` | RFC 6763 TXT key/value pairs; key-only entries have no value. |
 | `subtypes` | `std::vector<std::string>` | DNS-SD subtype labels (RFC 6763 section 7.1), e.g. `{"_printer"}`. |
 | `auto_address` | `bool` | Set by `make()`: the server resolves the unset address fields at `async_start` (see below). Aggregate initialization leaves it `false`, preserving the omit-when-unset semantics. Applies only to owned hosts. |
@@ -161,8 +161,8 @@ struct service_make_options
 | `hostname` | unset | Hostname override: a single label or a name ending in `".local"` (trailing dot optional); the `".local."` suffix is appended when missing, ASCII case-insensitively detected. Unset: the OS host name (`::gethostname`), stripped of any domain part and suffixed with `".local."`, and the host is `external`. Set: the host is `owned`. |
 | `priority` | `0` | SRV priority. |
 | `weight` | `0` | SRV weight. |
-| `address_ipv4` | unset | Explicit IPv4 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. |
-| `address_ipv6` | unset | Explicit IPv6 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. |
+| `address_ipv4` | unset | Explicit IPv4 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. Text that does not parse, a leading-zero octet included, is reported through `on_error` ("invalid IPv4 address: ...") and advertised in no record. |
+| `address_ipv6` | unset | Explicit IPv6 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. Text that does not parse, a `%` zone included, is reported through `on_error` ("invalid IPv6 address: ...") and advertised in no record. |
 | `advertise_addresses` | `true` | `false`: no A/AAAA records are announced — both address fields are cleared and `auto_address` stays `false`. Without `hostname` the host is external and none are announced regardless. |
 | `txt_records` | empty | RFC 6763 TXT entries. |
 | `subtypes` | empty | DNS-SD subtype labels. |

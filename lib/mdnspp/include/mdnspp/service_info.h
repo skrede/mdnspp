@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_SERVICE_INFO_H
 
 #include "mdnspp/records.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/mdns_error.h"
 #include "mdnspp/service_type.h"
 
@@ -14,6 +15,7 @@
 #include <utility>
 #include <optional>
 #include <string_view>
+#include <system_error>
 
 namespace mdnspp {
 
@@ -60,6 +62,19 @@ namespace detail {
 inline bool owns_host(const service_info &info) noexcept
 {
     return info.host_ownership == host_ownership::owned;
+}
+
+inline std::vector<ip_address> host_addresses(const service_info &info)
+{
+    std::vector<ip_address> addresses;
+    for(std::error_code ec; const address_family family : {address_family::ipv4, address_family::ipv6})
+    {
+        const std::optional<std::string> &text = family == address_family::ipv4 ? info.address_ipv4 : info.address_ipv6;
+        const ip_address address = text.has_value() ? make_ip_address(*text, ec) : ip_address{};
+        if(text.has_value() && !ec && address.family == family)
+            addresses.push_back(address);
+    }
+    return addresses;
 }
 
 inline void apply_make_options(service_info &info, service_make_options &&opts, bool hostname_given)

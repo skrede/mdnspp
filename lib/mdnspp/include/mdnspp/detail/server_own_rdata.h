@@ -3,40 +3,40 @@
 
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/parse_txt.h"
-#include "mdnspp/detail/address_encode.h"
+#include "mdnspp/detail/dns_record_encode.h"
 
 #include "mdnspp/records.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 
+#include <span>
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <algorithm>
 
 namespace mdnspp::detail {
 
 struct own_rdata
 {
     std::vector<std::byte> txt;
-    std::vector<std::byte> a;
-    std::vector<std::byte> aaaa;
+    std::vector<ip_address> addresses;
 };
 
 inline own_rdata encode_own_rdata(const service_info &info)
 {
-    own_rdata ours{encode_txt_records(info.txt_records), {}, {}};
-    if(!owns_host(info))
-        return ours;
-    if(info.address_ipv4.has_value())
-    {
-        if(auto enc = encode_ipv4(*info.address_ipv4); enc.has_value())
-            ours.a = std::move(*enc);
-    }
-    if(info.address_ipv6.has_value())
-    {
-        if(auto enc = encode_ipv6(*info.address_ipv6); enc.has_value())
-            ours.aaaa = std::move(*enc);
-    }
+    own_rdata ours{encode_txt_records(info.txt_records), {}};
+    if(owns_host(info))
+        ours.addresses = host_addresses(info);
     return ours;
+}
+
+inline bool owns_address(std::span<const ip_address> ours, address_family family, std::span<const std::byte> rdata)
+{
+    return std::ranges::any_of(ours, [&](const ip_address &address)
+    {
+        return address.family == family && std::ranges::equal(encode_address_rdata(address), rdata);
+    });
 }
 
 inline std::vector<service_txt> own_txt_entries(const service_info &info)

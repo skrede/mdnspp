@@ -5,7 +5,7 @@
 #include "mdnspp/detail/dns_frame.h"
 #include "mdnspp/detail/qu_history.h"
 #include "mdnspp/detail/policy_clock.h"
-#include "mdnspp/detail/address_encode.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/transport_traits.h"
 #include "mdnspp/detail/interface_resolve.h"
@@ -18,6 +18,7 @@
 #include "mdnspp/policy.h"
 #include "mdnspp/records.h"
 #include "mdnspp/endpoint.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/mdns_error.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/service_info.h"
@@ -135,18 +136,13 @@ public:
     {
         if(!owns_host(info))
             return;
-        if(info.address_ipv4.has_value())
-        {
-            auto enc = encode_ipv4(*info.address_ipv4);
-            if(!enc.has_value())
-                report_error(make_error_code(enc.error()), "invalid IPv4 address: " + *info.address_ipv4);
-        }
-        if(info.address_ipv6.has_value())
-        {
-            auto enc = encode_ipv6(*info.address_ipv6);
-            if(!enc.has_value())
-                report_error(make_error_code(enc.error()), "invalid IPv6 address: " + *info.address_ipv6);
-        }
+        const std::vector<ip_address> addresses = host_addresses(info);
+        if(info.address_ipv4.has_value() && !has_family(addresses, address_family::ipv4))
+            report_error(make_error_code(mdns_error::invalid_ipv4_address),
+                         "invalid IPv4 address: " + *info.address_ipv4);
+        if(info.address_ipv6.has_value() && !has_family(addresses, address_family::ipv6))
+            report_error(make_error_code(mdns_error::invalid_ipv6_address),
+                         "invalid IPv6 address: " + *info.address_ipv6);
     }
 
     timer_type response_timer;

@@ -82,7 +82,54 @@ mdnspp::ip_network net{
 
 ---
 
+## make_ip_address
+
+```cpp
+ip_address make_ip_address(std::string_view text, std::error_code &ec);
+ip_address make_ip_address(std::string_view text);
+```
+
+Converts address text to an `ip_address`, in the manner of `asio::ip::make_address`. The
+`std::error_code` overload clears `ec` on success; on failure it sets `ec` and returns a
+default `ip_address`. The other overload throws `std::system_error` carrying the same code.
+
+| Text | Result |
+|------|--------|
+| Dotted-quad IPv4, e.g. `192.0.2.10` | `address_family::ipv4`, the four bytes in `bytes[0..3]` |
+| IPv6 in any form `inet_pton` accepts, e.g. `2001:db8::1`, `::` | `address_family::ipv6` |
+| IPv4-mapped IPv6, e.g. `::ffff:192.0.2.1` | `address_family::ipv6` (the mapped form is kept, not converted to IPv4) |
+| Multicast or unspecified, e.g. `224.0.0.251`, `0.0.0.0` | Accepted |
+| IPv6 with a zone, e.g. `fe80::1%eth0` or `fe80::1%3` | Rejected: `mdns_error::invalid_ipv6_address` |
+| Empty or malformed text containing a colon, e.g. `2001:db8::g` | Rejected: `mdns_error::invalid_ipv6_address` |
+| Empty or malformed text without a colon, e.g. `""`, `192.0.2.256`, `1.2.3` | Rejected: `mdns_error::invalid_ipv4_address` |
+| IPv4 with a leading zero in an octet, e.g. `192.168.001.010` | Rejected: `mdns_error::invalid_ipv4_address` |
+
+A zone (RFC 4007 §11, the `%` suffix) names a local interface and is not part of the
+address; an A or AAAA record carries none, so text with a zone is rejected rather than
+silently stripped. The error code is chosen by the text alone: text with a colon reports
+`invalid_ipv6_address`, any other text `invalid_ipv4_address`.
+
+A leading zero in an IPv4 octet is rejected because readers disagree on it: `inet_aton` reads
+`010` as octal 8, the strict `inet_pton` form rejects it. Earlier versions of mdnspp read the
+configured `address_ipv4` text `192.168.001.010` as `192.168.1.10`; that text is now reported as
+an invalid IPv4 address and advertised in no record.
+
+```cpp
+std::error_code ec;
+mdnspp::ip_address host = mdnspp::make_ip_address("192.0.2.10", ec);
+if(ec)
+    std::cerr << ec.message() << "\n";
+
+mdnspp::ip_address v6 = mdnspp::make_ip_address("2001:db8::1"); // throws std::system_error on failure
+```
+
+Including `<mdnspp/ip_address.h>` brings in the platform socket headers, as
+`<mdnspp/network_interface.h>` does.
+
+---
+
 ## See Also
 
 - [recv_metadata](recv_metadata.md) — `destination`, the address a received packet was sent to
 - [network_interface](../socket-options.md#network_interface-struct) — `addresses`, the addresses of an interface
+- [Error Handling](errors.md) — `mdns_error::invalid_ipv4_address` and `invalid_ipv6_address`

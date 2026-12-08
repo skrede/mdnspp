@@ -3,10 +3,12 @@
 
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/server_question_section.h"
 #include "mdnspp/detail/server_enumeration_match.h"
 
 #include "mdnspp/dns_name.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
@@ -67,8 +69,8 @@ inline bool has_record_type(dns_type qtype, const service_info &info)
 {
     switch(qtype)
     {
-    case dns_type::a:    return owns_host(info) && info.address_ipv4.has_value();
-    case dns_type::aaaa: return owns_host(info) && info.address_ipv6.has_value();
+    case dns_type::a:    return owns_host(info) && has_family(host_addresses(info), address_family::ipv4);
+    case dns_type::aaaa: return owns_host(info) && has_family(host_addresses(info), address_family::ipv6);
     case dns_type::ptr:
     case dns_type::srv:
     case dns_type::txt:  return true;

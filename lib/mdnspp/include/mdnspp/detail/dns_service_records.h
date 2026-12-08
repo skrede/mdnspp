@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/dns_record_encode.h"
 
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 
 #include <vector>
@@ -13,7 +14,7 @@
 
 namespace mdnspp::detail {
 
-// Empty rdata_a / rdata_aaaa: the address is unset or failed to encode (the server reports address errors
+// addresses is empty for an external host or when no configured address parses (the server reports address errors
 // separately). valid is false when a name fails to encode.
 struct service_wire_records
 {
@@ -23,26 +24,9 @@ struct service_wire_records
     std::vector<std::byte> rdata_ptr;
     std::vector<std::byte> rdata_srv;
     std::vector<std::byte> rdata_txt;
-    std::vector<std::byte> rdata_a;
-    std::vector<std::byte> rdata_aaaa;
+    std::vector<ip_address> addresses;
     bool valid{false};
 };
-
-inline void encode_service_addresses(service_wire_records &w, const mdnspp::service_info &info)
-{
-    if(!owns_host(info))
-        return;
-    if(info.address_ipv4.has_value())
-    {
-        if(auto enc = encode_ipv4(*info.address_ipv4); enc.has_value())
-            w.rdata_a = std::move(*enc);
-    }
-    if(info.address_ipv6.has_value())
-    {
-        if(auto enc = encode_ipv6(*info.address_ipv6); enc.has_value())
-            w.rdata_aaaa = std::move(*enc);
-    }
-}
 
 inline service_wire_records encode_service_records(const mdnspp::service_info &info)
 {
@@ -58,7 +42,8 @@ inline service_wire_records encode_service_records(const mdnspp::service_info &i
     w.rdata_ptr = w.name_service_name;
     w.rdata_srv = encode_srv_rdata(info.priority, info.weight, info.port, w.name_hostname);
     w.rdata_txt = encode_txt_records(info.txt_records);
-    encode_service_addresses(w, info);
+    if(owns_host(info))
+        w.addresses = host_addresses(info);
     w.valid = true;
     return w;
 }

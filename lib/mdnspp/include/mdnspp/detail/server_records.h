@@ -3,13 +3,17 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/dns_record_encode.h"
 #include "mdnspp/detail/dns_service_records.h"
 #include "mdnspp/detail/server_enumeration_match.h"
 
 #include "mdnspp/dns_name.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
+#include <span>
+#include <chrono>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -39,13 +43,15 @@ inline bool same_name_bytes(const std::vector<std::byte> &a, const std::vector<s
     });
 }
 
-inline void add_address_records(std::vector<server_record> &records, const service_wire_records &w,
-                                const service_options &opts)
+inline void add_address_records(std::vector<server_record> &records, const std::vector<std::byte> &owner,
+                                std::span<const ip_address> addresses, const service_options &opts)
 {
-    if(!w.rdata_a.empty())
-        records.push_back({w.name_hostname, dns_type::a, w.rdata_a, wire_ttl(opts.a_ttl), false});
-    if(!w.rdata_aaaa.empty())
-        records.push_back({w.name_hostname, dns_type::aaaa, w.rdata_aaaa, wire_ttl(opts.aaaa_ttl), false});
+    for(const ip_address &address : addresses)
+    {
+        const std::chrono::seconds ttl = address.family == address_family::ipv4 ? opts.a_ttl : opts.aaaa_ttl;
+        records.push_back(
+            {owner, address_record_type(address.family), encode_address_rdata(address), wire_ttl(ttl), false});
+    }
 }
 
 inline std::vector<server_record> service_records(const service_wire_records &w, const service_options &opts)
@@ -54,7 +60,7 @@ inline std::vector<server_record> service_records(const service_wire_records &w,
         {w.name_service_type, dns_type::ptr, w.rdata_ptr, wire_ttl(opts.ptr_ttl), true},
         {w.name_service_name, dns_type::srv, w.rdata_srv, wire_ttl(opts.srv_ttl), false},
         {w.name_service_name, dns_type::txt, w.rdata_txt, wire_ttl(opts.txt_ttl), false}};
-    add_address_records(records, w, opts);
+    add_address_records(records, w.name_hostname, w.addresses, opts);
     return records;
 }
 

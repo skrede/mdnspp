@@ -4,6 +4,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
+#include <system_error>
 
 namespace mdnspp {
 
@@ -36,6 +38,19 @@ struct ip_network
     bool operator==(const ip_network &) const = default;
 };
 
+inline ip_address make_ip_address(std::string_view text, std::error_code &ec);
+
+inline ip_address make_ip_address(std::string_view text)
+{
+    std::error_code ec;
+    const ip_address address = make_ip_address(text, ec);
+    if(ec)
+        throw std::system_error{ec, "make_ip_address"};
+    return address;
 }
+
+}
+
+#include "mdnspp/detail/ip_address_ops.h"
 
 #endif

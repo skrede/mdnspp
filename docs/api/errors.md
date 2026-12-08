@@ -56,8 +56,8 @@ The category name is `"mdns"`; `ec.message()` yields a human-readable string
 | `timeout` | An operation timed out. |
 | `not_implemented` | The requested operation is not implemented. |
 | `probe_conflict` | RFC 6762 §8/§9 conflict resolution failed permanently; delivered to `basic_service_server`'s `on_ready` handler. |
-| `invalid_ipv4_address` | `service_info::address_ipv4` could not be encoded. |
-| `invalid_ipv6_address` | `service_info::address_ipv6` could not be encoded. |
+| `invalid_ipv4_address` | `service_info::address_ipv4` could not be encoded, or `make_ip_address()` was given text without a colon that is not a dotted-quad IPv4 address. |
+| `invalid_ipv6_address` | `service_info::address_ipv6` could not be encoded, or `make_ip_address()` was given text with a colon that is not an IPv6 address, or an IPv6 address with a `%` zone. |
 | `invalid_name` | A DNS name failed validation: a bad escape (RFC 1035 §5.1), an empty label, a label over 63 octets or a name over 255 octets (RFC 1035 §2.3.4). The empty name and the root name are also rejected where a service or instance name is required. Returned by `dns_name::parse()`, `parse_service_type_checked()`, `service_info::make()`, and the name-taking `async_*` initiating functions, and set on `ec` or thrown as `std::system_error` by `watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` of the monitor and `watch()` and `unwatch()` of both group types. |
 | `invalid_argument` | A non-name argument failed validation. Returned by `service_info::make()` for `port == 0` — the `expected`-returning counterpart of the `std::errc::invalid_argument` used by constructors and initiating functions. |
 

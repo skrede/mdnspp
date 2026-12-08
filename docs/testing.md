@@ -215,7 +215,14 @@ Unit tests cover:
   thresholds included (mdns_options_validation_test), and the service server
   constructor rejections (tests/unit/server/: server_validation_test)
 - The raw address type: multicast classification, equality, prefix matching
-  and text round trips (ip_address_test)
+  and text round trips (ip_address_test); make_ip_address, its accepted and
+  rejected texts, the rejected IPv6 zone and the codes of both overloads
+  (ip_address_parse_test)
+- Host address records from a list of addresses (tests/unit/server_detail/:
+  server_address_records_test for one A or AAAA record per address in input
+  order with the TTL of its family, own-address matching of received records and
+  known answers against every address, one proposed probe record per address, and
+  an address text that does not parse advertised in no record)
 - Endpoint, sender address text and socket option handling (endpoint_test,
   sockaddr_text_test, socket_options_test, socket_options_validation_test)
 - Interface enumeration and binding resolution (enumerate_interfaces_test,

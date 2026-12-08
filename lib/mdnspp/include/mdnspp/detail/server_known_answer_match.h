@@ -8,6 +8,7 @@
 #include "mdnspp/detail/server_known_answer_record.h"
 
 #include "mdnspp/dns_name.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 
 #include <span>
@@ -95,8 +96,10 @@ inline bool known_answer_matches(std::span<const std::byte> data, const known_an
     {
     case dns_type::ptr:  return ptr_answer_matches(data, name, ka, info, th);
     case dns_type::srv:  return srv_answer_matches(data, name, ka, info, th);
-    case dns_type::a:    return name == info.hostname && ka.ttl >= th.a && rdata_equals(rdata, ours.a);
-    case dns_type::aaaa: return name == info.hostname && ka.ttl >= th.aaaa && rdata_equals(rdata, ours.aaaa);
+    case dns_type::a:
+        return name == info.hostname && ka.ttl >= th.a && owns_address(ours.addresses, address_family::ipv4, rdata);
+    case dns_type::aaaa:
+        return name == info.hostname && ka.ttl >= th.aaaa && owns_address(ours.addresses, address_family::ipv6, rdata);
     case dns_type::txt:  return name == info.service_name && ka.ttl >= th.txt && rdata_equals(rdata, ours.txt);
     default:             return false;
     }

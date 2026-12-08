@@ -1,22 +1,21 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_RECORD_MATCH_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_RECORD_MATCH_H
 
-#include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_read.h"
-#include "mdnspp/detail/address_encode.h"
 #include "mdnspp/detail/server_own_rdata.h"
 #include "mdnspp/detail/server_enumeration_match.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
-#include "mdnspp/mdns_error.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 
-#include <vector>
-#include <cstddef>
+#include <span>
 #include <variant>
+#include <algorithm>
 #include <string_view>
 #include <type_traits>
+#include <system_error>
 
 namespace mdnspp::detail {
 
@@ -59,22 +58,23 @@ inline bool txt_matches_ours(const record_txt &r, const service_info &info)
     return r.name == info.service_name && r.entries == own_txt_entries(info);
 }
 
-inline bool bytes_match_ours(const detail::expected<std::vector<std::byte>, mdns_error> &theirs,
-                             const std::vector<std::byte> &ours)
+inline bool address_matches_ours(std::string_view text, address_family family, std::span<const ip_address> ours)
 {
-    return theirs.has_value() && !ours.empty() && *theirs == ours;
+    std::error_code ec;
+    const ip_address theirs = make_ip_address(text, ec);
+    return !ec && theirs.family == family && std::ranges::find(ours, theirs) != ours.end();
 }
 
 inline bool a_matches_ours(const record_a &r, const service_info &info)
 {
     return r.name == info.hostname
-        && bytes_match_ours(encode_ipv4(r.address_string), encode_own_rdata(info).a);
+        && address_matches_ours(r.address_string, address_family::ipv4, encode_own_rdata(info).addresses);
 }
 
 inline bool aaaa_matches_ours(const record_aaaa &r, const service_info &info)
 {
     return r.name == info.hostname
-        && bytes_match_ours(encode_ipv6(r.address_string), encode_own_rdata(info).aaaa);
+        && address_matches_ours(r.address_string, address_family::ipv6, encode_own_rdata(info).addresses);
 }
 
 // RFC 6762 section 7.1: a record is ours only when owner name, type-specific ownership and rdata all match.

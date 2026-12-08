@@ -3,8 +3,11 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/ip_address_ops.h"
+#include "mdnspp/detail/dns_record_encode.h"
 #include "mdnspp/detail/dns_service_records.h"
 
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
@@ -56,12 +59,22 @@ public:
             ++m_count;
     }
 
+    void add_addresses(const detail::service_wire_records &w, const response_ttls &ttls, address_family family)
+    {
+        for(const ip_address &address : w.addresses)
+        {
+            if(address.family != family)
+                continue;
+            const bool ipv4 = family == address_family::ipv4;
+            add(w.name_hostname, ipv4 ? dns_type::a : dns_type::aaaa, ipv4 ? ttls.a : ttls.aaaa,
+                detail::encode_address_rdata(address));
+        }
+    }
+
     void add_addresses(const detail::service_wire_records &w, const response_ttls &ttls)
     {
-        if(!w.rdata_a.empty())
-            add(w.name_hostname, dns_type::a, ttls.a, w.rdata_a);
-        if(!w.rdata_aaaa.empty())
-            add(w.name_hostname, dns_type::aaaa, ttls.aaaa, w.rdata_aaaa);
+        add_addresses(w, ttls, address_family::ipv4);
+        add_addresses(w, ttls, address_family::ipv6);
     }
 
     uint16_t count() const { return m_count; }
@@ -94,10 +107,10 @@ inline bool add_answer_records(response_section &answers, dns_type qtype, const 
         answers.add(w.name_service_name, dns_type::srv, ttls.srv, w.rdata_srv);
         return true;
     case dns_type::a:
-        answers.add(w.name_hostname, dns_type::a, ttls.a, w.rdata_a);
+        answers.add_addresses(w, ttls, address_family::ipv4);
         return true;
     case dns_type::aaaa:
-        answers.add(w.name_hostname, dns_type::aaaa, ttls.aaaa, w.rdata_aaaa);
+        answers.add_addresses(w, ttls, address_family::ipv6);
         return true;
     case dns_type::txt:
         answers.add(w.name_service_name, dns_type::txt, ttls.txt, w.rdata_txt);
@@ -151,9 +164,9 @@ inline std::vector<std::byte> build_dns_response(const service_info &info, dns_t
     auto w = detail::encode_service_records(info);
     if(!w.valid)
         return {};
-    if(qtype == dns_type::a && w.rdata_a.empty())
+    if(qtype == dns_type::a && !detail::has_family(w.addresses, address_family::ipv4))
         return {};
-    if(qtype == dns_type::aaaa && w.rdata_aaaa.empty())
+    if(qtype == dns_type::aaaa && !detail::has_family(w.addresses, address_family::ipv6))
         return {};
     response_layout::response_section answers;
     response_layout::response_section additional;

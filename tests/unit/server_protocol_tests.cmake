@@ -24,3 +24,4 @@ make_subdir_test(server_rate_limit_eligibility_test server_detail/rate_limit_eli
 make_subdir_test(server_corrective_test server/corrective.cpp)
 make_subdir_test(server_corrective_plan_test server_detail/corrective_plan.cpp)
 make_subdir_test(server_known_answer_all_test server/known_answer_all.cpp)
+make_subdir_test(server_address_records_test server_detail/address_records.cpp)

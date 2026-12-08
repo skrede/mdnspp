@@ -2,9 +2,11 @@
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_ANSWER_PLAN_H
 
 #include "mdnspp/detail/dns_enums.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/server_query_match.h"
 #include "mdnspp/detail/server_known_answer.h"
 
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 
 #include <span>
@@ -91,21 +93,22 @@ inline void plan_service_name_question(answer_plan &plan, dns_type qtype)
 
 inline void plan_hostname_question(answer_plan &plan, dns_type qtype, const service_info &info)
 {
+    const std::vector<ip_address> &addresses = host_addresses(info);
     if(qtype == dns_type::any)
     {
-        plan.a = info.address_ipv4.has_value();
-        plan.aaaa = info.address_ipv6.has_value();
+        plan.a = has_family(addresses, address_family::ipv4);
+        plan.aaaa = has_family(addresses, address_family::ipv6);
     }
     else if(qtype == dns_type::a)
     {
-        if(info.address_ipv4.has_value())
+        if(has_family(addresses, address_family::ipv4))
             plan.a = true;
         else
             plan.nsec_hostname = true;
     }
     else if(qtype == dns_type::aaaa)
     {
-        if(info.address_ipv6.has_value())
+        if(has_family(addresses, address_family::ipv6))
             plan.aaaa = true;
         else
             plan.nsec_hostname = true;

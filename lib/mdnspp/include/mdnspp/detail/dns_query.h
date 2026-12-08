@@ -7,8 +7,10 @@
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/dns_record_encode.h"
 
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 
+#include <span>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -71,25 +73,15 @@ struct proposed_record
     std::vector<std::byte> rdata;
 };
 
-inline void append_proposed_addresses(std::vector<proposed_record> &records, const service_info &info,
+inline void append_proposed_addresses(std::vector<proposed_record> &records, std::span<const ip_address> addresses,
                                       const std::vector<std::byte> &host)
 {
-    if(!owns_host(info))
-        return;
-    if(info.address_ipv4.has_value())
-    {
-        if(auto enc = encode_ipv4(*info.address_ipv4); enc.has_value())
-            records.push_back({host, dns_type::a, std::move(*enc)});
-    }
-    if(info.address_ipv6.has_value())
-    {
-        if(auto enc = encode_ipv6(*info.address_ipv6); enc.has_value())
-            records.push_back({host, dns_type::aaaa, std::move(*enc)});
-    }
+    for(const ip_address &address : addresses)
+        records.push_back({host, address_record_type(address.family), encode_address_rdata(address)});
 }
 
-// Empty when a name fails to encode; an address that fails to encode only omits its record (the caller validates
-// and reports addresses separately).
+// Empty when a name fails to encode; an address text that does not parse only omits its record (the caller
+// validates and reports addresses separately).
 inline std::vector<proposed_record> build_proposed_records(const service_info &info)
 {
     auto name_service = encode_dns_name(info.service_name);
@@ -101,7 +93,8 @@ inline std::vector<proposed_record> build_proposed_records(const service_info &i
     records.push_back(
         {*name_service, dns_type::srv, encode_srv_rdata(info.priority, info.weight, info.port, *name_host)});
     records.push_back({*name_service, dns_type::txt, encode_txt_records(info.txt_records)});
-    append_proposed_addresses(records, info, *name_host);
+    if(owns_host(info))
+        append_proposed_addresses(records, host_addresses(info), *name_host);
     return records;
 }
 

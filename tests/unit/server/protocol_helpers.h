@@ -3,6 +3,8 @@
 
 #include "helpers.h"
 
+#include "mdnspp/detail/dns_query.h"
+
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -18,6 +20,35 @@ inline service_info make_large_txt_service(std::size_t txt_bytes)
     constexpr std::size_t entry_bytes = 255;
     for(std::size_t i = 0; i * entry_bytes < txt_bytes; ++i)
         info.txt_records.push_back(service_txt{"k" + std::to_string(i), std::string(250, 'x')});
+    return info;
+}
+
+inline service_info make_txt_entries_service(std::size_t entries, std::size_t value_bytes)
+{
+    service_info info = make_test_info();
+    info.txt_records.clear();
+    for(std::size_t i = 0; i < entries; ++i)
+        info.txt_records.push_back(service_txt{"k" + std::to_string(i), std::string(value_bytes, 'v')});
+    return info;
+}
+
+// A full value gives back 8 bytes for the next entry's key and length byte, so the size never overshoots the target.
+inline service_info make_probe_sized_service(std::size_t target)
+{
+    service_info info = make_test_info();
+    info.txt_records = {service_txt{"k0", std::string{}}};
+    for(std::size_t size = probe_payload_size(info); size < target; size = probe_payload_size(info))
+    {
+        service_txt &last = info.txt_records.back();
+        const std::size_t room = 254 - last.key.size() - last.value->size();
+        if(room == 0)
+        {
+            last.value->resize(last.value->size() - 8);
+            info.txt_records.push_back(service_txt{"k" + std::to_string(info.txt_records.size()), std::string{}});
+        }
+        else
+            last.value->append(std::min(room, target - size), 'v');
+    }
     return info;
 }
 

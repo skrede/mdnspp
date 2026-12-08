@@ -2,6 +2,8 @@
 #include "query_helpers.h"
 #include "protocol_helpers.h"
 
+#include "mdnspp/detail/response_packet.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
@@ -46,6 +48,17 @@ template <typename Record>
 bool is_flushed(const std::vector<std::byte> &packet)
 {
     return contains_record_where<Record>(packet, [](const Record &r) { return r.cache_flush; });
+}
+
+// A legacy reply repeats every question (RFC 6762 section 6.7), so the padding pushes the TXT record past the ceiling.
+std::vector<std::byte> query_with_echoed_padding()
+{
+    return make_multi_question_query({{"MyService._http._tcp.local.", dns_type::any, false},
+                                      {"Padding1._http._tcp.local.", dns_type::a, false},
+                                      {"Padding2._http._tcp.local.", dns_type::a, false},
+                                      {"Padding3._http._tcp.local.", dns_type::a, false},
+                                      {"Padding4._http._tcp.local.", dns_type::a, false},
+                                      {"Padding5._http._tcp.local.", dns_type::a, false}});
 }
 
 void live_with_large_txt(server_fixture &f)
@@ -156,14 +169,15 @@ TEST_CASE("a record above the packet ceiling is reported and the rest of the res
     std::vector<std::pair<std::error_code, std::string>> errors;
     service_options opts;
     opts.on_error = [&](std::error_code ec, std::string_view context) { errors.emplace_back(ec, context); };
-    server_fixture f{make_large_txt_service(10000), std::move(opts)};
+    server_fixture f{make_probe_sized_service(response_ceiling_payload), std::move(opts)};
     live_with_large_txt(f);
     errors.clear();
 
-    f.inject(peer(), build_dns_query("MyService._http._tcp.local.", dns_type::any));
-    auto packets = multicast_packets(f);
+    f.inject(legacy_peer(), query_with_echoed_padding());
+    auto packets = packets_to(f, legacy_peer());
 
     REQUIRE(packets.size() == 1);
+    CHECK(flags_of(packets[0]) == 0x8600);
     CHECK(contains_record<record_srv>(packets[0]));
     REQUIRE(errors.size() == 1);
     CHECK(errors[0].first == std::make_error_code(std::errc::message_size));

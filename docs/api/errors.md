@@ -29,7 +29,8 @@ enum class mdns_error : uint32_t
     invalid_ipv4_address = 9,
     invalid_ipv6_address = 10,
     invalid_name         = 11,
-    invalid_argument     = 12
+    invalid_argument     = 12,
+    probe_too_large      = 13
 };
 
 }
@@ -60,6 +61,7 @@ The category name is `"mdns"`; `ec.message()` yields a human-readable string
 | `invalid_ipv6_address` | `make_ip_address()` was given text with a colon that is not an IPv6 address, or an IPv6 address with a `%` zone. Reported to the caller of `make_ip_address()`; a server never reports it. |
 | `invalid_name` | A DNS name failed validation: a bad escape (RFC 1035 §5.1), an empty label, a label over 63 octets or a name over 255 octets (RFC 1035 §2.3.4). The empty name and the root name are also rejected where a service or instance name is required. Returned by `dns_name::parse()`, `parse_service_type_checked()`, `service_info::make()`, and the name-taking `async_*` initiating functions, and set on `ec` or thrown as `std::system_error` by `watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` of the monitor and `watch()` and `unwatch()` of both group types. |
 | `invalid_argument` | A non-name argument failed validation. Returned by `service_info::make()` for `port == 0` — the `expected`-returning counterpart of the `std::errc::invalid_argument` used by constructors and initiating functions. |
+| `probe_too_large` | The probe of a service does not fit in one packet: its questions plus the proposed SRV, TXT and owned address records exceed 8952 bytes of DNS payload (the 9000-byte limit of RFC 6762 §17 less the IPv6 and UDP headers), or its TXT data exceeds 65535 bytes. A probe is never split, because RFC 6762 §8.2 requires that "the Authority Section must contain *all* the records and proposed rdata being probed for uniqueness". Set on `ec` or thrown as `std::system_error` by both `basic_service_server` constructors; reported through `on_error` with the context `"update_service_info"` when `update_service_info()` is refused; delivered to `on_ready` when the probe grows past the limit at start (addresses resolved at start, a group rename) or after an `on_conflict` rename; reported through `on_error` with the context `"probe send"` when that happens to a server that was already live; reported by `nic_group` through `nic_group_options::on_error` as `"service_server construction"`. |
 
 ## std::error_code conventions
 
@@ -77,6 +79,7 @@ The library uses generic `std::errc` values for lifecycle conditions and
 | Invalid DNS name passed to an initiating function | `mdns_error::invalid_name` | `async_query`, `async_discover`, `async_browse`, `async_discover_subtype` reject the name up front and complete the handler with this code. |
 | Invalid service or instance name passed to a request function | `mdns_error::invalid_name` | `watch`, `unwatch`, `query_service_type`, `query_service_instance` of the monitor and `watch`, `unwatch` of both group types validate synchronously: the error-code overload sets `ec` and posts nothing, the throwing overload throws `std::system_error`. |
 | Permanent probe conflict | `mdns_error::probe_conflict` | Server `on_ready`; `on_done` then fires with `std::error_code{}` after teardown. |
+| Probe of the service does not fit in one packet | `mdns_error::probe_too_large` | Server constructors (thrown or set on `ec`); `update_service_info()` refused through `on_error` (`"update_service_info"`); server `on_ready` when the probe grows past the limit while starting, or `on_error` (`"probe send"`) when the server was already live; `on_done` then fires with `std::error_code{}` after teardown. |
 
 ## Where errors surface
 

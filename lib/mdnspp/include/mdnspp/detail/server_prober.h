@@ -7,6 +7,7 @@
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/byte_order.h"
 #include "mdnspp/detail/server_context.h"
+#include "mdnspp/detail/server_validate.h"
 #include "mdnspp/detail/server_announcer.h"
 #include "mdnspp/detail/server_conflicts.h"
 #include "mdnspp/detail/server_multicast.h"
@@ -133,10 +134,9 @@ private:
         // defense reaches only one of them, so group members ask for multicast defenses (section 15.1).
         const response_mode mode = m_ctx.siblings.in_group() ? response_mode::multicast : response_mode::unicast;
         auto probe = build_probe_query(m_ctx.info, wire_ttl(m_ctx.opts.probe_authority_ttl), mode);
-        if(probe.empty())
+        if(const std::error_code ec = probe_error(probe, m_ctx.info))
         {
-            // An unencodable name (label over 63 or name over 255 bytes) can never be announced.
-            m_abort_cb(std::make_error_code(std::errc::invalid_argument));
+            m_abort_cb(ec);
             return;
         }
 

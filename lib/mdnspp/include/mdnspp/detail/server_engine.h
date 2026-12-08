@@ -19,6 +19,7 @@
 
 #include "mdnspp/policy.h"
 #include "mdnspp/dns_name.h"
+#include "mdnspp/mdns_error.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/callback_types.h"
@@ -113,9 +114,9 @@ protected:
     void update(service_info info)
     {
         if(this->m_stopped.load(std::memory_order_acquire)) return;
-        if(invalid_service_names(info))
+        if(auto ec = validate_service_info(info))
         {
-            m_ctx.report_error(std::make_error_code(std::errc::invalid_argument), "update_service_info");
+            m_ctx.report_error(ec, "update_service_info");
             return;
         }
         const bool renamed = identity_renamed(m_ctx.info, info);
@@ -157,7 +158,9 @@ private:
     {
         if(this->m_stopped.exchange(true, std::memory_order_acq_rel))
             return;
-        m_lifecycle.complete_ready(reason);
+        // Once on_ready has fired, only the stop the application can act on, an oversize probe, is reported.
+        if(!m_lifecycle.complete_ready(reason) && reason == mdns_error::probe_too_large)
+            m_ctx.report_error(reason, "probe send");
         teardown();
         m_lifecycle.complete_done(std::error_code{});
     }

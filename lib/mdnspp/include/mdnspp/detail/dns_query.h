@@ -130,6 +130,23 @@ inline std::vector<std::byte> build_probe_query(const service_info &info,
     return packet;
 }
 
+// The DNS payload of build_probe_query, also counting a record whose rdata it cannot write; 0 when a name fails to
+// encode.
+inline std::size_t probe_payload_size(const service_info &info)
+{
+    auto name_service = encode_dns_name(info.service_name);
+    auto name_host = encode_dns_name(info.hostname);
+    const auto proposed = build_proposed_records(info);
+    if(!name_service.has_value() || !name_host.has_value() || proposed.empty())
+        return 0;
+    std::size_t size = 12 + name_service->size() + 4;
+    if(owns_host(info))
+        size += name_host->size() + 4;
+    for(const proposed_record &rec : proposed)
+        size += rec.owner.size() + 10 + rec.rdata.size();
+    return size;
+}
+
 }
 
 #endif

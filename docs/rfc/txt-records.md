@@ -99,6 +99,9 @@ Each string has the form:
 - A string whose length byte runs past the end of the record data is a parse error: the whole record is
   dropped (`parse::txt` returns `mdns_error::parse_error`), and the other records of the packet are unaffected.
 - Keys are case-insensitive per RFC 6763 §6.4.
+- The record data of all entries together is at most 65535 bytes (`RDLENGTH` is 16 bits). A server probes its
+  whole TXT record in one packet, so it rejects a service whose probe, TXT data included, exceeds 8952 bytes of DNS
+  payload with `mdns_error::probe_too_large`.
 
 RFC 6763 §6.4: "The key MUST be at least one character." and "DNS-SD TXT record strings beginning with an '='
 character (i.e., the key is missing) MUST be silently ignored." A zero-length string has a zero-character key and is

@@ -3,6 +3,7 @@
 #include "protocol_helpers.h"
 
 #include "mdnspp/detail/dns_query.h"
+#include "mdnspp/detail/response_packet.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -47,6 +48,13 @@ void check_counts_match(const std::vector<std::byte> &packet)
     CHECK(records_after_questions(packet) == claimed_records(packet));
 }
 
+service_info largest_probing_txt_service()
+{
+    service_info info = make_probe_sized_service(response_ceiling_payload);
+    REQUIRE(probe_payload_size(info) <= response_ceiling_payload);
+    return info;
+}
+
 }
 
 TEST_CASE("a probe for a service whose TXT data exceeds 65535 bytes counts only the records it holds",
@@ -62,7 +70,7 @@ TEST_CASE("a probe for a service whose TXT data exceeds 65535 bytes counts only 
 TEST_CASE("every packet a live server sends for oversized TXT data has counts that match its records",
           "[server_record_counts]")
 {
-    server_fixture f{make_large_txt_service(70000)};
+    server_fixture f{largest_probing_txt_service()};
     f.go_live();
     f.clear_sent();
     f.inject(endpoint{"192.168.1.50", 5353}, build_dns_query("MyService._http._tcp.local.", dns_type::any));
@@ -78,7 +86,7 @@ TEST_CASE("every packet a live server sends for oversized TXT data has counts th
 TEST_CASE("every packet a live server sends before any query has counts that match its records",
           "[server_record_counts]")
 {
-    server_fixture f{make_large_txt_service(70000)};
+    server_fixture f{largest_probing_txt_service()};
     f.go_live();
 
     REQUIRE_FALSE(f.sent().empty());

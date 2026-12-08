@@ -42,10 +42,12 @@ public:
             m_on_completion = std::move(on_done);
     }
 
-    void complete_ready(std::error_code ec)
+    bool complete_ready(std::error_code ec)
     {
-        if(auto h = std::exchange(m_on_ready, nullptr); h)
+        auto h = std::exchange(m_on_ready, nullptr);
+        if(h)
             h(ec);
+        return static_cast<bool>(h);
     }
 
     void complete_done(std::error_code ec)

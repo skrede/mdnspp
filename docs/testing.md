@@ -93,8 +93,16 @@ Unit tests cover:
   pin the packet boundaries at 1452 and 8952 bytes, whole record sets, left-out
   additionals and the single-packet legacy reply; tests/unit/server/:
   server_response_split_test for multicast, QU and legacy replies to a large TXT
-  record and the oversize report, server_record_counts_test for header counts that
-  equal the records a packet holds)
+  record and the oversize report, which a legacy reply reaches when its repeated
+  questions leave too little room for the TXT record, server_record_counts_test for
+  header counts that equal the records a packet holds, also for the largest TXT
+  record whose probe fits)
+- Probe size (tests/unit/server/: server_probe_size_test for the probe measured as
+  written, a service rejected by both constructors when its probe exceeds 8952 bytes
+  of DNS payload or its TXT data 65535 bytes, a probe of exactly 8952 bytes sent, and
+  the error code's category and message; server_probe_size_rename_test for a rename
+  that grows the probe past the limit stopping the server unsent, reported through
+  on_ready while probing and through on_error once live, and a rename that still fits)
 - Announcements and goodbyes as bounded bursts (tests/unit/server/:
   server_announce_burst_test for the records of an announcement round, large and small,
   with the subtype and enumeration PTRs; server_goodbye_burst_test for the stop and

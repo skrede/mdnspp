@@ -20,7 +20,8 @@ enum class mdns_error : uint32_t
     invalid_ipv4_address = 9,
     invalid_ipv6_address = 10,
     invalid_name         = 11,
-    invalid_argument     = 12
+    invalid_argument     = 12,
+    probe_too_large      = 13
 };
 
 namespace detail {
@@ -46,6 +47,7 @@ public:
         case mdns_error::invalid_ipv6_address: return "invalid IPv6 address";
         case mdns_error::invalid_name: return "invalid DNS name";
         case mdns_error::invalid_argument: return "invalid argument";
+        case mdns_error::probe_too_large: return "proposed records do not fit in one probe packet";
         }
         return "unknown mdns error";
     }

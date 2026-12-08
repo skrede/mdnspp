@@ -1,13 +1,18 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_SERVER_VALIDATE_H
 #define HPP_GUARD_MDNSPP_DETAIL_SERVER_VALIDATE_H
 
+#include "mdnspp/detail/dns_query.h"
+#include "mdnspp/detail/response_packet.h"
 #include "mdnspp/detail/mdns_options_validation.h"
 
+#include "mdnspp/mdns_error.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
+#include <span>
 #include <chrono>
+#include <cstddef>
 #include <system_error>
 
 namespace mdnspp::detail {
@@ -42,12 +47,31 @@ inline bool invalid_record_ttls(const service_options &opts)
            || opts.probe_authority_ttl <= std::chrono::seconds::zero();
 }
 
+inline std::error_code validate_service_info(const service_info &info)
+{
+    if(invalid_service_names(info))
+        return std::make_error_code(std::errc::invalid_argument);
+    // RFC 6762 section 8.2: "the Authority Section must contain *all* the records", so a probe is never split.
+    if(probe_payload_size(info) > response_ceiling_payload)
+        return make_error_code(mdns_error::probe_too_large);
+    return {};
+}
+
+inline std::error_code probe_error(std::span<const std::byte> probe, const service_info &info)
+{
+    // An unencodable name (label over 63 or name over 255 bytes) can never be announced.
+    if(probe.empty())
+        return std::make_error_code(std::errc::invalid_argument);
+    return validate_service_info(info);
+}
+
 inline std::error_code validate_server_options(const service_info &info,
                                                const service_options &opts,
                                                const mdns_options &mdns_opts)
 {
-    if(invalid_service_names(info)
-       || invalid_schedule(opts)
+    if(auto ec = validate_service_info(info))
+        return ec;
+    if(invalid_schedule(opts)
        || invalid_record_ttls(opts)
        || mdns_opts.legacy_unicast_ttl <= std::chrono::seconds::zero())
         return std::make_error_code(std::errc::invalid_argument);

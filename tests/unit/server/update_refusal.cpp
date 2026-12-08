@@ -1,4 +1,5 @@
 #include "identity_helpers.h"
+#include "protocol_helpers.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -33,7 +34,7 @@ service_options logging_errors(error_log &log)
     return opts;
 }
 
-void check_refused(service_info bad)
+void check_refused(service_info bad, std::error_code expected = std::make_error_code(std::errc::invalid_argument))
 {
     error_log log;
     server_fixture f{make_test_info(), logging_errors(log)};
@@ -43,7 +44,7 @@ void check_refused(service_info bad)
     f.update(std::move(bad));
 
     REQUIRE(log.codes.size() == 1);
-    CHECK(log.codes.front() == std::errc::invalid_argument);
+    CHECK(log.codes.front() == expected);
     CHECK(log.contexts.front() == "update_service_info");
     CHECK(f.sent().empty());
     f.stop();
@@ -71,4 +72,9 @@ TEST_CASE("an update with a root hostname is refused", "[service_server][update]
     service_info bad = make_test_info();
     bad.hostname = ".";
     check_refused(std::move(bad));
+}
+
+TEST_CASE("an update whose probe would not fit one packet is refused", "[service_server][update][validation]")
+{
+    check_refused(make_txt_entries_service(50, 200), make_error_code(mdns_error::probe_too_large));
 }

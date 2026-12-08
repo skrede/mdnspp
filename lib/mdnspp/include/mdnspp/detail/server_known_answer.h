@@ -4,11 +4,13 @@
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/dns_record_encode.h"
 #include "mdnspp/detail/server_record_match.h"
 #include "mdnspp/detail/server_known_answer_match.h"
 #include "mdnspp/detail/server_known_answer_record.h"
 
 #include "mdnspp/records.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
@@ -19,9 +21,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <variant>
+#include <string_view>
+#include <system_error>
 
 namespace mdnspp::detail {
 
+// RFC 6762 section 10.2: "it MUST send the entire RRSet", so a and aaaa are set only when every address of that
+// family is known; a partial set sent with the cache-flush bit would evict the addresses left out.
 struct suppression_mask
 {
     bool ptr{false};
@@ -31,7 +37,14 @@ struct suppression_mask
     bool txt{false};
     bool meta{false};
     std::vector<std::string> subtypes{};
+    std::vector<ip_address> known_addresses{};
 };
+
+inline void settle_address_suppression(suppression_mask &mask, std::span<const ip_address> ours)
+{
+    mask.a = every_address_known(mask.known_addresses, ours, address_family::ipv4);
+    mask.aaaa = every_address_known(mask.known_addresses, ours, address_family::ipv6);
+}
 
 inline ka_thresholds make_ka_thresholds(const service_options &opts, double fraction)
 {
@@ -54,18 +67,27 @@ inline void mark_suppressed_type(suppression_mask &mask, dns_type rtype)
     {
     case dns_type::ptr:  mask.ptr  = true; break;
     case dns_type::srv:  mask.srv  = true; break;
-    case dns_type::a:    mask.a    = true; break;
-    case dns_type::aaaa: mask.aaaa = true; break;
     case dns_type::txt:  mask.txt  = true; break;
     default: break;
     }
 }
 
+inline void mark_known_address(suppression_mask &mask, std::string_view text)
+{
+    std::error_code ec;
+    const ip_address address = make_ip_address(text, ec);
+    if(!ec)
+        mask.known_addresses.push_back(address);
+}
+
 inline void mark_suppressed_record(suppression_mask &mask, const mdns_record_variant &rec,
                                    const service_info &info)
 {
-    const auto *ptr = std::get_if<record_ptr>(&rec);
-    if(ptr == nullptr)
+    if(const auto *a = std::get_if<record_a>(&rec))
+        mark_known_address(mask, a->address_string);
+    else if(const auto *aaaa = std::get_if<record_aaaa>(&rec))
+        mark_known_address(mask, aaaa->address_string);
+    else if(const auto *ptr = std::get_if<record_ptr>(&rec); ptr == nullptr)
         mark_suppressed_type(mask, record_type(rec));
     else if(enumeration_matches_ours(*ptr, info))
         mask.meta = true;
@@ -101,6 +123,7 @@ inline suppression_mask suppress_from_records(std::span<const mdns_record_varian
         if(record_matches_ours(rec, info) && ttl >= record_threshold(rec, info, th))
             mark_suppressed_record(mask, rec, info);
     }
+    settle_address_suppression(mask, encode_own_rdata(info).addresses);
     return mask;
 }
 
@@ -112,6 +135,21 @@ inline void mark_shared_ptr_answer(suppression_mask &mask, std::span<const std::
         mask.meta = true;
     else if(auto label = subtype_answer_label(data, name, ka, info, th); !label.empty())
         mask.subtypes.emplace_back(label);
+}
+
+inline void mark_known_answer(suppression_mask &mask, std::span<const std::byte> data, const known_answer &ka,
+                              const own_rdata &ours, const service_info &info, const ka_thresholds &th)
+{
+    const auto rdata = data.subspan(ka.rdata_offset, ka.rdlength);
+    if(!known_answer_matches(data, ka, ours, info, th))
+    {
+        if(ka.rtype == dns_type::ptr)
+            mark_shared_ptr_answer(mask, data, ka, info, th);
+    }
+    else if(ka.rtype == dns_type::a || ka.rtype == dns_type::aaaa)
+        mask.known_addresses.push_back(decode_address_rdata(address_record_family(ka.rtype), rdata));
+    else
+        mark_suppressed_type(mask, ka.rtype);
 }
 
 // The known-answer (Answer) section starts at offset; an answer suppresses when its name, type, class and rdata
@@ -130,13 +168,10 @@ inline suppression_mask parse_known_answers(std::span<const std::byte> data, siz
         auto ka = read_known_answer(data, offset);
         if(!ka.has_value())
             break;
-        if(ka->rclass != to_underlying(dns_class::in))
-            continue;
-        if(known_answer_matches(data, *ka, ours, info, th))
-            mark_suppressed_type(mask, ka->rtype);
-        else if(ka->rtype == dns_type::ptr)
-            mark_shared_ptr_answer(mask, data, *ka, info, th);
+        if(ka->rclass == to_underlying(dns_class::in))
+            mark_known_answer(mask, data, *ka, ours, info, th);
     }
+    settle_address_suppression(mask, ours.addresses);
     return mask;
 }
 

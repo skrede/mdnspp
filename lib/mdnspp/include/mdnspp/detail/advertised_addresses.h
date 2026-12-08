@@ -46,18 +46,21 @@ inline std::optional<ip_address> bound_address(const interface_binding &binding,
     return !ec && address.family == family ? std::optional{address} : std::nullopt;
 }
 
-inline std::optional<ip_address> advertised_address(const interface_binding &binding, const announcing_link &link,
-                                                     address_family family)
+inline std::vector<ip_address> advertised_addresses(const interface_binding &binding, const announcing_link &link,
+                                                    address_family family)
 {
     if(link.nic == nullptr && !binding.address.empty())
-        return bound_address(binding, family);
+    {
+        const std::optional<ip_address> bound = bound_address(binding, family);
+        return bound ? std::vector{*bound} : std::vector<ip_address>{};
+    }
     if(link.nic == nullptr || (family == address_family::ipv6 && !link.ipv6_valid))
-        return std::nullopt;
-    const ip_network *net = first_address(*link.nic, family);
-    return net != nullptr ? std::optional{net->address} : std::nullopt;
+        return {};
+    return family_addresses(*link.nic, family);
 }
 
-// RFC 6762 §6.2: advertised addresses must be valid on the announcing link.
+// RFC 6762 section 6.2: "it MUST include all addresses that are valid on the interface on which it is sending the
+// message".
 inline void resolve_advertised_addresses(const interface_binding &binding, const announcing_link &link,
                                          service_info &info)
 {
@@ -68,8 +71,8 @@ inline void resolve_advertised_addresses(const interface_binding &binding, const
     {
         if(has_family(info.addresses, family))
             continue;
-        if(const std::optional<ip_address> address = advertised_address(binding, link, family))
-            info.addresses.push_back(*address);
+        const std::vector<ip_address> resolved = advertised_addresses(binding, link, family);
+        info.addresses.insert(info.addresses.end(), resolved.begin(), resolved.end());
     }
 }
 

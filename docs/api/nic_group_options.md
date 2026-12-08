@@ -96,8 +96,9 @@ length. The monitor reports an interface as changed (a removal followed by an ad
 its `is_up` flag changes, when it gains or loses an address family, or when the first address
 of either family changes (address or prefix length). The first IPv4 address is the first one
 outside 169.254/16, or the first link-local one when there is no other; the first IPv6 address
-is the first in `addresses`. Peers bind and advertise only that address, so an address added
-or removed after it is not a change.
+is the first in `addresses`. Peers bind that address and advertise every address of the
+interface they resolved when they started, so another address added or removed is not a
+change: the running peers keep advertising the addresses they started with.
 
 ```cpp
 mdnspp::nic_monitor_options mon_opts{

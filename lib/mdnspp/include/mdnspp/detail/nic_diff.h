@@ -34,8 +34,8 @@ inline bool first_address_changed(const network_interface &before, const network
     return *old_net != *new_net;
 }
 
-// Peers bind and advertise only the first address of each family, so other address churn, such as IPv6 temporary
-// addresses rotating, must not restart them.
+// Peers bind the first address of a family and advertise the addresses resolved at their start, so other address
+// churn, such as IPv6 temporary addresses rotating, does not restart them.
 inline bool nic_changed(const network_interface &before, const network_interface &after)
 {
     return after.is_up != before.is_up || first_address_changed(before, after, address_family::ipv4)

@@ -56,7 +56,7 @@ struct service_info
 | `port` | `uint16_t` | TCP/UDP port carried in the SRV record. |
 | `priority` | `uint16_t` | SRV priority (lower = more preferred). |
 | `weight` | `uint16_t` | SRV weight (load balancing among equal-priority targets). |
-| `addresses` | `std::vector<ip_address>` | The host's addresses, both families in one list: one A record per IPv4 address and one AAAA record per IPv6 address, in list order. Build an element from text with [`make_ip_address`](ip_address.md#make_ip_address), which reports text that does not parse to the caller. A family the list lacks has no record (unless `auto_address`). |
+| `addresses` | `std::vector<ip_address>` | The host's addresses, both families in one list: one A record per IPv4 address and one AAAA record per IPv6 address, in list order. An address listed more than once is sent once, at its first position. Build an element from text with [`make_ip_address`](ip_address.md#make_ip_address), which reports text that does not parse to the caller. A family the list lacks has no record (unless `auto_address`). |
 | `txt_records` | `std::vector<service_txt>` | RFC 6763 TXT key/value pairs; key-only entries have no value. |
 | `subtypes` | `std::vector<std::string>` | DNS-SD subtype labels (RFC 6763 section 7.1), e.g. `{"_printer"}`. |
 | `auto_address` | `bool` | Set by `make()`: the server resolves the families `addresses` lacks at `async_start` (see below). Aggregate initialization leaves it `false`, so a family without an address is omitted. Applies only to owned hosts. |
@@ -172,17 +172,23 @@ construction time: for an owned host (one given a `hostname`) it sets
 `auto_address` when `advertise_addresses` is `true` and the list lacks an IPv4
 or an IPv6 address. Auto-detection applies only to owned hosts; an `external`
 host publishes no address records, so nothing is resolved for it. A family the
-caller configured is never touched: auto-detection appends an address only for
+caller configured is never touched: auto-detection appends addresses only for
 a family the list lacks, after the configured ones.
 
-At `async_start` (and again after every `update_service_info()` carrying an
-`auto_address` info), `basic_service_server` appends one address for each
-missing family as follows:
+RFC 6762 §6.2 requires all of them: a response "MUST include all addresses that
+are valid on the interface on which it is sending the message". At
+`async_start` (and again after every `update_service_info()` carrying an
+`auto_address` info), `basic_service_server` therefore appends every address of
+each missing family that the announcing interface reports, link-local addresses
+included. The resolved addresses of a family are sorted by their bytes and each
+appears once; IPv4 addresses are appended before IPv6 addresses. With only an
+IPv6 address configured, the records are therefore sent AAAA first, then A. The
+announcing interface is chosen as follows:
 
 1. When the socket is bound to a specific interface
    (`socket_options::interface_index`, `interface_name`, or
    `interface_address` — see [Socket Options](../socket-options.md)), the
-   bound interface's address of the respective family is used. An interface
+   bound interface's addresses of the respective family are used. An interface
    without an address of a family leaves that family without one; addresses
    of other interfaces are never substituted.
 2. When bound by `interface_address` to an address absent from
@@ -196,7 +202,7 @@ missing family as follows:
    through the IPv4 mDNS group `224.0.0.251` on the same port): it connects a
    throwaway UDP socket to the group, which sends nothing, and reads the
    local address the route lookup chose. The interface carrying that address
-   supplies the IPv4 address and, for an IPv4 socket, the IPv6 address. An
+   supplies the IPv4 addresses and, for an IPv4 socket, the IPv6 addresses. An
    unpinned IPv6 socket sends on whatever interface the operating system
    picks for each packet, so its server advertises no IPv6 address. When the
    lookup finds no route, no address of those families is advertised and the
@@ -208,6 +214,13 @@ missing family as follows:
 
 A family with no candidate gets no address and its records are simply not
 announced (e.g. AAAA on an IPv6-less host) — this is not an error.
+
+Addresses are resolved only at those two points. An address the interface gains
+or loses while the server runs is advertised, or withdrawn, from the next
+`async_start` or `update_service_info()`; a [`nic_group`](../nic-group.md)
+restarts its peers only on the interface changes it describes. Temporary and
+deprecated IPv6 addresses are advertised while the interface reports them,
+because interface enumeration does not tell them apart from other addresses.
 
 ## Example
 

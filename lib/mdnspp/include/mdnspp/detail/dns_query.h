@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/dns_record_encode.h"
 
 #include "mdnspp/ip_address.h"
@@ -80,8 +81,7 @@ inline void append_proposed_addresses(std::vector<proposed_record> &records, std
         records.push_back({host, address_record_type(address.family), encode_address_rdata(address)});
 }
 
-// Empty when a name fails to encode; an address text that does not parse only omits its record (the caller
-// validates and reports addresses separately).
+// Empty when a name fails to encode.
 inline std::vector<proposed_record> build_proposed_records(const service_info &info)
 {
     auto name_service = encode_dns_name(info.service_name);
@@ -94,7 +94,7 @@ inline std::vector<proposed_record> build_proposed_records(const service_info &i
         {*name_service, dns_type::srv, encode_srv_rdata(info.priority, info.weight, info.port, *name_host)});
     records.push_back({*name_service, dns_type::txt, encode_txt_records(info.txt_records)});
     if(owns_host(info))
-        append_proposed_addresses(records, info.addresses, *name_host);
+        append_proposed_addresses(records, unique_addresses(info.addresses), *name_host);
     return records;
 }
 

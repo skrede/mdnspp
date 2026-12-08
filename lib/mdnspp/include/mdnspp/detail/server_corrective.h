@@ -3,12 +3,14 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/record_rdata_order.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
 #include "mdnspp/detail/server_record_match.h"
 
 #include "mdnspp/records.h"
+#include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
@@ -54,8 +56,8 @@ inline answer_plan corrective_plan(std::span<const mdns_record_variant> records,
     plan.ptr = marked.ptr;
     plan.srv = marked.srv;
     plan.txt = marked.txt;
-    plan.a = marked.a;
-    plan.aaaa = marked.aaaa;
+    plan.a = has_family(marked.known_addresses, address_family::ipv4);
+    plan.aaaa = has_family(marked.known_addresses, address_family::ipv6);
     plan.meta = marked.meta;
     for(const auto &label : marked.subtypes)
         plan.add_subtype(label);

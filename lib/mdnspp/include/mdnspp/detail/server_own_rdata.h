@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/parse_txt.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/dns_record_encode.h"
 
 #include "mdnspp/records.h"
@@ -36,6 +37,15 @@ inline bool owns_address(std::span<const ip_address> ours, address_family family
     return std::ranges::any_of(ours, [&](const ip_address &address)
     {
         return address.family == family && std::ranges::equal(encode_address_rdata(address), rdata);
+    });
+}
+
+inline bool every_address_known(std::span<const ip_address> known, std::span<const ip_address> ours,
+                                 address_family family)
+{
+    return has_family(ours, family) && std::ranges::all_of(ours, [&](const ip_address &address)
+    {
+        return address.family != family || std::ranges::find(known, address) != known.end();
     });
 }
 

@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_write.h"
+#include "mdnspp/detail/ip_address_ops.h"
 #include "mdnspp/detail/dns_record_encode.h"
 
 #include "mdnspp/ip_address.h"
@@ -14,8 +15,8 @@
 
 namespace mdnspp::detail {
 
-// addresses is empty for an external host or when no configured address parses (the server reports address errors
-// separately). valid is false when a name fails to encode.
+// addresses holds each configured address once, at its first position, and is empty for an external host. valid is
+// false when a name fails to encode.
 struct service_wire_records
 {
     std::vector<std::byte> name_service_type;
@@ -43,7 +44,7 @@ inline service_wire_records encode_service_records(const mdnspp::service_info &i
     w.rdata_srv = encode_srv_rdata(info.priority, info.weight, info.port, w.name_hostname);
     w.rdata_txt = encode_txt_records(info.txt_records);
     if(owns_host(info))
-        w.addresses = info.addresses;
+        w.addresses = unique_addresses(info.addresses);
     w.valid = true;
     return w;
 }

@@ -228,6 +228,16 @@ Unit tests cover:
   family is missing, no address for an external host or with advertise_addresses
   false, and auto-resolution filling only the missing family after the configured
   addresses)
+- Every address on the wire (tests/unit/server/): server_address_invariant_test
+  for every configured address of both families answered to A, AAAA and SRV
+  queries and an address listed twice answered and proposed once;
+  server_address_suppression_test for known-answer, truncated-query and
+  duplicate-answer suppression of the A records only when both of two addresses
+  are known; server_address_burst_test for 120 AAAA records spread over bounded
+  consecutive packets with the cache-flush bit on each, and left out whole as
+  additionals; and inproc_bus_all_addresses_test (tests/unit/inproc_bus/) for a
+  monitor that caches all 120 addresses from the announcements and keeps them
+  through a later answer burst
 - Endpoint, sender address text and socket option handling (endpoint_test,
   sockaddr_text_test, socket_options_test, socket_options_validation_test)
 - Interface enumeration and binding resolution (enumerate_interfaces_test,
@@ -235,7 +245,8 @@ Unit tests cover:
 - The egress interface lookup on the host: the source address the operating
   system chooses for the mDNS group belongs to an enumerated interface
   (egress_interface_test); and the advertised-address rule for bound, pinned
-  and unbound servers (advertised_addresses_test)
+  and unbound servers, every address of a missing family sorted and once each
+  (advertised_addresses_test)
 - Receive-loop lifecycle, delivery, error propagation and stop behavior
   (tests/unit/recv_loop/: recv_loop_*_test)
 - Receive ancillary data: TTL, hop limit, arrival interface and destination

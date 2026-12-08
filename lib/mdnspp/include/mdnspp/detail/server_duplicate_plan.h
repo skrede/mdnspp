@@ -4,6 +4,7 @@
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_records.h"
 #include "mdnspp/detail/response_packer.h"
+#include "mdnspp/detail/server_own_rdata.h"
 #include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_known_answer.h"
 #include "mdnspp/detail/duplicate_answer_suppression.h"
@@ -50,6 +51,7 @@ void apply_duplicate_suppression(const server_context<P> &ctx, const duplicate_s
         if(seen.is_suppressed(rec, our_ttl))
             mark_suppressed_record(mask, rec, ctx.info);
     }
+    settle_address_suppression(mask, encode_own_rdata(ctx.info).addresses);
     apply_suppression(plan, mask);
 }
 

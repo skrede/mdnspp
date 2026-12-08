@@ -11,6 +11,7 @@
 #include <span>
 #include <tuple>
 #include <string>
+#include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -61,6 +62,17 @@ inline std::optional<ip_address> parse_ip_address(std::string_view text)
 inline bool has_family(std::span<const ip_address> addresses, address_family family) noexcept
 {
     return std::ranges::any_of(addresses, [family](const ip_address &address) { return address.family == family; });
+}
+
+inline std::vector<ip_address> unique_addresses(std::span<const ip_address> addresses)
+{
+    std::vector<ip_address> unique;
+    for(const ip_address &address : addresses)
+    {
+        if(std::ranges::find(unique, address) == unique.end())
+            unique.push_back(address);
+    }
+    return unique;
 }
 
 inline std::string format_ip_address(const ip_address &address)

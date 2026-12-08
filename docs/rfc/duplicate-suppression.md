@@ -51,7 +51,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 |--------|--------|-------|
 | Implemented | Multicast monitoring during response delay | Server observes all incoming answer records during 20–120 ms window |
 | Implemented | Suppression when `observed_ttl >= our_ttl` | RFC 6762 section 7.4 threshold (100%), not the 50% rule from section 7.1 |
-| Implemented | Per-record suppression | Individual answers are suppressed; the remaining records are still sent |
+| Implemented | Per-record suppression | Individual answers are suppressed; the remaining records are still sent. The A or AAAA records are suppressed only when the other responder sent every address of that family |
 | Implemented | Enumeration and subtype PTRs | A multicast of the service type enumeration PTR or of one of our subtype PTRs with a TTL at least ours suppresses that answer only, with the same rule as the service records |
 
 ## In-Depth
@@ -76,6 +76,12 @@ record_identity_equal(seen.record, record) && seen.observed_ttl >= our_ttl
 intentionally excluded from identity: two records are identical if they carry
 the same data for the same name and type, regardless of the TTL they arrived
 with.
+
+The A records, and likewise the AAAA records, of a host are one unique RRset,
+sent whole with the cache-flush bit on every member (RFC 6762 §10.2: "it MUST
+send the entire RRSet"). They are dropped from the pending response only when
+every address of that family was seen with a TTL at least ours; another
+responder that sent one of two A records leaves both in ours.
 
 ### Threshold: 100% not 50%
 

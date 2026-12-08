@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -22,20 +23,20 @@
 
 namespace {
 
-using address_pair = std::pair<std::string, std::string>;
+using address_pair = std::pair<std::set<std::string>, std::set<std::string>>;
 
 observer_options record_addresses(std::map<std::string, address_pair> &by_sender)
 {
     return observer_options{.on_record = [&by_sender](const endpoint &sender, const mdns_record_variant &record)
     {
         if(const auto *a = std::get_if<record_a>(&record))
-            by_sender[sender.address].first = a->address_string;
+            by_sender[sender.address].first.insert(a->address_string);
         if(const auto *aaaa = std::get_if<record_aaaa>(&record))
-            by_sender[sender.address].second = aaaa->address_string;
+            by_sender[sender.address].second.insert(aaaa->address_string);
     }};
 }
 
-// One sender is one server instance; every instance on a group announces its NIC's first A and AAAA.
+// One sender is one server instance; every instance on a group announces every A and AAAA of its NIC.
 struct announced_addresses
 {
     announced_addresses(group_fixture &f, const char *group)
@@ -137,7 +138,8 @@ TEST_CASE("nic_group probes and announces each family of dual-stack NICs on its 
     CHECK(run.traffic.ipv6.queries == 6);
     CHECK(run.traffic.ipv4.responses > 0);
     CHECK(run.traffic.ipv6.responses > 0);
-    const std::vector<address_pair> expected{{"10.0.0.1", "fd00::1"}, {"10.0.1.1", "fd00:1::1"}};
+    const std::vector<address_pair> expected{{{"10.0.0.1", "10.0.0.9"}, {"fd00::1", "fd00::9"}},
+                                             {{"10.0.1.1"}, {"fd00:1::1", "fe80::2"}}};
     CHECK(run.ipv4.pairs() == expected);
     CHECK(run.ipv6.pairs() == expected);
     run.grp.stop();

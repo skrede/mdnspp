@@ -66,7 +66,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 |--------|--------|-------|
 | Implemented | Server-side known-answer suppression | Enabled by default; configurable via `suppress_known_answers` |
 | Implemented | Rdata matching (§7.1) | A known answer suppresses only when its name, type, class AND rdata match the record the server would send; a stale SRV (old port) does not suppress the correct answer |
-| Implemented | Per-record-type suppression | PTR, SRV, A, AAAA, TXT suppressed independently |
+| Implemented | Per-record-type suppression | PTR, SRV, A, AAAA, TXT suppressed independently; the A or AAAA records only when every address of that family is known |
 | Implemented | Enumeration and subtype PTRs | The service type enumeration PTR (`_services._dns-sd._udp.local.` naming the service type) and each subtype PTR (`<label>._sub.<type>` naming the instance) are suppressed like the other records, also through TC continuation packets; the threshold derives from `fallback_record_ttl` |
 | Implemented | Full-response suppression when all records are suppressed | Response skipped if nothing remains to send |
 | Implemented | Client-side known-answer inclusion | The continuous service monitor appends cached records to its scheduled PTR queries and to its instance queries (TTL refresh, follow-ups, `query_service_instance()`); one-shot querier and discovery operations, including the follow-ups of a browse, send no known answers |
@@ -100,6 +100,15 @@ suppressed, the server skips the response entirely. Partial suppression is
 also supported: individual record types (PTR, SRV, A, AAAA, TXT) are
 suppressed independently when queried with a specific type. For `ANY` queries,
 all five types are checked.
+
+The A records, and likewise the AAAA records, of a host form one unique RRset
+that is sent whole with the cache-flush bit on every member (RFC 6762 §10.2:
+"it MUST send the entire RRSet"). Known answers therefore suppress them only
+when every address of that family is known with enough TTL, whether the known
+answers arrive in one query or across a truncated query and its continuations.
+A querier that knows one of two IPv4 addresses receives both A records: sending
+only the other one with the cache-flush bit would evict the known one from its
+cache.
 
 The service type enumeration PTR and the subtype PTRs are shared records
 with their own owners. A known answer suppresses the enumeration answer only

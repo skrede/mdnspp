@@ -232,9 +232,13 @@ A custom `nic_monitor_options::enumerator` bypasses the native backends and forc
 polling path against the supplied interface list — see
 [nic_group_options](api/nic_group_options.md).
 
-When an interface changes state (same index, different address or up/down), `nic_group`
-treats it as a remove-then-add sequence: existing peer instances are stopped and new ones
-are created with updated socket options.
+When an interface changes state (same index, a different up/down state or a different first
+address of a family), `nic_group` treats it as a remove-then-add sequence: existing peer
+instances are stopped and new ones are created with updated socket options. The first address
+of a family is the one the peers bind: for IPv4 the first address outside 169.254/16 in
+`network_interface::addresses`, falling back to the first; for IPv6 the first. A change to
+any other address, such as an IPv6 temporary address rotating, restarts nothing, so the
+servers keep advertising the addresses they resolved when they started.
 
 ## In-Depth
 
@@ -312,13 +316,12 @@ other.
 The IPv4 and IPv6 servers of one interface are siblings: they publish the same records and
 recognize each other's records, so neither treats the other as a conflict. For a
 `service_info` that asks for automatic addresses (`service_info::make`), both advertise the
-interface's addresses of both families: the first IPv4 and the first IPv6 address of
-`network_interface::addresses` (RFC 6762 section 6.2: the addresses must be valid on the
-announcing link, and a response that carries a host's address records MUST include all
-addresses valid on that interface; advertising one address per family is a library
-choice that departs from that MUST). The group takes them from the `network_interface` it was given, not from
-the host's interface table, so a custom enumerator decides what is advertised. Addresses
-set in `service_info` are advertised as given.
+interface's addresses of both families: every address of `network_interface::addresses`,
+link-local included, sorted by bytes within a family and each once. RFC 6762 section 6.2
+requires them all: a response "MUST include all addresses that are valid on the interface on
+which it is sending the message". The group takes them from the `network_interface` it was
+given, not from the host's interface table, so a custom enumerator decides what is advertised.
+Addresses set in `service_info` are advertised as given.
 
 ### Per-interface socket options via socket_options_factory
 

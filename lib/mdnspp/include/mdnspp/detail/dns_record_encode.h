@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <variant>
+#include <algorithm>
 
 namespace mdnspp::detail {
 
@@ -37,6 +38,18 @@ inline std::vector<std::byte> encode_address_rdata(const ip_address &address)
 {
     const auto bytes = std::span{address.bytes}.first(address_width(address.family));
     return {bytes.begin(), bytes.end()};
+}
+
+inline address_family address_record_family(dns_type rtype) noexcept
+{
+    return rtype == dns_type::a ? address_family::ipv4 : address_family::ipv6;
+}
+
+inline ip_address decode_address_rdata(address_family family, std::span<const std::byte> rdata)
+{
+    ip_address address{.family = family};
+    std::ranges::copy(rdata.first(std::min(rdata.size(), address_width(family))), address.bytes.begin());
+    return address;
 }
 
 inline void append_record_rr(std::vector<std::byte> &buf, const std::vector<std::byte> &name, const record_ptr &r)

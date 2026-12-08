@@ -48,6 +48,14 @@ service_info resolved_bound(const std::vector<network_interface> &nics, const in
     return resolved(binding, link);
 }
 
+network_interface multi_address_nic()
+{
+    network_interface nic = make_nic(7, "eth7");
+    for(const std::string_view text : {"192.0.2.20", "fe80::1", "192.0.2.10", "169.254.1.1", "2001:db8::1"})
+        nic.addresses.push_back({make_ip_address(text)});
+    return nic;
+}
+
 }
 
 TEST_CASE("resolve_advertised_addresses is a no-op without auto_address", "[interface_resolve]")
@@ -130,4 +138,33 @@ TEST_CASE("a bound socket announces on its binding whatever it is pinned to", "[
 {
     const service_info info = resolved_bound(test_interfaces(), {.name = "eth1"}, 4);
     REQUIRE(info.addresses == addresses_of({"10.0.1.3"}));
+}
+
+TEST_CASE("resolve_advertised_addresses takes every address of a missing family in byte order", "[interface_resolve]")
+{
+    const network_interface nic = multi_address_nic();
+    const service_info info = resolved({}, {&nic, true});
+    REQUIRE(info.addresses == addresses_of({"169.254.1.1", "192.0.2.10", "192.0.2.20", "2001:db8::1", "fe80::1"}));
+}
+
+TEST_CASE("an address the interface reports twice is resolved once", "[interface_resolve]")
+{
+    network_interface nic = make_nic(7, "eth7", "192.0.2.10");
+    nic.addresses.push_back({make_ip_address("192.0.2.10"), 16});
+    REQUIRE(resolved({}, {&nic, true}).addresses == addresses_of({"192.0.2.10"}));
+}
+
+TEST_CASE("a configured IPv4 address leaves IPv4 unresolved and resolves every IPv6 address", "[interface_resolve]")
+{
+    const network_interface nic = multi_address_nic();
+    service_info user;
+    user.addresses = {make_ip_address("192.0.2.99")};
+    const service_info info = resolved({}, {&nic, true}, user);
+    REQUIRE(info.addresses == addresses_of({"192.0.2.99", "2001:db8::1", "fe80::1"}));
+}
+
+TEST_CASE("an unpinned IPv6 socket resolves every IPv4 address and no IPv6 address", "[interface_resolve]")
+{
+    const network_interface nic = multi_address_nic();
+    REQUIRE(resolved({}, {&nic, false}).addresses == addresses_of({"169.254.1.1", "192.0.2.10", "192.0.2.20"}));
 }

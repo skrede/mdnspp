@@ -4,6 +4,7 @@
 #include "mdnspp/ip_address.h"
 #include "mdnspp/network_interface.h"
 
+#include <vector>
 #include <cstddef>
 #include <algorithm>
 
@@ -23,6 +24,20 @@ inline const ip_network *first_address(const network_interface &nic, address_fam
     if(it == nic.addresses.end())
         it = std::ranges::find_if(nic.addresses, of_family);
     return it != nic.addresses.end() ? &*it : nullptr;
+}
+
+inline std::vector<ip_address> family_addresses(const network_interface &nic, address_family family)
+{
+    std::vector<ip_address> addresses;
+    for(const ip_network &net : nic.addresses)
+    {
+        if(net.address.family == family)
+            addresses.push_back(net.address);
+    }
+    std::ranges::sort(addresses, {}, &ip_address::bytes);
+    const auto duplicates = std::ranges::unique(addresses);
+    addresses.erase(duplicates.begin(), duplicates.end());
+    return addresses;
 }
 
 inline bool has_family(const network_interface &nic, address_family family) noexcept

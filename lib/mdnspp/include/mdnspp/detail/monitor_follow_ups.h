@@ -83,7 +83,7 @@ public:
         });
         std::vector<query_question> questions;
         for(const auto &question : due.questions)
-            add_question(questions, question.name, question.type, find, m_mdns_opts.ka_suppression_fraction);
+            add_question(questions, question.name, question.type, find, m_mdns_opts);
         auto packets = build_multi_query(questions, m_mdns_opts.max_query_payload);
         const std::weak_ptr<bool> guard = m_alive;
         if(!packets.empty())

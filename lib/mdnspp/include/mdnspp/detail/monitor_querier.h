@@ -126,7 +126,7 @@ public:
         auto find = [this](const dns_name &name, dns_type type) {
             return record_cache_access<Clock>::lookup(m_cache, name, type);
         };
-        auto packets = build_multi_query(instance_questions(instance, find, m_mdns_opts.ka_suppression_fraction),
+        auto packets = build_multi_query(instance_questions(instance, find, m_mdns_opts),
                                          m_mdns_opts.max_query_payload);
         return packets.empty() || m_chains.send(std::move(packets));
     }

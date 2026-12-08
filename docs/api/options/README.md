@@ -43,6 +43,7 @@ Six options account for most real-world configuration; everything else in this d
 | [ka_suppression_fraction](ka_suppression_fraction_in_mdns_options.md) | Known-answer suppression threshold fraction for standard queries |
 | [tc_suppression_fraction](tc_suppression_fraction_in_mdns_options.md) | Known-answer suppression threshold fraction on the TC path |
 | [max_query_payload](max_query_payload_in_mdns_options.md) | Maximum UDP payload before TC packet splitting |
+| [max_known_answers](max_known_answers_in_mdns_options.md) | Maximum number of known answers an outgoing query lists per question |
 | [tc_continuation_delay](tc_continuation_delay_in_mdns_options.md) | Delay between successive TC continuation packets |
 | [receive_ttl_minimum](receive_ttl_minimum_in_mdns_options.md) | Minimum IP TTL for received mDNS packets |
 | [unknown_ttl_policy](unknown_ttl_policy_in_mdns_options.md) | Disposition for received packets whose IP TTL could not be extracted |

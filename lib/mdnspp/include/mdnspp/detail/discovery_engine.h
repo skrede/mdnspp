@@ -170,7 +170,7 @@ private:
     {
         m_operation.reset_collected();
         m_service_type = dns_name(std::move(svc_type));
-        m_sender.send_ptr(m_service_type, std::span<const mdns_record_variant>(m_operation.results()), mode);
+        m_sender.send_ptr(m_service_type, mode);
     }
 
     bool on_browse_packet(const endpoint &sender, std::span<std::byte> data)

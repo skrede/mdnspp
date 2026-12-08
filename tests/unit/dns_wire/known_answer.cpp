@@ -1,6 +1,7 @@
 #include "helpers.h"
 
 using mdnspp::detail::build_dns_query;
+using mdnspp::detail::build_dns_query_tc;
 using mdnspp::detail::append_known_answer;
 
 static void check_known_answer_appended(const std::vector<std::byte> &pkt)
@@ -28,17 +29,19 @@ static void check_known_answer_appended(const std::vector<std::byte> &pkt)
     }
 }
 
-SCENARIO("build_dns_query with known answers includes Answer section", "[dns_wire][known_answer]")
+SCENARIO("build_dns_query_tc puts a known answer that fits in the Answer section of one packet",
+         "[dns_wire][known_answer]")
 {
     GIVEN("a PTR record as a known answer")
     {
         std::vector<mdnspp::mdns_record_variant> known = {
             make_ptr_record("_http._tcp.local", "MyService._http._tcp.local")};
 
-        WHEN("build_dns_query is called with the known answer")
+        WHEN("build_dns_query_tc is called with the known answer")
         {
-            auto pkt = build_dns_query("_http._tcp.local", mdnspp::dns_type::ptr,
-                                       std::span<const mdnspp::mdns_record_variant>(known));
+            auto packets = build_dns_query_tc("_http._tcp.local", mdnspp::dns_type::ptr, known);
+            REQUIRE(packets.size() == 1);
+            const auto &pkt = packets.front();
 
             THEN("the header ancount is 1")
             {
@@ -78,20 +81,21 @@ SCENARIO("append_known_answer omits record_a with invalid address string",
     }
 }
 
-SCENARIO("build_dns_query with empty known answers matches basic overload", "[dns_wire][known_answer]")
+SCENARIO("build_dns_query_tc with empty known answers matches the plain query", "[dns_wire][known_answer]")
 {
     GIVEN("an empty known-answers span")
     {
         std::span<const mdnspp::mdns_record_variant> empty;
 
-        WHEN("both overloads are called for the same query")
+        WHEN("both builders are called for the same query")
         {
             auto basic = build_dns_query("_http._tcp.local", mdnspp::dns_type::ptr);
-            auto with_empty = build_dns_query("_http._tcp.local", mdnspp::dns_type::ptr, empty);
+            auto with_empty = build_dns_query_tc("_http._tcp.local", mdnspp::dns_type::ptr, empty);
 
-            THEN("the output is byte-for-byte identical")
+            THEN("one packet, byte-for-byte identical")
             {
-                REQUIRE(basic == with_empty);
+                REQUIRE(with_empty.size() == 1);
+                REQUIRE(basic == with_empty.front());
             }
         }
     }

@@ -5,7 +5,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <limits>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <system_error>
 
@@ -92,8 +94,28 @@ TEST_CASE("validate_mdns_options accepts a tc_wait_max of one hour and a tc_wait
     CHECK_FALSE(validate_mdns_options(opts));
 }
 
-TEST_CASE("mdns_options has no max_known_answers and no record_ttl", "[mdns_options]")
+TEST_CASE("mdns_options has max_known_answers, unlimited by default", "[mdns_options]")
 {
-    STATIC_CHECK_FALSE(has_max_known_answers<mdns_options>);
+    STATIC_CHECK(has_max_known_answers<mdns_options>);
+    CHECK(mdns_options{}.max_known_answers == 0);
+}
+
+TEST_CASE("mdns_options has no record_ttl", "[mdns_options]")
+{
     STATIC_CHECK_FALSE(has_record_ttl<mdns_options>);
+}
+
+TEST_CASE("validate_mdns_options accepts every max_known_answers", "[mdns_options][validate]")
+{
+    for(std::size_t cap : {std::size_t{0}, std::size_t{1}, std::numeric_limits<std::size_t>::max()})
+    {
+        mdns_options opts;
+        opts.max_known_answers = cap;
+        CHECK_FALSE(validate_mdns_options(opts));
+    }
+}
+
+TEST_CASE("mdns_options limits a query packet to 1452 bytes by default", "[mdns_options]")
+{
+    CHECK(mdns_options{}.max_query_payload == 1452);
 }

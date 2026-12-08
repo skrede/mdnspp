@@ -76,7 +76,7 @@ inline void append_known_answer_packets(std::vector<std::vector<std::byte>> &pac
 inline std::vector<std::vector<std::byte>>
 build_dns_query_tc(std::string_view name, dns_type qtype,
                    std::span<const mdns_record_variant> known_answers,
-                   std::size_t max_payload = 1472,
+                   std::size_t max_payload = 1452,
                    response_mode mode = response_mode::multicast)
 {
     std::vector<std::vector<std::byte>> result;

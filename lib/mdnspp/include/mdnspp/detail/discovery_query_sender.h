@@ -7,7 +7,6 @@
 #include "mdnspp/detail/policy_clock.h"
 
 #include "mdnspp/policy.h"
-#include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/endpoint.h"
 #include "mdnspp/mdns_options.h"
@@ -69,9 +68,9 @@ public:
         send_delayed(std::move(query_bytes), context);
     }
 
-    void send_ptr(const dns_name &type, std::span<const mdns_record_variant> known_answers, response_mode mode)
+    void send_ptr(const dns_name &type, response_mode mode)
     {
-        send(build_dns_query(type, dns_type::ptr, known_answers, mode), mode, "query send");
+        send(build_dns_query(type, dns_type::ptr, mode), mode, "query send");
     }
 
     void send_enumeration(response_mode mode)

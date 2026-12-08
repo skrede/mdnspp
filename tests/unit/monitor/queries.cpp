@@ -119,3 +119,26 @@ TEST_CASE("scheduler: concurrent TC continuation chains for two watches do not c
     REQUIRE(tc_clear == 2);
     REQUIRE(tc_set >= 2);
 }
+
+// 31 known answers of 46 bytes after a 31-byte question make 1457 bytes: above 1452, within 1472.
+TEST_CASE("a monitor PTR query is split once it would exceed 1452 bytes by default", "[monitor][tc]")
+{
+    monitor_fixture f{mode_options(mdnspp::monitor_mode::observe), no_refresh_options()};
+    f.watch_and_start({"_a._tcp.local"});
+    for(int32_t i = 10; i < 41; ++i)
+    {
+        auto inst = "Svc" + std::to_string(i) + "._a._tcp.local";
+        f.inject(make_ptr_packet("_a._tcp.local", inst, "hosta.local", "10.0.0.1"));
+    }
+    f.socket().clear_sent();
+
+    f.mon.query_service_type("_a._tcp.local");
+    f.ex.drain_posted();
+    for(int32_t guard = 0; guard < 8 && f.mon.tc_chain_count_for_test() > 0; ++guard)
+        f.mon.fire_tc_chains_for_test();
+
+    const auto &sent = f.socket().sent_packets();
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[0].data.size() <= 1452);
+    CHECK(count_tc_queries(sent).set == 1);
+}

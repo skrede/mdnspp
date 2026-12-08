@@ -1,6 +1,6 @@
 #include "helpers.h"
 
-#include "mdnspp/detail/dns_query.h"
+#include "mdnspp/detail/dns_query_tc.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -36,7 +36,7 @@ mdns_options fixed_tc_wait()
 // it as a fresh query.
 std::vector<std::byte> truncated_query(std::span<const mdns_record_variant> known_answers)
 {
-    auto packet = detail::build_dns_query("_http._tcp.local.", dns_type::ptr, known_answers);
+    auto packet = detail::build_dns_query_tc("_http._tcp.local.", dns_type::ptr, known_answers).front();
     packet[2] = static_cast<std::byte>(std::to_integer<uint8_t>(packet[2]) | 0x02u);
     return packet;
 }

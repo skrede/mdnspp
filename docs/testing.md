@@ -74,7 +74,15 @@ Unit tests cover:
   (cache_evict_cost_test)
 - Known-answer suppression and record ownership (tests/unit/server_detail/:
   server_known_answer_test, server_known_answer_bounds_test,
-  server_record_match_test; tests/unit/server/: server_known_answer_rdata_test)
+  server_record_match_test; tests/unit/server/: server_known_answer_rdata_test,
+  and server_known_answer_all_test, which pins that a hundred known answers in
+  one query, or our PTR in the last packet of a truncated sequence, still
+  suppress our answer)
+- Known-answer cap of an outgoing query (tests/unit/monitor/:
+  monitor_known_answer_cap_test for the cap of max_known_answers after the
+  half-TTL filter, the highest remaining TTLs kept, ties in input order, and the
+  capped PTR and instance queries on the wire; monitor_queries_test for the
+  split of a query at the 1452-byte default)
 - Truncated-query handling of the service server (server_query_tc_test, and the
   server_tc_*_test family in tests/unit/server/ and tests/unit/server_detail/)
 - Query deduplication and response aggregation (tests/unit/server_detail/:

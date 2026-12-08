@@ -1,6 +1,7 @@
 #include "helpers.h"
 
 #include "mdnspp/detail/dns_query.h"
+#include "mdnspp/detail/dns_query_tc.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -35,7 +36,7 @@ std::vector<std::byte> query_with_fresh_known_answer()
     known.rclass = dns_class::in;
     known.ptr_name = "knownserver._http._tcp.local.";
     std::vector<mdns_record_variant> known_answers{known};
-    return detail::build_dns_query("_http._tcp.local.", dns_type::ptr, known_answers);
+    return detail::build_dns_query_tc("_http._tcp.local.", dns_type::ptr, known_answers).front();
 }
 
 struct known_answer_fixture

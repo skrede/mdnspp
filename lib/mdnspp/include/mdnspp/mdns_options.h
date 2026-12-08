@@ -25,7 +25,8 @@ struct mdns_options
     std::chrono::seconds legacy_unicast_ttl{10};
     double ka_suppression_fraction{0.5};
     double tc_suppression_fraction{0.5};
-    std::size_t max_query_payload{1472};
+    std::size_t max_query_payload{1452};
+    std::size_t max_known_answers{0};
     std::chrono::microseconds tc_continuation_delay{0};
     uint32_t receive_ttl_minimum{255};
     ttl_unknown_policy unknown_ttl_policy{ttl_unknown_policy::accept};

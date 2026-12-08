@@ -25,4 +25,4 @@ Reasons to increase it:
 
 ## Danger
 
-Reducing to seconds or minutes is appropriate for dense, fast-changing networks but increases steady-state query traffic proportionally. A cap of 5 seconds means the querier sends a query every 5 seconds indefinitely — at 1472-byte packets, this is roughly 2.3 kb/s of multicast overhead per querier. On a fleet of 100 nodes all querying at 5-second intervals, this becomes 230 kb/s of baseline mDNS multicast traffic, which may saturate 802.11 management queues on access points with poor multicast handling.
+Reducing to seconds or minutes is appropriate for dense, fast-changing networks but increases steady-state query traffic proportionally. A cap of 5 seconds means the querier sends a query every 5 seconds indefinitely — at 1452-byte packets, this is roughly 2.3 kb/s of multicast overhead per querier. On a fleet of 100 nodes all querying at 5-second intervals, this becomes 230 kb/s of baseline mDNS multicast traffic, which may saturate 802.11 management queues on access points with poor multicast handling.

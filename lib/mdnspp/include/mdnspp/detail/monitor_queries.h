@@ -17,24 +17,37 @@
 #include <cstddef>
 #include <utility>
 #include <variant>
+#include <iterator>
 #include <algorithm>
+#include <functional>
 #include <string_view>
 
 namespace mdnspp::detail {
 
 // Known answers of a query (RFC 6762 section 7.1): only records whose remaining TTL exceeds the
 // suppression threshold, so stale records are not advertised.
-inline std::vector<mdns_record_variant> select_known_answers(const std::vector<cache_entry> &entries,
-                                                             double fraction)
+inline bool above_suppression_threshold(const cache_entry &e, double fraction)
 {
-    std::vector<mdns_record_variant> known_answers;
-    for(const auto &e : entries)
+    auto threshold = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::duration<double>(e.wire_ttl * fraction));
+    return e.ttl_remaining > threshold;
+}
+
+inline std::vector<mdns_record_variant> select_known_answers(const std::vector<cache_entry> &entries,
+                                                             const mdns_options &opts)
+{
+    std::vector<std::reference_wrapper<const cache_entry>> kept;
+    std::ranges::copy_if(entries, std::back_inserter(kept), [&](const cache_entry &e) {
+        return above_suppression_threshold(e, opts.ka_suppression_fraction);
+    });
+    if(opts.max_known_answers != 0 && kept.size() > opts.max_known_answers)
     {
-        auto threshold = std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::duration<double>(e.wire_ttl * fraction));
-        if(e.ttl_remaining > threshold)
-            known_answers.push_back(e.record);
+        std::ranges::stable_sort(kept, std::ranges::greater{}, [](const cache_entry &e) { return e.ttl_remaining; });
+        kept.erase(kept.begin() + static_cast<std::ptrdiff_t>(opts.max_known_answers), kept.end());
     }
+    std::vector<mdns_record_variant> known_answers;
+    for(const cache_entry &e : kept)
+        known_answers.push_back(e.record);
     return known_answers;
 }
 
@@ -52,12 +65,13 @@ inline std::vector<std::vector<std::byte>> build_ptr_query(std::string_view serv
                                                            const std::vector<dns_name> &disputed = {})
 {
     std::erase_if(cached_ptrs, [&](const cache_entry &entry) { return names_disputed(entry, disputed); });
-    auto known_answers = select_known_answers(cached_ptrs, opts.ka_suppression_fraction);
+    auto known_answers = select_known_answers(cached_ptrs, opts);
     return build_dns_query_tc(service_type, dns_type::ptr, known_answers, opts.max_query_payload);
 }
 
 template <typename Find>
-std::vector<mdns_record_variant> known_answers_of(const dns_name &name, dns_type type, Find &find, double fraction)
+std::vector<mdns_record_variant> known_answers_of(const dns_name &name, dns_type type, Find &find,
+                                                  const mdns_options &opts)
 {
     std::vector<cache_entry> settled;
     for(auto &cached : find(name, type))
@@ -65,29 +79,29 @@ std::vector<mdns_record_variant> known_answers_of(const dns_name &name, dns_type
         if(!cached.flush_pending)
             settled.push_back(std::move(cached.entry));
     }
-    return select_known_answers(settled, fraction);
+    return select_known_answers(settled, opts);
 }
 
 template <typename Find>
 void add_question(std::vector<query_question> &questions, const dns_name &name, dns_type type, Find &find,
-                  double fraction)
+                  const mdns_options &opts)
 {
-    questions.push_back({name, type, known_answers_of(name, type, find, fraction)});
+    questions.push_back({name, type, known_answers_of(name, type, find, opts)});
 }
 
 // The address records belong to the SRV target, not to the instance name, so they are asked only once an SRV is cached.
 template <typename Find>
-std::vector<query_question> instance_questions(const dns_name &instance, Find &find, double fraction)
+std::vector<query_question> instance_questions(const dns_name &instance, Find &find, const mdns_options &opts)
 {
     std::vector<query_question> questions;
-    add_question(questions, instance, dns_type::srv, find, fraction);
-    add_question(questions, instance, dns_type::txt, find, fraction);
+    add_question(questions, instance, dns_type::srv, find, opts);
+    add_question(questions, instance, dns_type::txt, find, opts);
     auto srvs = records_of<record_srv>(instance, dns_type::srv, find);
     if(srvs.empty())
         return questions;
     const auto &anchor = std::get<record_srv>(std::ranges::min_element(srvs, srv_precedes)->entry.record);
-    add_question(questions, anchor.srv_name, dns_type::a, find, fraction);
-    add_question(questions, anchor.srv_name, dns_type::aaaa, find, fraction);
+    add_question(questions, anchor.srv_name, dns_type::a, find, opts);
+    add_question(questions, anchor.srv_name, dns_type::aaaa, find, opts);
     return questions;
 }
 

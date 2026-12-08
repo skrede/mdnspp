@@ -7,10 +7,8 @@
 #include "mdnspp/detail/dns_write.h"
 #include "mdnspp/detail/dns_record_encode.h"
 
-#include "mdnspp/records.h"
 #include "mdnspp/service_info.h"
 
-#include <span>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -136,26 +134,6 @@ inline std::vector<std::byte> build_probe_query(const service_info &info,
             ++written;
     }
     set_nscount(packet, written);
-    return packet;
-}
-
-// Known answers go in the Answer section (RFC 6762 section 7.1); ancount counts the records actually encoded.
-inline std::vector<std::byte> build_dns_query(std::string_view name, dns_type qtype,
-                                              std::span<const mdns_record_variant> known_answers,
-                                              response_mode mode = response_mode::multicast)
-{
-    auto packet = build_dns_query(name, qtype, mode);
-    if(packet.empty())
-        return packet;
-    uint16_t ancount = 0;
-    for(const auto &ka : known_answers)
-    {
-        size_t before = packet.size();
-        append_known_answer(packet, ka);
-        if(packet.size() > before)
-            ++ancount;
-    }
-    set_ancount(packet, ancount);
     return packet;
 }
 

@@ -186,11 +186,36 @@ same threshold tick. Only disable in controlled test environments.
 
 ### TC handling (RFC 6762 sections 6 and 7.2)
 
-These parameters control how the service server accumulates truncated-query
-(TC-bit) continuation packets. The known-answer list of an outgoing query is not
-capped: the service monitor's PTR queries, the only queries that carry known
-answers, include every qualifying record, and a list too large for
-`max_query_payload` is split into TC continuation packets.
+These parameters control how an outgoing known-answer list is bounded and split,
+and how the service server accumulates truncated-query (TC-bit) continuation
+packets.
+
+#### max_known_answers and max_query_payload
+
+| | |
+|---|---|
+| **Type** | `std::size_t` each |
+| **Default** | 0 (unlimited) and 1452 bytes |
+| **RFC section** | 6762 §7.1 and §7.2 |
+
+The service monitor is the only querier that sends known answers: with its PTR
+queries, its instance and follow-up questions and the PTR queries of a
+reconfirmation. For each question it lists the cached records whose remaining
+TTL exceeds `wire_ttl * ka_suppression_fraction`; when `max_known_answers` is not
+0, only that many are kept, those with the most remaining TTL first. Every
+outgoing query with known answers is split at `max_query_payload` bytes, with
+the TC bit on every packet but the last. 1452 bytes is the same size a server
+builds its responses to and fits a 1500-byte link over IPv6; earlier releases
+used 1472 bytes.
+
+The cap is querier-side only: a server honors every known answer it receives
+in one packet, and up to 256 across truncated packets, whatever its own
+`max_known_answers` holds.
+
+Risk of changing: A low `max_known_answers` leaves records out of the list, and
+every responder holding such a record answers the query again. See
+[max_known_answers](api/options/max_known_answers_in_mdns_options.md) and
+[max_query_payload](api/options/max_query_payload_in_mdns_options.md).
 
 #### tc_wait_min and tc_wait_max
 

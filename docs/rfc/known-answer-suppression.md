@@ -71,6 +71,8 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Full-response suppression when all records are suppressed | Response skipped if nothing remains to send |
 | Implemented | Client-side known-answer inclusion | The continuous service monitor appends cached records to its scheduled PTR queries and to its instance queries (TTL refresh, follow-ups, `query_service_instance()`); one-shot querier and discovery operations, including the follow-ups of a browse, send no known answers |
 | Implemented | Half-TTL threshold per record type | Record suppressed only when known TTL >= `ka_suppression_fraction` (default 0.5) of the per-type TTL the server would send |
+| Implemented | Querier-side cap | `mdns_options::max_known_answers` (default 0, unlimited) caps the known answers of each outgoing question after the half-TTL filter, keeping those with the most remaining TTL |
+| Implemented | Every received known answer honored | The server honors every known answer it receives in one packet, and up to 256 across truncated packets, whatever its own `max_known_answers` holds |
 
 ## In-Depth
 
@@ -143,8 +145,23 @@ when their queries are built, so their queries, including the follow-up
 queries of `async_browse`, carry an empty Answer section — they never suppress
 any responder.
 
-The known-answer list is not capped (a library choice; section 7.2 only
-describes how a list that does not fit continues in further packets).
+`mdns_options::max_known_answers` caps the list of each question. It is
+applied after the half-TTL filter: when more records qualify than the cap, the
+monitor keeps the ones with the most remaining TTL, and records with equal
+remaining TTL keep their cache order. The default, 0, keeps the whole list. The
+cap is a library choice: section 7.2 only describes how a list that does not fit
+continues in further packets, and a record left out simply goes unsuppressed.
+Every outgoing list, capped or not, is split at `max_query_payload` (1452 bytes
+by default, the size the server builds its responses to); no query path appends
+known answers without that split.
+
+The cap is querier-side only. A responder honors every known answer it
+receives in one packet, and across truncated packets up to the per-sequence
+bounds of [tc-handling.md](tc-handling.md#bounds) (256 known answers):
+"A Multicast DNS responder MUST NOT answer a Multicast DNS query if the answer
+it would give is already included in the Answer Section with an RR TTL at least
+half the correct value." The server's `max_known_answers` plays no part in that
+decision.
 
 ### Relationship to duplicate answer suppression
 
@@ -170,5 +187,6 @@ See [duplicate-suppression.md](duplicate-suppression.md) for section 7.4.
 
 - [service_options](../api/service_options.md)
 - [mdns-options](../mdns-options.md) — `max_query_payload` and the other query tunables
+- [max_known_answers](../api/options/max_known_answers_in_mdns_options.md) — the querier-side cap
 - [Traffic Reduction](traffic-reduction.md) — other mechanisms that reduce network load
 - [Duplicate Answer Suppression](duplicate-suppression.md) — section 7.4 complement

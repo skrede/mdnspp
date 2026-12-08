@@ -25,7 +25,8 @@ struct mdns_options {
     std::chrono::seconds      legacy_unicast_ttl{10};
     double                    ka_suppression_fraction{0.5};
     double                    tc_suppression_fraction{0.5};
-    std::size_t               max_query_payload{1472};
+    std::size_t               max_query_payload{1452};
+    std::size_t               max_known_answers{0};
     std::chrono::microseconds tc_continuation_delay{0};
     uint32_t                  receive_ttl_minimum{255};
     ttl_unknown_policy        unknown_ttl_policy{ttl_unknown_policy::accept};
@@ -48,7 +49,8 @@ struct mdns_options {
 | `legacy_unicast_ttl` | `std::chrono::seconds` | `10s` | RFC 6762 §6.7 | TTL cap applied to all records sent in legacy unicast responses. When a query arrives from a port other than the configured multicast port (5353 by default), all answer record TTLs are capped at this value to prevent aggressive caching by non-mDNS resolvers. RFC 6762 §6.7 says the TTL in a legacy unicast response SHOULD NOT be greater than ten seconds; the default is that value, and a larger one departs from the SHOULD NOT. A value above 2^31 - 1 s is taken as 2^31 - 1 s (RFC 2181 section 8). The reply repeats the whole question section; a query whose questions cannot all be repeated gets no reply. |
 | `ka_suppression_fraction` | `double` | `0.5` | RFC 6762 §7.1 | Fraction of the wire TTL used as the known-answer suppression threshold for standard multicast queries. A responder treats a known answer as valid (and does not answer it again) when its remaining TTL is at least `wire_ttl * ka_suppression_fraction`; a querier of the library lists a cached record as a known answer only while its remaining TTL exceeds that value. RFC 6762 §7.1 sets the threshold at half the TTL (a responder MUST NOT answer a known answer with at least half the TTL left; a querier SHOULD NOT list one with less); other fractions are a library choice. |
 | `tc_suppression_fraction` | `double` | `0.5` | RFC 6762 §7.1 | Fraction of the wire TTL used as the suppression threshold on the TC accumulation path. Applied independently from `ka_suppression_fraction` so TC-path suppression can be tuned separately; RFC 6762 §7.1 gives one threshold (half the TTL), so a separate setting is a library choice. |
-| `max_query_payload` | `std::size_t` | `1472` bytes | — | Maximum UDP payload size for an outgoing query packet before it must be split into TC continuation packets. Matches Ethernet MTU minus IPv4 and UDP headers. Reduce for lower-MTU links. |
+| `max_query_payload` | `std::size_t` | `1452` bytes | RFC 6762 §7.2 | Maximum UDP payload size for an outgoing query packet before its known answers continue in further packets with the TC bit set on all but the last. Every outgoing query that carries known answers is split at this size. The default is the Ethernet MTU of 1500 bytes minus the IPv6 and UDP headers, the same size a server's responses are built to (1472 in earlier releases). Reduce for lower-MTU links. See [max_query_payload](options/max_query_payload_in_mdns_options.md). |
+| `max_known_answers` | `std::size_t` | `0` (unlimited) | RFC 6762 §7.1 | Maximum number of known answers an outgoing query lists for one question. The cap applies after the half-TTL filter of `ka_suppression_fraction` and keeps the records with the most remaining TTL; records with equal remaining TTL keep their cache order. Every value is valid. The cap is querier-side only; it never limits the known answers a server honors. See [max_known_answers](options/max_known_answers_in_mdns_options.md). |
 | `tc_continuation_delay` | `std::chrono::microseconds` | `0` | RFC 6762 §7.2 | Delay between a truncated query packet and its continuation packet. Zero, the default, sends them back to back: RFC 6762 §7.2 says the querier MUST immediately follow a truncated packet with the next one. A non-zero value rate-limits TC continuation bursts on congested links and is a library choice that departs from "immediately". The delay separates the continuation packets of one truncated query only; independent question packets of one send are never delayed. |
 | `receive_ttl_minimum` | `uint32_t` | `255` | none (hardening; RFC 6762 §11 has only a send-side SHOULD) | Minimum IP TTL (hop limit) for received mDNS responses. Responses arriving with an IP TTL below this value are silently discarded; any forwarded response has its IP TTL decremented below 255. Queries are never dropped for their TTL, so legacy one-shot resolvers that send with TTL 1 are answered (RFC 6762 §6.7). |
 | `unknown_ttl_policy` | `ttl_unknown_policy` | `ttl_unknown_policy::accept` | none (hardening) | Disposition for responses where the IP TTL could not be extracted. `accept` passes such responses through (default, for transports without TTL extraction support, e.g. custom policies and the inproc bus). `reject` discards them. Queries are exempt. |
@@ -101,11 +103,15 @@ The observer, querier, service discovery, service monitor and service server con
 - any entry of `ttl_refresh_thresholds` lies outside the open interval (0, 1), or an entry is not greater than the one before it (equal neighbors included). An empty list is valid.
 - `qu_response_window` is not positive.
 
+Every value of `max_known_answers` is valid; `0` means unlimited.
+
 The service server constructors also reject a non-positive `legacy_unicast_ttl`; their full list is in [service_server](service_server.md#throwing).
 
 ## Removed fields
 
-`max_known_answers` and `record_ttl` have been removed. Neither had any effect on the wire: outgoing queries carried every qualifying known answer whatever `max_known_answers` held, and outgoing record TTLs come from the per-type fields of [`service_options`](service_options.md), never from `record_ttl`. Neither took part in the validation of the observer, querier, service discovery or service monitor. Code that sets either field no longer compiles; drop the assignment.
+`record_ttl` has been removed. It had no effect on the wire: outgoing record TTLs come from the per-type fields of [`service_options`](service_options.md), never from `record_ttl`, and it took part in no validation. Code that sets it no longer compiles; drop the assignment.
+
+`max_known_answers` was removed at the same time, when it had no effect, and has been reintroduced with a real one: it now caps the known answers of each outgoing question (see the field table). It is declared after `max_query_payload`, so positional aggregate initialization of the fields after `max_query_payload` shifts by one; designated initializers are unaffected.
 
 ## Common Tuning Scenarios
 

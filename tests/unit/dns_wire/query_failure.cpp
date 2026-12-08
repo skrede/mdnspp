@@ -19,20 +19,15 @@ static mdnspp::record_a make_a_record(std::string address)
     return a;
 }
 
-SCENARIO("build_dns_query with known answers returns no packet for a name that fails to encode",
-         "[dns_wire][known_answer][error_handling]")
+SCENARIO("build_dns_query returns no packet for a name that fails to encode", "[dns_wire][error_handling]")
 {
     GIVEN("a query name with a 64-character label")
     {
-        THEN("no known answers give an empty packet")
+        THEN("the multicast and the unicast query are both empty")
         {
-            REQUIRE(build_dns_query(unencodable_name(), mdnspp::dns_type::ptr, answers{}).empty());
-        }
-
-        THEN("an encodable known answer still gives an empty packet")
-        {
-            answers known = {make_a_record("192.168.1.10")};
-            REQUIRE(build_dns_query(unencodable_name(), mdnspp::dns_type::ptr, known).empty());
+            REQUIRE(build_dns_query(unencodable_name(), mdnspp::dns_type::ptr).empty());
+            auto unicast = mdnspp::response_mode::unicast;
+            REQUIRE(build_dns_query(unencodable_name(), mdnspp::dns_type::ptr, unicast).empty());
         }
     }
 }

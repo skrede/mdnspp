@@ -54,10 +54,10 @@ static void check_first_and_last_tc(const std::vector<std::vector<std::byte>> &p
 
 static void check_split_packets(const std::vector<std::vector<std::byte>> &packets)
 {
-    THEN("every packet is <= 1472 bytes")
+    THEN("every packet is <= 1452 bytes")
     {
         for(const auto &pkt : packets)
-            REQUIRE(pkt.size() <= 1472);
+            REQUIRE(pkt.size() <= 1452);
     }
 
     THEN("every intermediate packet has TC bit set")
@@ -78,11 +78,11 @@ static void check_split_packets(const std::vector<std::vector<std::byte>> &packe
 SCENARIO("build_dns_query_tc returns single packet when answers fit in max_payload",
          "[dns_wire][tc][known_answer]")
 {
-    GIVEN("a few small known answers well under 1472 bytes")
+    GIVEN("a few small known answers well under 1452 bytes")
     {
         std::vector<mdnspp::mdns_record_variant> known = {
             make_ptr_record("_http._tcp.local.", "MyService._http._tcp.local.")};
-        WHEN("build_dns_query_tc is called with default max_payload=1472")
+        WHEN("build_dns_query_tc is called with default max_payload=1452")
         {
             auto packets = build_dns_query_tc("_http._tcp.local.", mdnspp::dns_type::ptr, known);
             THEN("exactly one packet is returned")
@@ -125,11 +125,11 @@ SCENARIO("build_dns_query_tc returns single packet for empty known answers",
 SCENARIO("build_dns_query_tc splits large known-answer list across packets",
          "[dns_wire][tc][known_answer][split]")
 {
-    GIVEN("enough PTR records to exceed 1472 bytes when combined")
+    GIVEN("enough PTR records to exceed 1452 bytes when combined")
     {
-        // About 85 bytes per PTR record, so more than 1472 / 85 (about 18) records split.
+        // About 85 bytes per PTR record, so more than 1452 / 85 (about 17) records split.
         auto known = make_large_ptr_known_answers(25);
-        WHEN("build_dns_query_tc is called with default max_payload=1472")
+        WHEN("build_dns_query_tc is called with default max_payload=1452")
         {
             auto packets = build_dns_query_tc("_http._tcp.local.", mdnspp::dns_type::ptr, known);
             THEN("more than one packet is returned")

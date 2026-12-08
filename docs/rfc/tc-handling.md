@@ -217,8 +217,13 @@ lists denial of service as not protected); it does not protect against a host th
 ### Querier side
 
 The service monitor splits every query whose known answers do not fit in
-`max_query_payload`: the scheduled PTR queries, the instance and refresh queries
-and the follow-up queries alike. Section 7.2 describes the packets:
+`max_query_payload` (1452 bytes by default, the size the server builds its
+responses to): the scheduled PTR queries, the instance and refresh queries, the
+follow-up queries and the PTR queries of a reconfirmation alike. No other query
+path carries known answers, so no outgoing list escapes the split.
+`max_known_answers` (default 0, unlimited) first caps the list of each question,
+keeping the records with the most remaining TTL. Section 7.2 describes the
+packets:
 
 > It MUST immediately follow the packet with another query packet containing no questions and as many more Known-Answer records as will fit.  If there are still too many records remaining to fit in the packet, it again sets the TC bit and continues until all the Known-Answer records have been sent.
 

@@ -85,15 +85,15 @@ public:
 
     // RFC 6762 section 6: a record is not multicast again on an interface within a second, so what is not yet
     // eligible stays held and goes out, in one burst per instant, when it is.
-    void emit_or_defer(const answer_plan &plan, bool probe)
+    void emit_or_defer(const answer_plan &plan, bool probe, std::string_view context = "response send")
     {
         m_pending.hold(plan, probe);
-        flush_held();
+        flush_held(context);
     }
 
     // RFC 6762 section 6: an additional record counts as multicast too, so one multicast within the last second
     // is left out of the response.
-    void send_plan(const answer_plan &plan)
+    void send_plan(const answer_plan &plan, std::string_view context = "response send")
     {
         const time_point now = policy_clock_t<P>::now();
         const auto may_multicast = [&](const server_record &record)
@@ -101,7 +101,7 @@ public:
             const std::optional<time_point> at = m_ctx.multicasts.eligible_at(record, false);
             return !at || *at <= now;
         };
-        send_burst(build_answer_packets(m_ctx.info, plan, m_ctx.opts, {}, false, may_multicast), "response send");
+        send_burst(build_answer_packets(m_ctx.info, plan, m_ctx.opts, {}, false, may_multicast), context);
     }
 
     void send_burst(const packed_response &burst, std::string_view context)
@@ -131,7 +131,8 @@ private:
 
     void on_delay_timer(std::error_code ec)
     {
-        if(ec || m_ctx.stopped() || m_ctx.pa_state.state != server_state::live)
+        const server_state state = m_ctx.pa_state.state;
+        if(ec || m_ctx.stopped() || (state != server_state::live && state != server_state::announcing))
             return;
         if(m_pending.window_elapsed(policy_clock_t<P>::now()))
             release_window();
@@ -146,14 +147,14 @@ private:
         m_pending.hold(plan, false);
     }
 
-    void flush_held()
+    void flush_held(std::string_view context = "response send")
     {
         const time_point now = policy_clock_t<P>::now();
         const rate_split<time_point> split = split_by_eligibility(m_pending.held, m_ctx.multicasts, now,
                                                                   m_pending.probe, m_ctx.info, m_ctx.opts);
         m_pending.retain(split.limited);
         if(!split.ready.empty())
-            send_plan(split.ready);
+            send_plan(split.ready, context);
         arm_delay_timer(now, split.due);
     }
 

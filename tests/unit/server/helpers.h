@@ -76,16 +76,18 @@ inline std::vector<std::byte> make_ptr_query(std::string_view service_type)
     return build_dns_query(service_type, dns_type::ptr);
 }
 
-// Probing takes four timer fires: the initial delay, probes two and three, then the conflict window. The first
-// announcement needs no fire; each further one does. The clock then moves past the one-second multicast limit, so a
-// query right after going live is answered as if the announcements were long ago.
+// Probing takes four timer fires: the initial delay, probes two and three, then the conflict window. A second passes
+// before each further announcement and after the last, so every round and the first query escape the multicast limit.
 inline void advance_to_live(basic_service_server<mock_policy> &server, uint32_t announce_count = 2)
 {
     for(uint32_t i = 0; i < 4; ++i)
         server.timer().fire();
 
     for(uint32_t i = 1; i < announce_count; ++i)
+    {
+        mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
         server.timer().fire();
+    }
 
     mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
 }

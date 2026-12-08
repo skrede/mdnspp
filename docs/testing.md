@@ -129,7 +129,11 @@ Unit tests cover:
   one burst per instant, additionals left out, and the delayed answers discarded on
   stop and on a conflict; server_rate_limit_probe_test for the 250 ms probe floor
   and the unicast answer to a probe's QU question; tests/unit/server_detail/:
-  server_rate_limit_eligibility_test for the eligibility time and the split of a plan)
+  server_rate_limit_eligibility_test for the eligibility time and the split of a plan;
+  tests/unit/server/: server_announce_limit_test for announcement rounds that hold
+  records multicast within the last second, release them at their second also while
+  announcing, and never delay a goodbye; server_announce_interval_test for the
+  one-second minimum announce_interval)
 - Corrective multicast (tests/unit/server/: server_corrective_test for the
   delayed re-announcement of a record another responder repeats with less than
   half its TTL, the exact-half and goodbye guards, the server's own goodbye

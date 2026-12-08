@@ -170,8 +170,10 @@ probe-announce-live state machine:
 
 4. **Announcing.** After probing succeeds, the server sends an announcement
    burst: `announce_count` unsolicited responses at `announce_interval`
-   intervals (defaults: 2 announcements at 1 s). The announcement contains
-   all resource records (PTR, SRV, TXT, A/AAAA).
+   intervals (defaults: 2 announcements at 1 s; the interval is at least one
+   second, RFC 6762 §8.3). The announcement contains all resource records
+   (PTR, SRV, TXT, A/AAAA); a record multicast less than a second before a
+   round is held and sent when its second is up (RFC 6762 §6).
 
 5. **Live.** After the announcement burst completes, the server is live and
    the `on_ready` handler fires with a success error code. The server
@@ -202,7 +204,7 @@ probe-announce-live state machine:
 | `probe_authority_ttl` | `std::chrono::seconds` | `120` | TTL on authority-section records in probe queries. |
 | `probe_defer_delay` | `std::chrono::milliseconds` | `1000` | Deferral after losing a simultaneous-probe tiebreak. |
 | `announce_count` | `uint8_t` | `2` | Number of announcement packets in the burst. |
-| `announce_interval` | `std::chrono::milliseconds` | `1000` | Interval between announcement packets. |
+| `announce_interval` | `std::chrono::milliseconds` | `1000` | Interval between announcement packets; at least one second, a shorter one is rejected. |
 
 These fields are part of `service_options`. See
 [service_options](../api/service_options.md) for the full struct reference.

@@ -4,31 +4,31 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_records.h"
-#include "mdnspp/detail/response_packer.h"
 #include "mdnspp/detail/server_identity.h"
 #include "mdnspp/detail/server_multicast.h"
+#include "mdnspp/detail/server_answer_plan.h"
 #include "mdnspp/detail/server_probe_announce.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
+#include <string>
 #include <vector>
 #include <utility>
 #include <system_error>
 
 namespace mdnspp::detail {
 
-// The announcement bursts of RFC 6762 sections 8.3 and 8.4 on the response timer. live_cb follows the
-// last announcement after probing.
-inline std::vector<server_record> announcement_records(const service_info &info, const service_options &opts)
+inline answer_plan announcement_plan(const service_info &info, const service_options &opts)
 {
-    std::vector<server_record> records = identity_records(info, opts);
-    if(opts.respond_to_meta_queries)
-        add_enumeration_record(records, info, opts);
-    return records;
+    return answer_plan{.ptr = true, .srv = true, .txt = true, .a = true, .aaaa = true,
+                       .meta = opts.respond_to_meta_queries,
+                       .subtypes = opts.announce_subtypes ? info.subtypes : std::vector<std::string>{}};
 }
 
+// The announcement bursts of RFC 6762 sections 8.3 and 8.4 on the response timer. live_cb follows the
+// last announcement after probing.
 template <policy_like P>
 class server_announcer
 {
@@ -99,9 +99,8 @@ private:
 
     void send_announcement()
     {
-        const std::vector<server_record> records = announcement_records(m_ctx.info, m_ctx.opts);
-        const packed_response burst = pack_burst(records, {}, response_header_options{});
-        m_multicast.send_burst(burst, "announcement send");
+        // Held like any multicast: "until at least one second has elapsed" (RFC 6762 section 6).
+        m_multicast.emit_or_defer(announcement_plan(m_ctx.info, m_ctx.opts), false, "announcement send");
         std::vector<server_record> identity = identity_records(m_ctx.info, m_ctx.opts);
         if(identity.empty())
             return;

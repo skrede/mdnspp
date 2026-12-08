@@ -27,5 +27,5 @@ Decrease to `1` when:
 ## Danger
 
 - **Setting `announce_count` to `0` suppresses all announcements.** The service will not be discoverable until a querier happens to send a query. This is non-standard and not recommended.
-- **High values combined with a short `announce_interval` produce a burst of packets** at service startup. On dense networks this can temporarily saturate the multicast group.
+- **High values lengthen the startup traffic.** Each round multicasts the full record set one `announce_interval` (at least one second) after the previous one; with many services starting together on a dense network, these rounds add up on the multicast group.
 - Values below 2 are non-compliant with RFC 6762 §8.3 (though the library does not enforce a minimum).

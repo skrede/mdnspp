@@ -12,7 +12,8 @@ one-second intervals, sends goodbye on stop, suppresses known answers, and
 responds to meta-queries.
 
 Options are validated at server construction: zero `probe_count` or
-`announce_count`, non-positive intervals or TTLs, negative
+`announce_count`, an `announce_interval` below one second, other non-positive
+intervals or TTLs, negative
 `probe_initial_delay_max` or `probe_defer_delay`, and empty or invalid service
 names fail with `std::errc::invalid_argument` -- thrown as
 `std::system_error` from the throwing constructor, or reported through the
@@ -72,7 +73,7 @@ struct service_options
 | `on_tc_continuation` | `move_only_function<void(const endpoint&, std::size_t)>` | `{}` (none) | RFC 6762 §6 | Fired once, just before `on_query`, for a truncated query sequence in which a question matched a record of this server. Reports the sender endpoint and the number of packets after the first. |
 | `on_error` | `move_only_function<void(std::error_code, std::string_view)>` | `{}` (none) | -- | Called on fire-and-forget send failures and other errors without a completion handler. Receives the `std::error_code` and a context string identifying the failure site. |
 | `announce_count` | `uint8_t` | `2` | RFC 6762 §8.3 | Number of announcement packets sent after probing completes. Also controls the number of announcements sent by `update_service_info()`. |
-| `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Interval between consecutive announcement packets. |
+| `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Interval between consecutive announcement packets. Minimum one second; a shorter interval is rejected with `std::errc::invalid_argument`. |
 | `send_goodbye` | `bool` | `true` | RFC 6762 §10.1 | Whether to send a goodbye packet (TTL=0) on `stop()`. |
 | `suppress_known_answers` | `bool` | `true` | RFC 6762 §7.1 | Whether to suppress responses when the querier includes matching known answers with TTL at least half of the default. |
 | `respond_to_meta_queries` | `bool` | `true` | RFC 6763 §9 | Whether to respond to DNS-SD service type enumeration queries (`_services._dns-sd._udp.local.`). |
@@ -185,7 +186,10 @@ opts.announce_count = 3; // send 3 announcements instead of 2
 ### announce_interval
 
 Time between consecutive announcement packets. The first announcement is
-sent immediately after probing completes.
+sent immediately after probing completes. The minimum is one second: a shorter
+interval is rejected at construction with `std::errc::invalid_argument`. A
+record multicast less than a second before a round is held until its second is
+up (see [service_server](service_server.md#rate-limit)).
 
 **Default:** `1000ms` (1 second).
 
@@ -193,7 +197,7 @@ sent immediately after probing completes.
 
 ```cpp
 mdnspp::service_options opts;
-opts.announce_interval = std::chrono::milliseconds{500}; // faster announcements
+opts.announce_interval = std::chrono::milliseconds{2000}; // spread the startup traffic
 ```
 
 ### send_goodbye
@@ -394,7 +398,7 @@ opts.on_error = [](std::error_code ec, std::string_view context) {
     log_error(ec, context);
 };
 opts.announce_count = 3;
-opts.announce_interval = std::chrono::milliseconds{500};
+opts.announce_interval = std::chrono::milliseconds{2000};
 opts.send_goodbye = true;
 opts.suppress_known_answers = true;
 opts.respond_to_meta_queries = true;

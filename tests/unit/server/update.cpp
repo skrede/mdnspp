@@ -24,6 +24,7 @@ void burst_sections(server_fixture &f)
 
         AND_WHEN("timer fires for second announcement")
         {
+            mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
             f.fire();
 
             THEN("second announcement is sent")

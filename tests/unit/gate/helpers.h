@@ -181,8 +181,11 @@ struct server_rig
         , peer{ex, gate_service("Gate"), std::move(opts), std::move(sock)}
     {
         peer.async_start();
-        for(uint32_t i = 0; i < 5; ++i)
+        for(uint32_t i = 0; i < 4; ++i)
             peer.timer().fire();
+        mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
+        peer.timer().fire();
+        mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
         peer.socket().clear_sent();
     }
 

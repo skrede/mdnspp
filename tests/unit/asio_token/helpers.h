@@ -51,7 +51,6 @@ inline mdnspp::service_options fast_service_options()
 {
     return mdnspp::service_options{
         .announce_count = 1,
-        .announce_interval = 10ms,
         .probe_count = 1,
         .probe_interval = 10ms,
         .probe_initial_delay_max = 0ms

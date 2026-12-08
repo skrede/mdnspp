@@ -58,7 +58,7 @@ Constructs the server from an executor and a [`service_info`](#service_info) des
 Options are validated at construction. The constructor fails with `std::errc::invalid_argument`, thrown as `std::system_error`, when
 
 - `service_name`, `service_type` or `hostname` of `info` is empty; `dns_name` turns invalid presentation text into the empty name, so invalid names and the root name are rejected as well;
-- `probe_count` or `announce_count` is zero, `probe_interval` or `announce_interval` is not positive, or `probe_initial_delay_max` or `probe_defer_delay` is negative;
+- `probe_count` or `announce_count` is zero, `probe_interval` is not positive, `announce_interval` is below one second (RFC 6762 section 8.3), or `probe_initial_delay_max` or `probe_defer_delay` is negative;
 - `ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`, `fallback_record_ttl` or `probe_authority_ttl` is not positive;
 - in `mdns_opts`, `legacy_unicast_ttl` is not positive;
 - `mdns_opts` breaks any of the [`mdns_options` rules](mdns_options.md#validation) that the other peers apply, so a server rejects every `mdns_options` the observer, querier, service discovery and service monitor reject.
@@ -181,13 +181,13 @@ The additional section of a response carries the records a querier needs next: a
 
 The TC bit is never set on a multicast or QU response (RFC 6762 section 18.5). A legacy unicast reply cannot be split: it is one packet that repeats the question, takes whole record sets in order while they fit 1452 bytes including the question, and sets TC when any record set was left out.
 
-Announcements and goodbyes are packed the same way. Each announcement round is one burst: the PTR, SRV, TXT and address records, the subtype PTRs when `announce_subtypes` is set and the service type enumeration PTR when `respond_to_meta_queries` is set all travel together in the Answer section, in one packet when they fit and in several sent back to back when they do not. The stop goodbye and the goodbye for a changed identity are bursts of TTL 0 records in the same way, and every announced record is withdrawn exactly once; the enumeration PTR is never withdrawn.
+Announcements and goodbyes are packed the same way. Each announcement round is one burst: the PTR, SRV, TXT and address records, the subtype PTRs when `announce_subtypes` is set and the service type enumeration PTR when `respond_to_meta_queries` is set all travel together in the Answer section, in one packet when they fit and in several sent back to back when they do not. The exception is a record held by the [rate limit](#rate-limit), which follows in a later burst when its second is up. The stop goodbye and the goodbye for a changed identity are bursts of TTL 0 records in the same way, and every announced record is withdrawn exactly once; the enumeration PTR is never withdrawn.
 
 ### Rate limit
 
 A record is multicast at most once a second per interface (RFC 6762 section 6). The history is kept per server, which is per interface, and covers every record a multicast response or announcement carried, additional records included. A response whose records were multicast less than a second ago is delayed, never dropped: it stays pending on the one delay timer and goes out as soon as its records may be multicast again. A response that mixes records that may go out with records that may not is split: the first are sent at their normal time and the others in a later packet burst, and an RRset never waits longer than its own limit. The members of a unique RRset are never sent apart, so the RRset waits for its most recently multicast member. An additional record multicast within the last second is left out of the response. When another responder multicasts one of the server's records with identical data but less than half the server's own TTL for it, the live server multicasts the record again so that caches keep it for its full TTL (RFC 6762 section 6.6); a record with TTL 0 is a goodbye and is ignored. The correction joins the pending response, so it takes the response delay and the one-second limit and is never sent at once.
 
-A query with a non-empty Authority section is a probe. Answering a probe by multicast waits only until 250 ms have passed since the record's last multicast, and a probe question with the QU bit is always answered by unicast. Goodbyes and unicast answers (QU and legacy unicast) are never delayed by the limit, and an announcement counts in the history but follows its own schedule. Stopping the server, resetting it to probing and a re-probe discard the delayed answers.
+A query with a non-empty Authority section is a probe. Answering a probe by multicast waits only until 250 ms have passed since the record's last multicast, and a probe question with the QU bit is always answered by unicast. Goodbyes and unicast answers (QU and legacy unicast) are never delayed by the limit. Every other multicast obeys it, announcements included; there is no announcement exemption. An announcement round sends at once the records not multicast in the last second and holds the others, whole per RRset, until their second is up, also while the server is still announcing. A record answered by multicast shortly before `update_service_info()` therefore goes out up to a second after the update's round, while the records the update changed go out with the round. Stopping the server, resetting it to probing and a re-probe discard the delayed answers and the held announcement records.
 
 ### Error reporting
 
@@ -207,8 +207,8 @@ The handler receives the error code and a context string identifying the failure
 | Context | Failure |
 |---------|---------|
 | `"probe send"` | sending a probe query |
-| `"announcement send"` | sending an announcement, meta-query announcement or subtype announcement |
-| `"response send"` | sending a multicast or QU unicast answer |
+| `"announcement send"` | sending an announcement round at its scheduled time, with its meta-query and subtype PTRs |
+| `"response send"` | sending a multicast or QU unicast answer, or announcement records the rate limit held and sent later |
 | `"legacy unicast response"` | answering a legacy unicast query (RFC 6762 section 6.7) |
 | `"record too large to send"` | a record that cannot fit a packet of at most 9000 bytes including the IP and UDP headers; the record is left out (`std::errc::message_size`), once per response |
 | `"goodbye send"` | sending the goodbye on `stop()` |

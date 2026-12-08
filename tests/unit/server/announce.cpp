@@ -14,7 +14,6 @@ service_options three_announcements()
 {
     service_options opts;
     opts.announce_count = 3;
-    opts.announce_interval = std::chrono::milliseconds(500);
     opts.respond_to_meta_queries = false;
     return opts;
 }
@@ -44,8 +43,10 @@ SCENARIO("announcement burst sends announce_count announcements", "[service_serv
             f.finish_probing();
             // The first announcement goes out without a timer fire.
             REQUIRE(f.sent().size() == probe_packets + 1);
+            mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
             f.fire();
             REQUIRE(f.sent().size() == probe_packets + 2);
+            mdnspp::testing::test_clock::advance(std::chrono::seconds{1});
             f.fire();
 
             THEN("3 announcements were sent total")

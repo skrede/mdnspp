@@ -43,7 +43,7 @@ inline mdnspp::service_info make_info(const std::string &name, const std::string
     info.service_type = "_http._tcp.local.";
     info.hostname = host + ".local.";
     info.port = port;
-    info.address_ipv4 = ipv4;
+    info.addresses = {mdnspp::make_ip_address(ipv4)};
     return info;
 }
 

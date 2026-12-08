@@ -55,7 +55,7 @@ inline mdnspp::service_info attribution_service()
     info.service_type = "_http._tcp.local.";
     info.hostname = "attribution.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.0.2.1";
+    info.addresses = {mdnspp::make_ip_address("192.0.2.1")};
     return info;
 }
 

@@ -38,10 +38,9 @@ inline void set_owner_type_bits(std::vector<uint8_t> &bitmap, nsec_owner owner, 
         set_bit(dns_type::srv);
         return;
     }
-    const std::vector<ip_address> &addresses = host_addresses(info);
-    if(has_family(addresses, address_family::ipv4))
+    if(has_family(info.addresses, address_family::ipv4))
         set_bit(dns_type::a);
-    if(has_family(addresses, address_family::ipv6))
+    if(has_family(info.addresses, address_family::ipv6))
         set_bit(dns_type::aaaa);
 }
 
@@ -91,11 +90,10 @@ inline uint32_t nsec_ttl(nsec_owner owner, const mdnspp::service_info &info, con
 {
     if(owner == nsec_owner::service_name)
         return wire_ttl((std::min)(opts.srv_ttl, opts.txt_ttl));
-    const std::vector<ip_address> &addresses = host_addresses(info);
     auto ttl = (std::chrono::seconds::max)();
-    if(has_family(addresses, address_family::ipv4))
+    if(has_family(info.addresses, address_family::ipv4))
         ttl = (std::min)(ttl, opts.a_ttl);
-    if(has_family(addresses, address_family::ipv6))
+    if(has_family(info.addresses, address_family::ipv6))
         ttl = (std::min)(ttl, opts.aaaa_ttl);
     return wire_ttl(ttl);
 }
@@ -105,8 +103,9 @@ inline uint32_t nsec_ttl(nsec_owner owner, const mdnspp::service_info &info, con
 // denies none.
 inline void drop_group_hostname_nsec(answer_plan &plan, const mdnspp::service_info &info, bool in_group)
 {
-    const std::vector<ip_address> &addresses = host_addresses(info);
-    if(in_group && !(has_family(addresses, address_family::ipv4) && has_family(addresses, address_family::ipv6)))
+    const bool dual_stack =
+        has_family(info.addresses, address_family::ipv4) && has_family(info.addresses, address_family::ipv6);
+    if(in_group && !dual_stack)
         plan.nsec_hostname = false;
 }
 

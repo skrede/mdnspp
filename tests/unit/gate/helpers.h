@@ -57,7 +57,7 @@ inline service_info gate_service(std::string_view instance)
     info.service_type = "_http._tcp.local.";
     info.hostname = "gate.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.0.2.1";
+    info.addresses = {make_ip_address("192.0.2.1")};
     return info;
 }
 

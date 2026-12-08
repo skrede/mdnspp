@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <optional>
+#include <vector>
 
 using namespace mdnspp;
 
@@ -13,32 +13,29 @@ TEST_CASE("make without a hostname selects an external host without addresses", 
     REQUIRE(info->host_ownership == host_ownership::external);
     REQUIRE_FALSE(detail::owns_host(*info));
     REQUIRE_FALSE(info->auto_address);
-    REQUIRE_FALSE(info->address_ipv4.has_value());
-    REQUIRE_FALSE(info->address_ipv6.has_value());
+    REQUIRE(info->addresses.empty());
 }
 
 TEST_CASE("make without a hostname ignores the address options", "[service_info][ownership]")
 {
     auto info = service_info::make("MyApp", "_http._tcp", 8080,
-                                   {.address_ipv4 = "192.168.1.10",
-                                    .address_ipv6 = "fe80::1",
+                                   {.addresses = {make_ip_address("192.168.1.10"), make_ip_address("fe80::1")},
                                     .advertise_addresses = true});
     REQUIRE(info.has_value());
     REQUIRE(info->host_ownership == host_ownership::external);
     REQUIRE_FALSE(info->auto_address);
-    REQUIRE_FALSE(info->address_ipv4.has_value());
-    REQUIRE_FALSE(info->address_ipv6.has_value());
+    REQUIRE(info->addresses.empty());
 }
 
 TEST_CASE("make with a hostname selects an owned host and keeps the address behavior", "[service_info][ownership]")
 {
     auto info = service_info::make("MyApp", "_http._tcp", 8080,
-                                   {.hostname = "h", .address_ipv4 = "192.168.1.10"});
+                                   {.hostname = "h", .addresses = {make_ip_address("192.168.1.10")}});
     REQUIRE(info.has_value());
     REQUIRE(info->host_ownership == host_ownership::owned);
     REQUIRE(detail::owns_host(*info));
     REQUIRE(info->auto_address);
-    REQUIRE(info->address_ipv4 == "192.168.1.10");
+    REQUIRE(info->addresses == std::vector{make_ip_address("192.168.1.10")});
 }
 
 TEST_CASE("an aggregate-built service_info owns its host", "[service_info][ownership]")
@@ -48,8 +45,7 @@ TEST_CASE("an aggregate-built service_info owns its host", "[service_info][owner
         .service_type = "_http._tcp.local.",
         .hostname = "myhost.local.",
         .port = 8080,
-        .address_ipv4 = {},
-        .address_ipv6 = {},
+        .addresses = {},
         .txt_records = {},
         .subtypes = {},
     };
@@ -64,8 +60,7 @@ TEST_CASE("a designated initializer can mark the host external", "[service_info]
         .service_type = "_http._tcp.local.",
         .hostname = "myhost.local.",
         .port = 8080,
-        .address_ipv4 = "192.168.1.10",
-        .address_ipv6 = {},
+        .addresses = {make_ip_address("192.168.1.10")},
         .txt_records = {},
         .subtypes = {},
         .host_ownership = mdnspp::host_ownership::external,

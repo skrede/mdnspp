@@ -24,8 +24,7 @@ inline mdnspp::service_info make_test_service_v46()
     info.port = 8080;
     info.priority = 0;
     info.weight = 0;
-    info.address_ipv4 = "192.168.1.10";
-    info.address_ipv6 = "::1";
+    info.addresses = {mdnspp::make_ip_address("192.168.1.10"), mdnspp::make_ip_address("::1")};
     info.txt_records = {mdnspp::service_txt{"path", "/api"}, mdnspp::service_txt{"ver", std::nullopt}};
     return info;
 }

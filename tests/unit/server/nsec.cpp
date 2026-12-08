@@ -55,7 +55,6 @@ SCENARIO("NSEC in Additional for unmatched type", "[nsec]")
     GIVEN("a live service server with IPv4 only (no IPv6)")
     {
         auto info = make_test_service();
-        info.address_ipv6 = std::nullopt;
         server_fixture f{std::move(info)};
         f.go_live();
         f.clear_sent();

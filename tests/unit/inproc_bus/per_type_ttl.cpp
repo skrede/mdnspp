@@ -13,7 +13,7 @@ namespace {
 service_info dual_stack_service(std::string_view name, std::string_view host, uint16_t port)
 {
     service_info info = make_service(name, "_http._tcp.local.", host, port);
-    info.address_ipv6 = "::1";
+    info.addresses.push_back(make_ip_address("::1"));
     return info;
 }
 

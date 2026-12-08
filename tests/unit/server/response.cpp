@@ -80,7 +80,7 @@ SCENARIO("build_answer_packets PTR response includes additional SRV and A record
 
 SCENARIO("build_answer_packets produces valid A response", "[build_answer_packets][A]")
 {
-    GIVEN("a service_info with address_ipv4 = \"192.168.1.10\"")
+    GIVEN("a service_info with the IPv4 address 192.168.1.10")
     {
         auto info = make_test_service();
 
@@ -101,10 +101,10 @@ SCENARIO("build_answer_packets produces valid A response", "[build_answer_packet
 
 SCENARIO("build_answer_packets returns empty for A when no IPv4 address", "[build_answer_packets][A][no-ipv4]")
 {
-    GIVEN("a service_info without address_ipv4")
+    GIVEN("a service_info without an IPv4 address")
     {
         auto info = make_test_service();
-        info.address_ipv4 = std::nullopt;
+        info.addresses.clear();
 
         WHEN("build_answer_packets is called with qtype=1 (A)")
         {

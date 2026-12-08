@@ -94,7 +94,7 @@ inline std::vector<proposed_record> build_proposed_records(const service_info &i
         {*name_service, dns_type::srv, encode_srv_rdata(info.priority, info.weight, info.port, *name_host)});
     records.push_back({*name_service, dns_type::txt, encode_txt_records(info.txt_records)});
     if(owns_host(info))
-        append_proposed_addresses(records, host_addresses(info), *name_host);
+        append_proposed_addresses(records, info.addresses, *name_host);
     return records;
 }
 

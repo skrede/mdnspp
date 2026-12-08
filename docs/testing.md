@@ -222,7 +222,12 @@ Unit tests cover:
   server_address_records_test for one A or AAAA record per address in input
   order with the TTL of its family, own-address matching of received records and
   known answers against every address, one proposed probe record per address, and
-  an address text that does not parse advertised in no record)
+  an address text that does not parse rejected before it can be configured)
+- The address list of service_info (tests/unit/server/: server_address_field_test
+  for both families kept in order and answered exactly, auto_address set when a
+  family is missing, no address for an external host or with advertise_addresses
+  false, and auto-resolution filling only the missing family after the configured
+  addresses)
 - Endpoint, sender address text and socket option handling (endpoint_test,
   sockaddr_text_test, socket_options_test, socket_options_validation_test)
 - Interface enumeration and binding resolution (enumerate_interfaces_test,

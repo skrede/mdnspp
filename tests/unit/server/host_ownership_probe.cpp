@@ -20,9 +20,9 @@ service_info external_info(bool with_addresses = true)
 {
     service_info info = make_test_info();
     if(with_addresses)
-        info.address_ipv6 = "fe80::1";
+        info.addresses.push_back(make_ip_address("fe80::1"));
     else
-        info.address_ipv4.reset();
+        info.addresses.clear();
     info.host_ownership = mdnspp::host_ownership::external;
     return info;
 }
@@ -118,14 +118,13 @@ TEST_CASE("an owned host answers a query about its hostname", "[service_server][
     CHECK(contains_record<record_a>(f.sent()[0].data));
 }
 
-TEST_CASE("an external host does not validate the address fields it does not publish",
+TEST_CASE("an external host reports no error about the addresses it does not publish",
           "[service_server][ownership][on_error]")
 {
     std::vector<std::error_code> errors;
     service_options opts;
     opts.on_error = [&errors](std::error_code ec, std::string_view) { errors.push_back(ec); };
     service_info info = external_info();
-    info.address_ipv4 = "not-an-address";
     info.auto_address = true;
     server_fixture f{std::move(info), std::move(opts)};
     f.go_live();

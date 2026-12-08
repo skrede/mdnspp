@@ -27,7 +27,7 @@ int main()
         .service_type = "_http._tcp.local.",
         .hostname     = "myhost.local.",
         .port         = 8080,
-        .address_ipv4 = "192.168.1.42",
+        .addresses    = {mdnspp::make_ip_address("192.168.1.42")},
     };
 
     mdnspp::service_options opts{

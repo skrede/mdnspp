@@ -32,8 +32,7 @@ struct service_info
     uint16_t port{0};
     uint16_t priority{0};
     uint16_t weight{0};
-    std::optional<std::string> address_ipv4; // e.g. "192.168.1.10"
-    std::optional<std::string> address_ipv6; // e.g. "fe80::1"
+    std::vector<ip_address> addresses;       // e.g. {make_ip_address("192.168.1.10")}
     std::vector<service_txt> txt_records;
     std::vector<std::string> subtypes;
     bool auto_address{false};
@@ -57,11 +56,10 @@ struct service_info
 | `port` | `uint16_t` | TCP/UDP port carried in the SRV record. |
 | `priority` | `uint16_t` | SRV priority (lower = more preferred). |
 | `weight` | `uint16_t` | SRV weight (load balancing among equal-priority targets). |
-| `address_ipv4` | `std::optional<std::string>` | IPv4 address for the A record, read as [`make_ip_address`](ip_address.md#make_ip_address) reads it: dotted-quad only, so text with a leading zero in an octet (`192.168.001.010`) is rejected. Unset: no A record (unless `auto_address`). |
-| `address_ipv6` | `std::optional<std::string>` | IPv6 address for the AAAA record, read as `make_ip_address` reads it: text with a `%` zone is rejected. Unset: no AAAA record (unless `auto_address`). |
+| `addresses` | `std::vector<ip_address>` | The host's addresses, both families in one list: one A record per IPv4 address and one AAAA record per IPv6 address, in list order. Build an element from text with [`make_ip_address`](ip_address.md#make_ip_address), which reports text that does not parse to the caller. A family the list lacks has no record (unless `auto_address`). |
 | `txt_records` | `std::vector<service_txt>` | RFC 6763 TXT key/value pairs; key-only entries have no value. |
 | `subtypes` | `std::vector<std::string>` | DNS-SD subtype labels (RFC 6763 section 7.1), e.g. `{"_printer"}`. |
-| `auto_address` | `bool` | Set by `make()`: the server resolves the unset address fields at `async_start` (see below). Aggregate initialization leaves it `false`, preserving the omit-when-unset semantics. Applies only to owned hosts. |
+| `auto_address` | `bool` | Set by `make()`: the server resolves the families `addresses` lacks at `async_start` (see below). Aggregate initialization leaves it `false`, so a family without an address is omitted. Applies only to owned hosts. |
 | `host_ownership` | `host_ownership` | `owned` (default): the service probes, announces, answers and withdraws the A/AAAA records of `hostname`. `external`: the service publishes PTR, SRV and TXT only; the SRV target names a host whose address records another responder, usually the operating system, publishes. See [Host ownership](#host-ownership). |
 
 ## Host ownership
@@ -73,7 +71,7 @@ existing code keeps its behavior.
 An `external` host is a name another responder already publishes, typically the operating system's responder
 (Avahi, systemd-resolved, Bonjour) for the machine's own host name. The service then sends no A or AAAA record in
 announcements, query answers, additional sections or goodbyes, never asks for the name in a probe, and sends nothing
-for a query about the name. The address fields are not published and are not validated.
+for a query about the name. Its addresses are not published.
 
 Set the field on the value to change the ownership:
 
@@ -88,10 +86,10 @@ An `external` service never conflicts over its hostname: records another respond
 the name are neither ours nor a conflict, and the service does not defer to a peer's probe for the name.
 
 Standalone `owned` services that share a hostname must advertise identical address sets. Identical records are not a
-conflict (RFC 6762 section 9), so the services go live side by side; a service whose address fields differ conflicts
+conflict (RFC 6762 section 9), so the services go live side by side; a service whose addresses differ conflicts
 with the others and renames or fails through `on_conflict`.
 
-To share a host without keeping the address fields identical, use a [`nic_group`](../nic-group.md), whose servers
+To share a host without keeping the addresses identical, use a [`nic_group`](../nic-group.md), whose servers
 share the host records, or give the services `external` ownership and let another responder publish the addresses.
 
 Stopping one standalone `owned` service sends goodbyes for the host records it announced. They remove the shared
@@ -121,8 +119,8 @@ service type:
   type; `hostname` is derived as described under
   [`service_make_options`](#service_make_options).
 - `host_ownership` is `external` when `opts.hostname` is unset and `owned` when it is set. In the external case
-  `make()` sets no address field, leaves `auto_address` `false` and ignores `address_ipv4`, `address_ipv6` and
-  `advertise_addresses`. There is no ownership option: to publish address records for the OS host name, pass it as
+  `make()` leaves `addresses` empty and `auto_address` `false`, and ignores the `addresses` and `advertise_addresses`
+  options. There is no ownership option: to publish address records for the OS host name, pass it as
   an explicit `hostname`, or set `host_ownership` on the returned value.
 - The OS host name is read once by `make()`. If the operating system's responder later renames its host, the SRV
   target stays the old name until the service is updated with a new `service_info`.
@@ -146,8 +144,7 @@ struct service_make_options
     std::optional<std::string> hostname{};
     uint16_t priority{0};
     uint16_t weight{0};
-    std::optional<std::string> address_ipv4{};
-    std::optional<std::string> address_ipv6{};
+    std::vector<ip_address> addresses{};
     bool advertise_addresses{true};
     std::vector<service_txt> txt_records{};
     std::vector<std::string> subtypes{};
@@ -161,33 +158,33 @@ struct service_make_options
 | `hostname` | unset | Hostname override: a single label or a name ending in `".local"` (trailing dot optional); the `".local."` suffix is appended when missing, ASCII case-insensitively detected. Unset: the OS host name (`::gethostname`), stripped of any domain part and suffixed with `".local."`, and the host is `external`. Set: the host is `owned`. |
 | `priority` | `0` | SRV priority. |
 | `weight` | `0` | SRV weight. |
-| `address_ipv4` | unset | Explicit IPv4 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. Text that does not parse, a leading-zero octet included, is reported through `on_error` ("invalid IPv4 address: ...") and advertised in no record. |
-| `address_ipv6` | unset | Explicit IPv6 address of an owned host. Left unset, the address is resolved at `async_start` (see below). Ignored without `hostname`. Text that does not parse, a `%` zone included, is reported through `on_error` ("invalid IPv6 address: ...") and advertised in no record. |
-| `advertise_addresses` | `true` | `false`: no A/AAAA records are announced — both address fields are cleared and `auto_address` stays `false`. Without `hostname` the host is external and none are announced regardless. |
+| `addresses` | empty | Explicit addresses of an owned host, both families in one list, kept in the given order. A family the list lacks is resolved at `async_start` (see below). Ignored without `hostname`. |
+| `advertise_addresses` | `true` | `false`: no A/AAAA records are announced — `addresses` is left empty and `auto_address` stays `false`. Without `hostname` the host is external and none are announced regardless. |
 | `txt_records` | empty | RFC 6763 TXT entries. |
 | `subtypes` | empty | DNS-SD subtype labels. |
 
 ## Address auto-detection (auto_address)
 
 RFC 6762 §6.2 requires the advertised addresses to be valid on the link the
-records are announced on. `make()` therefore leaves unset address fields to
-be resolved by the server rather than guessing at construction time: for an
-owned host (one given a `hostname`) it sets `auto_address` when
-`advertise_addresses` is `true` and at least one address field is unset.
-Auto-detection applies only to owned hosts; an `external` host publishes no
-address records, so nothing is resolved or validated for it. Fields the caller set explicitly are never overwritten —
-auto-detection fills only the unset fields.
+records are announced on. `make()` therefore leaves the families missing
+from `addresses` to be resolved by the server rather than guessing at
+construction time: for an owned host (one given a `hostname`) it sets
+`auto_address` when `advertise_addresses` is `true` and the list lacks an IPv4
+or an IPv6 address. Auto-detection applies only to owned hosts; an `external`
+host publishes no address records, so nothing is resolved for it. A family the
+caller configured is never touched: auto-detection appends an address only for
+a family the list lacks, after the configured ones.
 
 At `async_start` (and again after every `update_service_info()` carrying an
-`auto_address` info), `basic_service_server` fills each unset field as
-follows:
+`auto_address` info), `basic_service_server` appends one address for each
+missing family as follows:
 
 1. When the socket is bound to a specific interface
    (`socket_options::interface_index`, `interface_name`, or
    `interface_address` — see [Socket Options](../socket-options.md)), the
    bound interface's address of the respective family is used. An interface
-   without an address of a family leaves that family unset; addresses of
-   other interfaces are never substituted.
+   without an address of a family leaves that family without one; addresses
+   of other interfaces are never substituted.
 2. When bound by `interface_address` to an address absent from
    `enumerate_interfaces()`, the bound address itself is used for its
    family.
@@ -209,7 +206,7 @@ follows:
    advertises no address unless it is bound to an interface or given explicit
    addresses.
 
-A family with no candidate stays unset and its records are simply not
+A family with no candidate gets no address and its records are simply not
 announced (e.g. AAAA on an IPv6-less host) — this is not an error.
 
 ## Example
@@ -226,7 +223,8 @@ mdnspp::service_server srv{ctx, std::move(*info)};
 Without a `hostname` this service is `external`: the OS responder publishes the
 host's addresses. Pass a `hostname` to publish them from the library. The
 aggregate form remains the fully explicit alternative; the host is owned,
-addresses are announced exactly as given and unset fields are omitted:
+addresses are announced exactly as given and a family without an address is
+omitted:
 
 ```cpp
 mdnspp::service_info info{
@@ -234,10 +232,29 @@ mdnspp::service_info info{
     .service_type = "_http._tcp.local.",
     .hostname     = "myhost.local.",
     .port         = 8080,
-    .address_ipv4 = "192.168.1.10",
+    .addresses    = {mdnspp::make_ip_address("192.168.1.10")},
     .txt_records  = {{"path", "/index.html"}},
 };
 ```
+
+## Removed fields
+
+`address_ipv4` and `address_ipv6` have been removed from `service_info` and `service_make_options`. Their
+replacement is `addresses`, declared at their position, which holds the addresses of both families as `ip_address`
+values. Address text is converted where it is written, with [`make_ip_address`](ip_address.md#make_ip_address), so
+text that does not parse is reported to the caller (`mdns_error::invalid_ipv4_address` or `invalid_ipv6_address`)
+and can no longer reach a server; the server no longer reports an invalid address through `on_error`.
+
+```cpp
+// before
+.address_ipv4 = "192.168.1.10",
+.address_ipv6 = "fe80::1",
+// after
+.addresses = {mdnspp::make_ip_address("192.168.1.10"), mdnspp::make_ip_address("fe80::1")},
+```
+
+Code that names either field no longer compiles. One field replaces two, so positional aggregate initialization of
+the fields after it shifts by one; designated initializers of the other fields are unaffected.
 
 ## See also
 

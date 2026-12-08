@@ -12,12 +12,9 @@
 #include "mdnspp/service_info.h"
 #include "mdnspp/network_interface.h"
 
-#include <string>
 #include <vector>
 #include <cstdint>
-#include <utility>
 #include <optional>
-#include <string_view>
 #include <system_error>
 
 namespace mdnspp::detail {
@@ -42,24 +39,22 @@ inline announcing_link select_announcing_link(const std::vector<network_interfac
     return {find_egress_interface(interfaces, group, ec), !is_ipv6(group.address)};
 }
 
-inline bool address_is_ipv6(std::string_view address) noexcept
+inline std::optional<ip_address> bound_address(const interface_binding &binding, address_family family)
 {
-    return address.find(':') != std::string_view::npos;
+    std::error_code ec;
+    const ip_address address = make_ip_address(binding.address, ec);
+    return !ec && address.family == family ? std::optional{address} : std::nullopt;
 }
 
-inline std::string first_address_text(const network_interface &nic, bool ipv6)
-{
-    const ip_network *net = first_address(nic, ipv6 ? address_family::ipv6 : address_family::ipv4);
-    return net != nullptr ? format_ip_address(net->address) : std::string{};
-}
-
-inline std::string advertised_address(const interface_binding &binding, const announcing_link &link, bool ipv6)
+inline std::optional<ip_address> advertised_address(const interface_binding &binding, const announcing_link &link,
+                                                     address_family family)
 {
     if(link.nic == nullptr && !binding.address.empty())
-        return address_is_ipv6(binding.address) == ipv6 ? binding.address : std::string{};
-    if(link.nic == nullptr || (ipv6 && !link.ipv6_valid))
-        return {};
-    return first_address_text(*link.nic, ipv6);
+        return bound_address(binding, family);
+    if(link.nic == nullptr || (family == address_family::ipv6 && !link.ipv6_valid))
+        return std::nullopt;
+    const ip_network *net = first_address(*link.nic, family);
+    return net != nullptr ? std::optional{net->address} : std::nullopt;
 }
 
 // RFC 6762 §6.2: advertised addresses must be valid on the announcing link.
@@ -69,14 +64,12 @@ inline void resolve_advertised_addresses(const interface_binding &binding, const
     if(!info.auto_address)
         return;
 
-    for(bool ipv6 : {false, true})
+    for(const address_family family : {address_family::ipv4, address_family::ipv6})
     {
-        std::optional<std::string> &field = ipv6 ? info.address_ipv6 : info.address_ipv4;
-        if(field.has_value())
+        if(has_family(info.addresses, family))
             continue;
-        std::string address = advertised_address(binding, link, ipv6);
-        if(!address.empty())
-            field = std::move(address);
+        if(const std::optional<ip_address> address = advertised_address(binding, link, family))
+            info.addresses.push_back(*address);
     }
 }
 

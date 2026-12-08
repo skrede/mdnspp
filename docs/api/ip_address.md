@@ -110,9 +110,8 @@ silently stripped. The error code is chosen by the text alone: text with a colon
 `invalid_ipv6_address`, any other text `invalid_ipv4_address`.
 
 A leading zero in an IPv4 octet is rejected because readers disagree on it: `inet_aton` reads
-`010` as octal 8, the strict `inet_pton` form rejects it. Earlier versions of mdnspp read the
-configured `address_ipv4` text `192.168.001.010` as `192.168.1.10`; that text is now reported as
-an invalid IPv4 address and advertised in no record.
+`010` as octal 8, the strict `inet_pton` form rejects it. Earlier versions of mdnspp read a
+configured IPv4 address text `192.168.001.010` as `192.168.1.10`; `make_ip_address` rejects it.
 
 ```cpp
 std::error_code ec;

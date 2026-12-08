@@ -66,7 +66,7 @@ inline service_info make_service(std::string name)
     info.service_type = "_test._tcp.local.";
     info.hostname = "host.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.168.1.1";
+    info.addresses = {make_ip_address("192.168.1.1")};
     return info;
 }
 

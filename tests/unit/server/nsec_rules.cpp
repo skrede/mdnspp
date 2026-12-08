@@ -124,7 +124,7 @@ TEST_CASE("two absent types on one name yield one NSEC", "[server_nsec_rules]")
 TEST_CASE("a host without an address record sends no hostname NSEC", "[server_nsec_rules]")
 {
     service_info info = make_test_info();
-    info.address_ipv4 = std::nullopt;
+    info.addresses.clear();
     server_fixture f{std::move(info)};
 
     CHECK(nsecs_after(f, host_name, mx()).empty());

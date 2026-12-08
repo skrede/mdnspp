@@ -188,7 +188,7 @@ int main()
             .service_type = "_http._tcp.local.",
             .hostname     = "myhost.local.",
             .port         = 8080,
-            .address_ipv4 = "0.0.0.0",
+            .addresses    = {mdnspp::make_ip_address("0.0.0.0")},
         },
     };
 

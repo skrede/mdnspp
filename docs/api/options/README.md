@@ -58,7 +58,7 @@ Six options account for most real-world configuration; everything else in this d
 | [on_conflict](on_conflict_in_service_options.md) | Invoked when a name conflict is detected; returns the replacement name or `std::nullopt` to give up |
 | [on_query](on_query_in_service_options.md) | Fired each time the service receives an incoming query matching its records |
 | [on_tc_continuation](on_tc_continuation_in_service_options.md) | Fired when a TC continuation batch is processed |
-| [on_error](on_error_in_service_options.md) | Invoked on fire-and-forget send failures and address encoding errors |
+| [on_error](on_error_in_service_options.md) | Invoked on fire-and-forget send failures and other errors without a completion handler |
 | [announce_count](announce_count_in_service_options.md) | Number of unsolicited announcement packets sent after probing completes |
 | [announce_interval](announce_interval_in_service_options.md) | Delay between successive announcement packets |
 | [send_goodbye](send_goodbye_in_service_options.md) | Whether to send a goodbye packet (TTL=0) on graceful shutdown |

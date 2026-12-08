@@ -101,10 +101,10 @@ TEST_CASE("an external service's renaming update withdraws no address record",
           "[service_server][update][goodbye][host-ownership]")
 {
     service_info external = make_test_info();
-    external.address_ipv4 = std::nullopt;
+    external.addresses.clear();
     external.host_ownership = mdnspp::host_ownership::external;
     service_info renamed = renamed_info();
-    renamed.address_ipv4 = std::nullopt;
+    renamed.addresses.clear();
     renamed.host_ownership = mdnspp::host_ownership::external;
     server_fixture f{external};
     f.go_live();

@@ -42,8 +42,7 @@ inline service_info make_test_service()
     info.port = 8080;
     info.priority = 0;
     info.weight = 0;
-    info.address_ipv4 = "192.168.1.10";
-    info.address_ipv6 = std::nullopt;
+    info.addresses = {make_ip_address("192.168.1.10")};
     info.txt_records = {service_txt{"path", "/api"}, service_txt{"ver", std::nullopt}};
     return info;
 }
@@ -67,7 +66,7 @@ inline service_info make_test_info()
     info.port = 8080;
     info.priority = 0;
     info.weight = 0;
-    info.address_ipv4 = "192.168.1.10";
+    info.addresses = {make_ip_address("192.168.1.10")};
     info.txt_records = {service_txt{"path", "/api"}};
     return info;
 }

@@ -166,7 +166,7 @@ srv.update_service_info(mdnspp::service_info{
     .service_type = "_http._tcp.local.",
     .hostname     = "myhost.local.",
     .port         = 9090,  // port changed
-    .address_ipv4 = "192.168.1.69",
+    .addresses    = {mdnspp::make_ip_address("192.168.1.69")},
 });
 // Announcement is multicast automatically after the update executes on the event loop.
 ```
@@ -191,7 +191,7 @@ A query with a non-empty Authority section is a probe. Answering a probe by mult
 
 ### Error reporting
 
-Fire-and-forget send failures (probe, announce, response, goodbye sends) and address encoding errors are reported through the `service_options::on_error` field:
+Fire-and-forget send failures (probe, announce, response, goodbye sends) and the other failures listed below are reported through the `service_options::on_error` field:
 
 ```cpp
 mdnspp::service_options opts{
@@ -213,9 +213,8 @@ The handler receives the error code and a context string identifying the failure
 | `"record too large to send"` | a record that cannot fit a packet of at most 9000 bytes including the IP and UDP headers; the record is left out (`std::errc::message_size`), once per response |
 | `"goodbye send"` | sending the goodbye on `stop()` |
 | `"receive"` | the receive loop |
-| `"interface enumeration"` | enumerating interfaces to resolve `auto_address` fields; the addresses stay unresolved |
+| `"interface enumeration"` | enumerating interfaces to resolve the families `auto_address` asks for; the addresses stay unresolved |
 | `"egress interface lookup"` | opening, connecting or reading the local address of the throwaway socket that finds the interface an unbound server sends on, for example `network_unreachable` on a host with no route to the group; the addresses stay unresolved |
-| `"invalid IPv4 address: <address>"`, `"invalid IPv6 address: <address>"` | an address in `service_info` that cannot be encoded (`mdns_error::invalid_ipv4_address` / `invalid_ipv6_address`); checked before every announcement |
 
 ### Accessors
 
@@ -275,8 +274,7 @@ struct service_info {
     uint16_t                   port{0};
     uint16_t                   priority{0};    // SRV priority (lower = preferred)
     uint16_t                   weight{0};      // SRV weight (load balancing)
-    std::optional<std::string> address_ipv4;   // e.g. "192.168.1.10"
-    std::optional<std::string> address_ipv6;   // e.g. "fe80::1"
+    std::vector<ip_address>    addresses;      // both families, e.g. {make_ip_address("192.168.1.10")}
     std::vector<service_txt>   txt_records;    // RFC 6763 key/value entries
     std::vector<std::string>   subtypes;       // e.g. {"_printer"} for subtype enumeration
     bool                       auto_address{false}; // set by make() for an owned host; see service_info docs
@@ -286,7 +284,7 @@ struct service_info {
 
 Defined in `<mdnspp/service_info.h>`; full reference in [service_info](service_info.md). Describes the service to announce. The `subtypes` field lists DNS-SD subtype labels (RFC 6763 section 7.1) for subtype-filtered discovery and optional subtype announcement (see `service_options::announce_subtypes`).
 
-The validated factory `service_info::make()` derives `service_name`, `service_type`, and `hostname` from an instance label and a service type, and chooses the host ownership. Given a `hostname` option it returns an `owned` host and sets `auto_address`: the server then resolves the unset `address_ipv4` / `address_ipv6` fields from the announcing interface at `async_start` and after every `update_service_info()` (RFC 6762 section 6.2; see [service_info](service_info.md)). Without a `hostname` option the host is `external`: the service publishes PTR, SRV and TXT only and the OS responder publishes the host's addresses:
+The validated factory `service_info::make()` derives `service_name`, `service_type`, and `hostname` from an instance label and a service type, and chooses the host ownership. Given a `hostname` option it returns an `owned` host and sets `auto_address`: the server then resolves each address family missing from `addresses` from the announcing interface at `async_start` and after every `update_service_info()` (RFC 6762 section 6.2; see [service_info](service_info.md)). Without a `hostname` option the host is `external`: the service publishes PTR, SRV and TXT only and the OS responder publishes the host's addresses:
 
 ```cpp
 auto info = mdnspp::service_info::make("MyApp", "_http._tcp", 8080);
@@ -300,7 +298,7 @@ mdnspp::service_info info{
     .service_type = "_http._tcp.local.",
     .hostname     = "myhost.local.",
     .port         = 8080,
-    .address_ipv4 = "192.168.1.10",
+    .addresses    = {mdnspp::make_ip_address("192.168.1.10")},
     .txt_records  = {{"path", "/index.html"}},
     .subtypes     = {"_printer"},
 };
@@ -351,7 +349,7 @@ int main()
         .service_type = "_http._tcp.local.",
         .hostname     = "myhost.local.",
         .port         = 8080,
-        .address_ipv4 = "192.168.1.69",
+        .addresses    = {mdnspp::make_ip_address("192.168.1.69")},
         .txt_records  = {{"path", "/index.html"}},
     };
 

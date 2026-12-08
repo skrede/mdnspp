@@ -23,7 +23,7 @@ service_info same_instance_other_host()
 {
     service_info other = make_test_info();
     other.hostname = "other.local.";
-    other.address_ipv4 = "10.0.0.1";
+    other.addresses = {make_ip_address("10.0.0.1")};
     other.port = 9090;
     return other;
 }
@@ -32,7 +32,7 @@ service_info other_instance_same_host(const char *address)
 {
     service_info other = make_test_info();
     other.service_name = "Other._http._tcp.local.";
-    other.address_ipv4 = address;
+    other.addresses = {make_ip_address(address)};
     return other;
 }
 

@@ -26,14 +26,14 @@ service_info printer_info()
 service_info dual_stack_info()
 {
     service_info info = make_test_info();
-    info.address_ipv6 = "fe80::1";
+    info.addresses.push_back(make_ip_address("fe80::1"));
     return info;
 }
 
 service_info external_host_info()
 {
     service_info info = make_test_info();
-    info.address_ipv4 = std::nullopt;
+    info.addresses.clear();
     info.host_ownership = mdnspp::host_ownership::external;
     return info;
 }
@@ -113,7 +113,7 @@ TEST_CASE("flipping an owned host to external withdraws its addresses without pr
     f.go_live();
     f.clear_sent();
     service_info external = external_host_info();
-    external.address_ipv6 = std::nullopt;
+    external.addresses.clear();
 
     f.update(std::move(external));
 

@@ -8,6 +8,7 @@
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/service_names.h"
+#include "mdnspp/detail/ip_address_ops.h"
 
 #include <string>
 #include <vector>
@@ -15,7 +16,6 @@
 #include <utility>
 #include <optional>
 #include <string_view>
-#include <system_error>
 
 namespace mdnspp {
 
@@ -24,8 +24,7 @@ struct service_make_options
     std::optional<std::string> hostname{};
     uint16_t priority{0};
     uint16_t weight{0};
-    std::optional<std::string> address_ipv4{};
-    std::optional<std::string> address_ipv6{};
+    std::vector<ip_address> addresses{};
     bool advertise_addresses{true};
     std::vector<service_txt> txt_records{};
     std::vector<std::string> subtypes{};
@@ -45,8 +44,7 @@ struct service_info
     uint16_t port{0};
     uint16_t priority{0};
     uint16_t weight{0};
-    std::optional<std::string> address_ipv4; // e.g. "192.168.1.10"
-    std::optional<std::string> address_ipv6; // e.g. "fe80::1"
+    std::vector<ip_address> addresses;
     std::vector<service_txt> txt_records;
     std::vector<std::string> subtypes;
     bool auto_address{false};
@@ -64,19 +62,6 @@ inline bool owns_host(const service_info &info) noexcept
     return info.host_ownership == host_ownership::owned;
 }
 
-inline std::vector<ip_address> host_addresses(const service_info &info)
-{
-    std::vector<ip_address> addresses;
-    for(std::error_code ec; const address_family family : {address_family::ipv4, address_family::ipv6})
-    {
-        const std::optional<std::string> &text = family == address_family::ipv4 ? info.address_ipv4 : info.address_ipv6;
-        const ip_address address = text.has_value() ? make_ip_address(*text, ec) : ip_address{};
-        if(text.has_value() && !ec && address.family == family)
-            addresses.push_back(address);
-    }
-    return addresses;
-}
-
 inline void apply_make_options(service_info &info, service_make_options &&opts, bool hostname_given)
 {
     info.priority = opts.priority;
@@ -86,10 +71,10 @@ inline void apply_make_options(service_info &info, service_make_options &&opts, 
     info.host_ownership = hostname_given ? host_ownership::owned : host_ownership::external;
     if(!hostname_given || !opts.advertise_addresses)
         return;
-    info.address_ipv4 = std::move(opts.address_ipv4);
-    info.address_ipv6 = std::move(opts.address_ipv6);
-    // Auto-detection fills only the fields the caller left unset.
-    info.auto_address = !(info.address_ipv4.has_value() && info.address_ipv6.has_value());
+    info.addresses = std::move(opts.addresses);
+    // Auto-detection fills only the families the caller left out.
+    info.auto_address = !has_family(info.addresses, address_family::ipv4)
+                        || !has_family(info.addresses, address_family::ipv6);
 }
 
 }

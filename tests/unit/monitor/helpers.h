@@ -49,7 +49,7 @@ inline std::vector<std::byte> make_ptr_packet(const std::string &service_type,
     info.service_name = instance_name;
     info.hostname     = hostname;
     info.port         = 8080;
-    info.address_ipv4 = ipv4;
+    info.addresses    = {mdnspp::make_ip_address(ipv4)};
     return mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::ptr, make_uniform_opts(ttl));
 }
 
@@ -63,7 +63,7 @@ inline std::vector<std::byte> make_srv_packet(const std::string &instance_name,
     info.service_name = instance_name;
     info.hostname     = hostname;
     info.port         = port;
-    info.address_ipv4 = "1.2.3.4";
+    info.addresses    = {mdnspp::make_ip_address("1.2.3.4")};
     return mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::srv, make_uniform_opts(ttl));
 }
 
@@ -78,7 +78,7 @@ inline std::vector<std::byte> make_a_packet(const std::string &service_type,
     info.service_name = instance_name;
     info.hostname     = hostname;
     info.port         = 8080;
-    info.address_ipv4 = ipv4;
+    info.addresses    = {mdnspp::make_ip_address(ipv4)};
     return mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::a, make_uniform_opts(ttl));
 }
 

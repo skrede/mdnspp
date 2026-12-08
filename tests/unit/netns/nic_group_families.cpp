@@ -26,8 +26,12 @@ mdnspp::service_info link_service(const std::string &name, const std::string &v4
     mdnspp::service_info info = attribution_service();
     info.service_name = name + "._http._tcp.local.";
     info.hostname = name + ".local.";
-    info.address_ipv4 = v4;
-    info.address_ipv6 = v6;
+    info.addresses.clear();
+    for(const std::string &text : {v4, v6})
+    {
+        if(!text.empty())
+            info.addresses.push_back(mdnspp::make_ip_address(text));
+    }
     return info;
 }
 

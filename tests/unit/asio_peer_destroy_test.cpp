@@ -25,7 +25,7 @@ mdnspp::service_info destroy_test_info()
     info.service_type = "_http._tcp.local.";
     info.hostname = "destroyhost.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.168.1.10";
+    info.addresses = {mdnspp::make_ip_address("192.168.1.10")};
     return info;
 }
 

@@ -35,8 +35,11 @@ struct raw_service
 inline std::vector<std::byte> response_for(const raw_service &svc, dns_type qtype)
 {
     service_info info = make_service("svc._test._tcp.local.");
-    info.address_ipv4 = svc.ipv4;
-    info.address_ipv6 = svc.ipv6;
+    info.addresses.clear();
+    if(svc.ipv4.has_value())
+        info.addresses.push_back(make_ip_address(*svc.ipv4));
+    if(svc.ipv6.has_value())
+        info.addresses.push_back(make_ip_address(*svc.ipv6));
     info.priority = svc.priority;
     info.weight = svc.weight;
     service_options opts;

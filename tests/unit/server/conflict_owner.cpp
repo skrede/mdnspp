@@ -60,7 +60,7 @@ service_info peer_probing_our_host(const char *address)
 {
     service_info other = make_test_info();
     other.service_name = "Other._http._tcp.local.";
-    other.address_ipv4 = address;
+    other.addresses = {make_ip_address(address)};
     return other;
 }
 
@@ -109,7 +109,7 @@ TEST_CASE("an instance and hostname conflict in one packet reports the instance 
     server_fixture f{make_test_info(), renaming_by_owner(log, std::nullopt, std::nullopt)};
     service_info other = make_test_info();
     other.port = 9999;
-    other.address_ipv4 = "10.0.0.7";
+    other.addresses = {make_ip_address("10.0.0.7")};
     f.enqueue(build_dns_response(other, dns_type::any, service_options{}));
 
     f.start();

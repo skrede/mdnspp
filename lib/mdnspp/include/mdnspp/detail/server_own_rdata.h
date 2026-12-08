@@ -27,7 +27,7 @@ inline own_rdata encode_own_rdata(const service_info &info)
 {
     own_rdata ours{encode_txt_records(info.txt_records), {}};
     if(owns_host(info))
-        ours.addresses = host_addresses(info);
+        ours.addresses = info.addresses;
     return ours;
 }
 

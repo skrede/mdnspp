@@ -18,8 +18,7 @@ mdnspp::service_info make_info(uint16_t port)
         .service_type = "_http._tcp.local.",
         .hostname = "myhost.local.",
         .port = port,
-        .address_ipv4 = "192.168.1.69",
-        .address_ipv6 = {},
+        .addresses = {mdnspp::make_ip_address("192.168.1.69")},
         .txt_records = {{"path", "/spandex.html"}},
         .subtypes = {},
     };

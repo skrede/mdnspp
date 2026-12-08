@@ -124,7 +124,7 @@ struct standalone_owner
         service_info info = make_service(std::move(instance));
         info.hostname = std::move(host);
         info.port = 9090;
-        info.address_ipv4 = "192.168.1.9";
+        info.addresses = {make_ip_address("192.168.1.9")};
         return info;
     }
 

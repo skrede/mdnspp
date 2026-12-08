@@ -24,7 +24,7 @@ inline service_info make_large_txt_service(std::size_t txt_bytes)
 inline service_info make_dual_stack_service()
 {
     service_info info = make_test_info();
-    info.address_ipv6 = "2001:db8::10";
+    info.addresses.push_back(make_ip_address("2001:db8::10"));
     return info;
 }
 

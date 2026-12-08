@@ -70,7 +70,7 @@ struct service_options
 | `on_conflict` | `conflict_callback` | `{}` (none) | RFC 6762 §8.1, §9 | Called when a name conflict is detected during probing. See [conflict_callback](#conflict_callback) for signature and parameters. |
 | `on_query` | `move_only_function<void(const endpoint&, dns_type, response_mode)>` | `{}` (none) | RFC 6762 §5.4 | Called once per answered query, including a truncated query sequence when it is answered. |
 | `on_tc_continuation` | `move_only_function<void(const endpoint&, std::size_t)>` | `{}` (none) | RFC 6762 §6 | Fired once, just before `on_query`, for a truncated query sequence in which a question matched a record of this server. Reports the sender endpoint and the number of packets after the first. |
-| `on_error` | `move_only_function<void(std::error_code, std::string_view)>` | `{}` (none) | -- | Called on fire-and-forget send failures and address encoding errors. Receives the `std::error_code` and a context string identifying the failure site. |
+| `on_error` | `move_only_function<void(std::error_code, std::string_view)>` | `{}` (none) | -- | Called on fire-and-forget send failures and other errors without a completion handler. Receives the `std::error_code` and a context string identifying the failure site. |
 | `announce_count` | `uint8_t` | `2` | RFC 6762 §8.3 | Number of announcement packets sent after probing completes. Also controls the number of announcements sent by `update_service_info()`. |
 | `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Interval between consecutive announcement packets. |
 | `send_goodbye` | `bool` | `true` | RFC 6762 §10.1 | Whether to send a goodbye packet (TTL=0) on `stop()`. |
@@ -347,7 +347,7 @@ mdnspp::service_info info{
     .service_type = "_http._tcp.local.",
     .hostname     = "myhost.local.",
     .port         = 8080,
-    .address_ipv4 = "192.168.1.10",
+    .addresses    = {mdnspp::make_ip_address("192.168.1.10")},
 };
 
 mdnspp::service_options opts;

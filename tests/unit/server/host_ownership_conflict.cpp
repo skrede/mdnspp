@@ -28,8 +28,7 @@ service_info peer_on_our_host()
     service_info other = make_test_info();
     other.service_name = "Other._http._tcp.local.";
     other.txt_records = {service_txt{"path", "/zzz"}};
-    other.address_ipv4 = "10.0.0.7";
-    other.address_ipv6 = "2001:db8::7";
+    other.addresses = {make_ip_address("10.0.0.7"), make_ip_address("2001:db8::7")};
     return other;
 }
 
@@ -37,7 +36,7 @@ service_info peer_on_our_host()
 std::vector<std::byte> peer_winning_probe()
 {
     service_info other = peer_on_our_host();
-    other.address_ipv4.reset();
+    other.addresses = {make_ip_address("2001:db8::7")};
     return build_probe_query(other);
 }
 

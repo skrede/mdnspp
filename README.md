@@ -111,8 +111,8 @@ Service is live
 ```
 
 Every field can also be specified explicitly with an aggregate-initialized
-`service_info`; addresses are then announced exactly as given (unset fields
-are omitted):
+`service_info`; addresses are then announced exactly as given (a family
+without an address is omitted):
 
 ```cpp
 mdnspp::service_info info{
@@ -120,7 +120,7 @@ mdnspp::service_info info{
     .service_type = "_http._tcp.local.",
     .hostname     = "myhost.local.",
     .port         = 8080,
-    .address_ipv4 = "192.168.1.69",
+    .addresses    = {mdnspp::make_ip_address("192.168.1.69")},
     .txt_records  = {{"path", "/index.html"}},
 };
 ```

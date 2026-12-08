@@ -39,7 +39,7 @@ inline service_info make_service(std::string_view name, std::string_view type, s
     info.service_type = std::string(type);
     info.hostname = std::string(host);
     info.port = port;
-    info.address_ipv4 = "192.168.1.1";
+    info.addresses = {make_ip_address("192.168.1.1")};
     return info;
 }
 

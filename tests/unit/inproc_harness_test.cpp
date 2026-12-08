@@ -26,7 +26,7 @@ mdnspp::service_info harness_service()
     info.service_type = "_http._tcp.local.";
     info.hostname = "harness.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.168.1.1";
+    info.addresses = {mdnspp::make_ip_address("192.168.1.1")};
     return info;
 }
 

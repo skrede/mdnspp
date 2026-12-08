@@ -88,8 +88,7 @@ TEST_CASE("record_matches_ours and record_conflicts_ours", "[server_known_answer
 TEST_CASE("record_matches_ours compares addresses by their wire bytes", "[server_known_answer]")
 {
     auto info = make_test_info();
-    info.address_ipv4 = "192.168.1.10";
-    info.address_ipv6 = "2001:DB8::1";
+    info.addresses = {make_ip_address("192.168.1.10"), make_ip_address("2001:DB8::1")};
     record_aaaa same;
     same.name = "myhost.local.";
     same.address_string = "2001:db8::1";

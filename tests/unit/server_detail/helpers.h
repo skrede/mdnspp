@@ -33,8 +33,7 @@ inline service_info make_test_info()
     info.service_type = "_http._tcp.local.";
     info.hostname = "myhost.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.168.1.10";
-    info.address_ipv6 = std::nullopt;
+    info.addresses = {make_ip_address("192.168.1.10")};
     return info;
 }
 

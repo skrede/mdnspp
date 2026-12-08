@@ -27,7 +27,7 @@ mdnspp::service_info probe_info()
     info.service_type = "_http._tcp.local.";
     info.hostname = "host-a.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.168.1.1";
+    info.addresses = {mdnspp::make_ip_address("192.168.1.1")};
     return info;
 }
 

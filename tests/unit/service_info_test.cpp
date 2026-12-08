@@ -24,8 +24,7 @@ static service_info filled_service_info()
     info.port = 8080;
     info.priority = 0;
     info.weight = 0;
-    info.address_ipv4 = "192.168.1.10";
-    info.address_ipv6 = std::nullopt;
+    info.addresses = {make_ip_address("192.168.1.10")};
     info.txt_records = {service_txt{"path", "/api"}};
     return info;
 }
@@ -40,9 +39,7 @@ TEST_CASE("service_info struct has all required fields", "[service_info]")
     REQUIRE(info.port == 8080);
     REQUIRE(info.priority == 0);
     REQUIRE(info.weight == 0);
-    REQUIRE(info.address_ipv4.has_value());
-    REQUIRE(*info.address_ipv4 == "192.168.1.10");
-    REQUIRE_FALSE(info.address_ipv6.has_value());
+    REQUIRE(info.addresses == std::vector{make_ip_address("192.168.1.10")});
     REQUIRE(info.txt_records.size() == 1);
     REQUIRE(info.txt_records[0].key == "path");
     REQUIRE(info.txt_records[0].value.has_value());

@@ -75,7 +75,7 @@ static void check_empty_txt_answer()
 
 SCENARIO("build_answer_packets produces valid AAAA response", "[build_answer_packets][AAAA]")
 {
-    GIVEN("a service_info with address_ipv6 = \"::1\"")
+    GIVEN("a service_info with the IPv6 address ::1")
     {
         auto info = make_test_service_v46();
 
@@ -94,10 +94,10 @@ SCENARIO("build_answer_packets produces valid AAAA response", "[build_answer_pac
 
 SCENARIO("build_answer_packets returns empty for AAAA when no IPv6 address", "[build_answer_packets][AAAA][no-ipv6]")
 {
-    GIVEN("a service_info without address_ipv6")
+    GIVEN("a service_info without an IPv6 address")
     {
         auto info = make_test_service_v46();
-        info.address_ipv6 = std::nullopt;
+        info.addresses = {mdnspp::make_ip_address("192.168.1.10")};
 
         WHEN("build_answer_packets is called with qtype=28 (AAAA)")
         {
@@ -175,13 +175,13 @@ SCENARIO("build_answer_packets PTR includes AAAA additional when service has IPv
     }
 }
 
-SCENARIO("build_answer_packets ANY omits A record for invalid IPv4 address",
+SCENARIO("build_answer_packets ANY omits the A record for a host without an IPv4 address",
          "[build_answer_packets][error_handling][ipv4]")
 {
-    GIVEN("a service_info with an invalid IPv4 address and valid IPv6 address")
+    GIVEN("a service_info with only an IPv6 address")
     {
         auto info = make_test_service_v46();
-        info.address_ipv4 = "999.1.2.3";
+        info.addresses = {mdnspp::make_ip_address("::1")};
 
         WHEN("build_answer_packets is called with qtype=ANY")
         {

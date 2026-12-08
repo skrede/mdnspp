@@ -2,6 +2,7 @@
 #include "response_helpers.h"
 
 #include "mdnspp/ip_address.h"
+#include "mdnspp/mdns_error.h"
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
@@ -23,6 +24,7 @@
 #include <iterator>
 #include <algorithm>
 #include <string_view>
+#include <system_error>
 #include <initializer_list>
 
 namespace {
@@ -91,11 +93,10 @@ TEST_CASE("address records keep an IPv6-first input order", "[server][addresses]
     CHECK(records[1].rtype == dns_type::a);
 }
 
-TEST_CASE("an address record from a list equals the one a configured address text produces", "[server][addresses]")
+TEST_CASE("an address record from a list equals the one a configured address produces", "[server][addresses]")
 {
     service_info info = make_test_info();
-    info.address_ipv4 = "192.0.2.10";
-    info.address_ipv6 = "2001:db8::1";
+    info.addresses = addresses_of({"192.0.2.10", "2001:db8::1"});
     const service_options opts = distinct_address_ttls();
 
     std::vector<server_record> listed;
@@ -104,20 +105,20 @@ TEST_CASE("an address record from a list equals the one a configured address tex
     CHECK(address_records_of(service_records(info, opts)) == listed);
 }
 
-TEST_CASE("a configured address text that does not parse is advertised in no record", "[server][addresses]")
+TEST_CASE("an address text that does not parse is rejected before it can be configured", "[server][addresses]")
 {
-    service_info info = make_test_info();
-    info.address_ipv4 = "192.0.2.256";
-    info.address_ipv6 = "fe80::1%1";
-
-    CHECK(address_records_of(service_records(info, service_options{})).empty());
+    std::error_code ec;
+    make_ip_address("192.0.2.256", ec);
+    CHECK(ec == make_error_code(mdns_error::invalid_ipv4_address));
+    make_ip_address("fe80::1%1", ec);
+    CHECK(ec == make_error_code(mdns_error::invalid_ipv6_address));
 }
 
-TEST_CASE("a service with one configured IPv4 text answers an A query with exactly that address",
+TEST_CASE("a service with one configured IPv4 address answers an A query with exactly that address",
           "[server][addresses]")
 {
     service_info info = make_test_info();
-    info.address_ipv4 = "192.0.2.10";
+    info.addresses = addresses_of({"192.0.2.10"});
     answer_plan plan;
     plan.a = true;
 
@@ -162,11 +163,11 @@ TEST_CASE("a probe proposes one address record per address", "[server][addresses
     CHECK(proposed[1].owner == owner);
 }
 
-TEST_CASE("the hostname plan and query matching see a family only when an address of it parses",
+TEST_CASE("the hostname plan and query matching see a family only when the host holds an address of it",
           "[server][addresses]")
 {
     service_info info = make_test_info();
-    info.address_ipv6 = "2001:db8::1";
+    info.addresses.push_back(make_ip_address("2001:db8::1"));
     const auto planned = [&info](dns_type qtype)
     {
         answer_plan plan;
@@ -176,8 +177,7 @@ TEST_CASE("the hostname plan and query matching see a family only when an addres
     CHECK((planned(dns_type::any).a && planned(dns_type::any).aaaa));
     CHECK((has_record_type(dns_type::a, info) && has_record_type(dns_type::aaaa, info)));
 
-    info.address_ipv4.reset();
-    info.address_ipv6.reset();
+    info.addresses.clear();
     CHECK_FALSE((planned(dns_type::any).a || planned(dns_type::any).aaaa));
     CHECK(planned(dns_type::a).nsec_hostname);
     CHECK_FALSE((has_record_type(dns_type::a, info) || has_record_type(dns_type::aaaa, info)));

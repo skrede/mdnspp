@@ -3,12 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <string>
-#include <vector>
 #include <cstddef>
-#include <utility>
-#include <algorithm>
-#include <string_view>
 #include <system_error>
 
 namespace {
@@ -33,18 +28,6 @@ void check_announcements(server_fixture &f)
         REQUIRE(flags_of(f.sent()[i]) == 0x8400);
         REQUIRE(f.sent()[i].dest == mdns_group());
     }
-}
-
-service_options recording_errors(std::vector<std::error_code> &codes, std::vector<std::string> &msgs)
-{
-    service_options opts;
-    opts.respond_to_meta_queries = false;
-    opts.on_error = [&codes, &msgs](std::error_code ec, std::string_view msg)
-    {
-        codes.push_back(ec);
-        msgs.push_back(std::string(msg));
-    };
-    return opts;
 }
 
 }
@@ -73,23 +56,17 @@ SCENARIO("announcement burst sends announce_count announcements", "[service_serv
     }
 }
 
-SCENARIO("Server invokes on_error with invalid_ipv4_address when address encoding fails",
+SCENARIO("an invalid IPv4 address text is reported by make_ip_address before it reaches a server",
          "[service_server][on_error][address_encoding]")
 {
-    GIVEN("a service_server with an invalid IPv4 address and an on_error handler")
+    GIVEN("the IPv4 address text 999.1.2.3")
     {
-        std::vector<std::error_code> error_codes;
-        std::vector<std::string> error_msgs;
-        service_info info = make_test_info();
-        info.address_ipv4 = "999.1.2.3";
-        server_fixture f{std::move(info), recording_errors(error_codes, error_msgs)};
-        f.go_live();
+        std::error_code ec;
+        make_ip_address("999.1.2.3", ec);
 
-        THEN("on_error was invoked at least once with invalid_ipv4_address")
+        THEN("make_ip_address reports invalid_ipv4_address")
         {
-            REQUIRE_FALSE(error_codes.empty());
-            auto expected = make_error_code(mdnspp::mdns_error::invalid_ipv4_address);
-            REQUIRE(std::ranges::find(error_codes, expected) != error_codes.end());
+            REQUIRE(ec == make_error_code(mdnspp::mdns_error::invalid_ipv4_address));
         }
     }
 }

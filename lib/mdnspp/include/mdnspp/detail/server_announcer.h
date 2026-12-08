@@ -99,7 +99,6 @@ private:
 
     void send_announcement()
     {
-        m_ctx.validate_addresses();
         const std::vector<server_record> records = announcement_records(m_ctx.info, m_ctx.opts);
         const packed_response burst = pack_burst(records, {}, response_header_options{});
         m_multicast.send_burst(burst, "announcement send");

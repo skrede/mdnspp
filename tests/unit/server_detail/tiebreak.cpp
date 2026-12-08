@@ -45,7 +45,7 @@ mdnspp::service_info tiebreak_info(uint16_t port, std::string_view host = "host-
     info.service_type = "_http._tcp.local.";
     info.hostname = std::string(host);
     info.port = port;
-    info.address_ipv4 = "192.168.1.1";
+    info.addresses = {mdnspp::make_ip_address("192.168.1.1")};
     return info;
 }
 

@@ -38,7 +38,7 @@ std::vector<std::byte> withdrawn_port_response()
 std::vector<std::byte> withdrawn_address_response()
 {
     service_info other = make_test_info();
-    other.address_ipv4 = "10.0.0.7";
+    other.addresses = {make_ip_address("10.0.0.7")};
     return build_dns_response(other, dns_type::a, withdrawing_options());
 }
 

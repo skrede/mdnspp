@@ -34,7 +34,7 @@ inline mdnspp::service_info make_tsan_info(std::string_view instance)
     info.service_type = "_http._tcp.local.";
     info.hostname = std::string(instance) + "-host.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.168.1.10";
+    info.addresses = {mdnspp::make_ip_address("192.168.1.10")};
     return info;
 }
 

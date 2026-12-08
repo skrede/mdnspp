@@ -52,10 +52,7 @@ void enqueue_response_then_probe(server_fixture &f, const service_info &theirs)
 service_info with_address(const std::string &spelling)
 {
     auto info = make_test_info();
-    if(spelling.find(':') != std::string::npos)
-        info.address_ipv6 = spelling;
-    else
-        info.address_ipv4 = spelling;
+    info.addresses.push_back(make_ip_address(spelling));
     return info;
 }
 
@@ -74,7 +71,7 @@ std::vector<std::vector<service_txt>> unusual_txt()
 TEST_CASE("a looped-back announcement of a non-canonical own address is not a conflict",
           "[service_server][conflict]")
 {
-    const auto spelling = GENERATE(as<std::string>{}, "192.168.001.010", "2001:DB8::1", "2001:0db8::1",
+    const auto spelling = GENERATE(as<std::string>{}, "2001:DB8::1", "2001:0db8::1",
                                    "fe80:0:0:0:0:0:0:1", "::ffff:192.0.2.1");
     check_own_announcement_ignored(with_address(spelling));
 }

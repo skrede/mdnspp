@@ -4,11 +4,11 @@
 |---|---|
 | **Type** | `move_only_function<void(std::error_code ec, std::string_view context)>` |
 | **Default** | `{}` (empty — errors are silently ignored) |
-| **One-liner** | Invoked on fire-and-forget send failures and address encoding errors. |
+| **One-liner** | Invoked on fire-and-forget send failures and other errors without a completion handler. |
 
 ## What
 
-`on_error` receives errors from operations that have no completion handler of their own: probe, announcement, response, and goodbye sends, fatal receive-loop errors, and invalid `service_info` address fields detected when building responses.
+`on_error` receives errors from operations that have no completion handler of their own: probe, announcement, response, and goodbye sends, fatal receive-loop errors, and the interface lookups that resolve `auto_address`. An invalid address is not among them: address text is converted by `make_ip_address`, which reports the failure to its caller before a `service_info` holds the address.
 
 Signature:
 
@@ -17,8 +17,7 @@ void on_error(
     std::error_code  ec,       // the failure
     std::string_view context   // the failure site, e.g. "probe send",
                                // "announcement send", "response send",
-                               // "goodbye send", "receive",
-                               // "invalid IPv4 address: <addr>"
+                               // "goodbye send", "receive"
 );
 ```
 
@@ -26,7 +25,7 @@ The same `error_handler` shape appears on the consumer side as `monitor_options:
 
 ## Why
 
-Set `on_error` in any deployment where a silently mute server is unacceptable. A server whose sends consistently fail (interface down, firewall, invalid address in `service_info`) continues running — probing and timers proceed — but announces nothing; `on_error` is the only place this surfaces.
+Set `on_error` in any deployment where a silently mute server is unacceptable. A server whose sends consistently fail (interface down, firewall, no route to the group) continues running — probing and timers proceed — but announces nothing; `on_error` is the only place this surfaces.
 
 ## Danger
 

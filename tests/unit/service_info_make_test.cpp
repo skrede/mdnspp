@@ -124,19 +124,17 @@ TEST_CASE("make enables auto_address only for unset address fields", "[service_i
     auto both_unset = service_info::make("A", "_http._tcp", 80, {.hostname = "h"});
     REQUIRE(both_unset.has_value());
     REQUIRE(both_unset->auto_address);
-    REQUIRE_FALSE(both_unset->address_ipv4.has_value());
-    REQUIRE_FALSE(both_unset->address_ipv6.has_value());
+    REQUIRE(both_unset->addresses.empty());
 
     auto ipv4_set = service_info::make("A", "_http._tcp", 80,
-                                       {.hostname = "h", .address_ipv4 = "192.168.1.10"});
+                                       {.hostname = "h", .addresses = {make_ip_address("192.168.1.10")}});
     REQUIRE(ipv4_set.has_value());
     REQUIRE(ipv4_set->auto_address); // IPv6 is still auto-detected
-    REQUIRE(ipv4_set->address_ipv4 == "192.168.1.10");
+    REQUIRE(ipv4_set->addresses == std::vector{make_ip_address("192.168.1.10")});
 
     auto both_set = service_info::make("A", "_http._tcp", 80,
                                        {.hostname = "h",
-                                        .address_ipv4 = "192.168.1.10",
-                                        .address_ipv6 = "fe80::1"});
+                                        .addresses = {make_ip_address("192.168.1.10"), make_ip_address("fe80::1")}});
     REQUIRE(both_set.has_value());
     REQUIRE_FALSE(both_set->auto_address);
 }
@@ -145,12 +143,10 @@ TEST_CASE("make with advertise_addresses false clears addresses and disables aut
 {
     auto info = service_info::make("A", "_http._tcp", 80,
                                    {.hostname = "h",
-                                    .address_ipv4 = "192.168.1.10",
-                                    .address_ipv6 = "fe80::1",
+                                    .addresses = {make_ip_address("192.168.1.10"), make_ip_address("fe80::1")},
                                     .advertise_addresses = false});
     REQUIRE(info.has_value());
-    REQUIRE_FALSE(info->address_ipv4.has_value());
-    REQUIRE_FALSE(info->address_ipv6.has_value());
+    REQUIRE(info->addresses.empty());
     REQUIRE_FALSE(info->auto_address);
 }
 
@@ -177,8 +173,7 @@ TEST_CASE("aggregate-built service_info keeps auto_address disabled", "[service_
         .service_type = "_http._tcp.local.",
         .hostname = "myhost.local.",
         .port = 8080,
-        .address_ipv4 = {},
-        .address_ipv6 = {},
+        .addresses = {},
         .txt_records = {},
         .subtypes = {},
     };

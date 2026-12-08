@@ -165,7 +165,7 @@ mdnspp::service_info info{
     .service_type = "_http._tcp.local.",
     .hostname     = "myhost.local.",
     .port         = 8080,
-    .address_ipv4 = "127.0.0.1",
+    .addresses    = {mdnspp::make_ip_address("127.0.0.1")},
 };
 
 mdnspp::basic_service_server<mdnspp::inproc_policy>  srv{executor, info};

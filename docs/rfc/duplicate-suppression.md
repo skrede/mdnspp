@@ -27,7 +27,7 @@ int main()
         .service_type = "_http._tcp.local.",
         .hostname     = "printer.local.",
         .port         = 631,
-        .address_ipv4 = "192.168.1.50",
+        .addresses    = {mdnspp::make_ip_address("192.168.1.50")},
     };
 
     // Duplicate suppression monitors multicast during the response delay.

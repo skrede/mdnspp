@@ -11,7 +11,7 @@ namespace {
 service_info external_info()
 {
     service_info info = make_test_info();
-    info.address_ipv6 = "fe80::1";
+    info.addresses.push_back(make_ip_address("fe80::1"));
     info.host_ownership = mdnspp::host_ownership::external;
     return info;
 }
@@ -81,7 +81,7 @@ TEST_CASE("an external host's stop goodbye withdraws no address record", "[servi
 TEST_CASE("an owned host still announces its address record", "[service_server][ownership]")
 {
     service_info info = make_test_info();
-    info.address_ipv6 = "fe80::1";
+    info.addresses.push_back(make_ip_address("fe80::1"));
     server_fixture f{std::move(info)};
     f.go_live();
 

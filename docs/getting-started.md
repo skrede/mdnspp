@@ -147,11 +147,11 @@ RFC 1035 §5.1, appends `".local."` to a bare type, derives the hostname from
 the OS host name, and marks the host `external`: the service publishes PTR,
 SRV and TXT, and the operating system's responder publishes the A/AAAA records
 of that host name. Passing an explicit `hostname` makes the host `owned`, and
-its unset A/AAAA addresses are then resolved from the announcing interface at
+the address families it lacks are then resolved from the announcing interface at
 `async_start` (RFC 6762 §6.2). Every field can
 instead be specified explicitly with an aggregate-initialized `service_info`
 using designated initializers — addresses are then announced exactly as
-given, and unset fields are omitted (see
+given, and a family without an address is omitted (see
 [service_info](api/service_info.md)). The server probes for name uniqueness,
 announces, and then responds to mDNS queries. `async_start` takes two handlers: `on_ready` fires once with the
 startup outcome (`std::error_code{}` when live, `mdns_error::probe_conflict`

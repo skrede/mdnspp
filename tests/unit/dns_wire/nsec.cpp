@@ -13,10 +13,10 @@ using mdnspp::detail::nsec_owner;
 
 static void check_hostname_ipv4_only()
 {
-    GIVEN("a service_info with only address_ipv4 set")
+    GIVEN("a service_info with only an IPv4 address")
     {
         auto info = make_test_service_v46();
-        info.address_ipv6 = std::nullopt;
+        info.addresses = {mdnspp::make_ip_address("192.168.1.10")};
 
         WHEN("build_nsec_bitmap is called with owner=hostname")
         {
@@ -35,7 +35,7 @@ static void check_hostname_ipv4_only()
 
 static void check_hostname_dual_stack()
 {
-    GIVEN("a service_info with both address_ipv4 and address_ipv6 set")
+    GIVEN("a service_info with both an IPv4 and an IPv6 address")
     {
         auto info = make_test_service_v46();
 
@@ -100,8 +100,7 @@ SCENARIO("build_nsec_bitmap for the hostname lists only the configured address t
     GIVEN("a service_info with no address fields set")
     {
         auto info = make_test_service_v46();
-        info.address_ipv4 = std::nullopt;
-        info.address_ipv6 = std::nullopt;
+        info.addresses.clear();
 
         WHEN("build_nsec_bitmap is called with owner=hostname")
         {
@@ -144,7 +143,7 @@ SCENARIO("an NSEC resource record built from nsec_rdata is parseable", "[nsec][b
     GIVEN("a service_info with IPv4")
     {
         auto info = make_test_service_v46();
-        info.address_ipv6 = std::nullopt;
+        info.addresses = {mdnspp::make_ip_address("192.168.1.10")};
         auto owner_name = encode_dns_name(info.hostname).value();
 
         WHEN("the record is appended and wrapped in a DNS response packet")

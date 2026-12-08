@@ -13,32 +13,38 @@
 // sends the goodbye packets, and io.run() returns when the event loop runs
 // out of work.
 
-int main()
-{
-    asio::io_context io;
+namespace {
 
-    mdnspp::service_info info{
+mdnspp::service_info make_info()
+{
+    return mdnspp::service_info{
         .service_name = "MyApp._http._tcp.local.",
         .service_type = "_http._tcp.local.",
         .hostname = "myhost.local.",
         .port = 8080,
-        .address_ipv4 = "192.168.1.69",
-        .address_ipv6 = {},
+        .addresses = {mdnspp::make_ip_address("192.168.1.69")},
         .txt_records = {{"path", "/index.html"}},
         .subtypes = {},
     };
+}
 
-    mdnspp::basic_service_server<mdnspp::asio_policy> srv{
-        io,
-        std::move(info),
-        mdnspp::service_options{
-            .on_query = [](const mdnspp::endpoint &sender, mdnspp::dns_type qtype, mdnspp::response_mode mode)
-            {
-                std::cout << sender.address << ":" << sender.port << " queried qtype=" << to_string(qtype) << " (" << to_string(mode) << ")" << std::endl;
-            }
+mdnspp::service_options logging_queries()
+{
+    return mdnspp::service_options{
+        .on_query = [](const mdnspp::endpoint &sender, mdnspp::dns_type qtype, mdnspp::response_mode mode)
+        {
+            std::cout << sender.address << ":" << sender.port << " queried qtype=" << to_string(qtype) << " ("
+                      << to_string(mode) << ")" << std::endl;
         }
     };
+}
 
+}
+
+int main()
+{
+    asio::io_context io;
+    mdnspp::basic_service_server<mdnspp::asio_policy> srv{io, make_info(), logging_queries()};
     asio::steady_timer stop_timer(io);
 
     std::cout << "Starting MyApp._http._tcp.local. on port 8080" << std::endl;

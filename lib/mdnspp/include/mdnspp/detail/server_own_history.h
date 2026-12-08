@@ -67,8 +67,7 @@ private:
     static bool same_identity(const service_info &a, const service_info &b)
     {
         return a.service_name == b.service_name && a.service_type == b.service_type && a.hostname == b.hostname
-            && a.port == b.port && a.priority == b.priority && a.weight == b.weight
-            && a.address_ipv4 == b.address_ipv4 && a.address_ipv6 == b.address_ipv6
+            && a.port == b.port && a.priority == b.priority && a.weight == b.weight && a.addresses == b.addresses
             && a.txt_records == b.txt_records;
     }
 };

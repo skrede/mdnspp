@@ -26,8 +26,8 @@ int main()
         .service_type = "_http._tcp.local.",
         .hostname     = "myhost.local.",
         .port         = 8080,
-        .address_ipv4 = "192.168.1.42",
-        // no address_ipv6 field — AAAA queries will receive an NSEC negative response
+        .addresses    = {mdnspp::make_ip_address("192.168.1.42")},
+        // no IPv6 address — AAAA queries will receive an NSEC negative response
     };
 
     mdnspp::service_server srv{ctx, std::move(info)};

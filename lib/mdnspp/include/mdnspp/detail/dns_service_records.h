@@ -43,7 +43,7 @@ inline service_wire_records encode_service_records(const mdnspp::service_info &i
     w.rdata_srv = encode_srv_rdata(info.priority, info.weight, info.port, w.name_hostname);
     w.rdata_txt = encode_txt_records(info.txt_records);
     if(owns_host(info))
-        w.addresses = host_addresses(info);
+        w.addresses = info.addresses;
     w.valid = true;
     return w;
 }

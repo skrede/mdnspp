@@ -93,22 +93,21 @@ inline void plan_service_name_question(answer_plan &plan, dns_type qtype)
 
 inline void plan_hostname_question(answer_plan &plan, dns_type qtype, const service_info &info)
 {
-    const std::vector<ip_address> &addresses = host_addresses(info);
     if(qtype == dns_type::any)
     {
-        plan.a = has_family(addresses, address_family::ipv4);
-        plan.aaaa = has_family(addresses, address_family::ipv6);
+        plan.a = has_family(info.addresses, address_family::ipv4);
+        plan.aaaa = has_family(info.addresses, address_family::ipv6);
     }
     else if(qtype == dns_type::a)
     {
-        if(has_family(addresses, address_family::ipv4))
+        if(has_family(info.addresses, address_family::ipv4))
             plan.a = true;
         else
             plan.nsec_hostname = true;
     }
     else if(qtype == dns_type::aaaa)
     {
-        if(has_family(addresses, address_family::ipv6))
+        if(has_family(info.addresses, address_family::ipv6))
             plan.aaaa = true;
         else
             plan.nsec_hostname = true;

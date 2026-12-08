@@ -17,8 +17,7 @@ mdnspp::service_info make_info()
     info.service_type = "_fuzz._tcp.local.";
     info.hostname = "fuzzhost.local.";
     info.port = 8080;
-    info.address_ipv4 = "192.168.1.42";
-    info.address_ipv6 = "fe80::1";
+    info.addresses = {mdnspp::make_ip_address("192.168.1.42"), mdnspp::make_ip_address("fe80::1")};
     info.txt_records.push_back({"key", "value"});
     info.subtypes.push_back("alpha");
     return info;

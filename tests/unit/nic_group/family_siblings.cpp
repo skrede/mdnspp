@@ -127,7 +127,7 @@ struct dual_stack_run
 
 }
 
-TEST_CASE("nic_group probes and announces each family of dual-stack NICs on its own group", "[nic_group][family]")
+TEST_CASE("nic_group probes and announces every address of each NIC family on its own group", "[nic_group][family]")
 {
     group_fixture f;
     use_two_dual_stack_nics(f);

@@ -154,6 +154,11 @@ Unit tests cover:
   announcing, and never delay a goodbye; server_announce_interval_test for the
   one-second minimum announce_interval; server_announce_schedule_test for the
   waits that double after each announcement, after probing and after an update;
+  server_announce_growth_test for waits that grow by announce_growth_factor,
+  rounded up to a whole millisecond, after probing and after an update;
+  server_announce_bounds_test for the announce_growth_factor range of 1.0 to 4.0,
+  the announce_interval range of one second to one hour and the longest
+  schedule those bounds allow;
   server_announce_count_test for the announce_count range of 2 to 8;
   server_announce_update_test for an update while announcing that goes out at once
   and starts a fresh round, the one-second limit on that round, and timer completions
@@ -376,9 +381,10 @@ Unit tests cover:
   another socket or closes its own during a multicast delivery
   (inproc_bus_reentrancy_test)
 - In-process harness: `advance_to_live` brings servers with one, three and five
-  probes live, and a drain that never settles (a timer re-armed at zero delay, a
-  callable that keeps posting itself) reports `mdns_error::timeout` instead of
-  hanging (inproc_harness_test)
+  probes live, and servers with four announcements at the default and at an
+  `announce_growth_factor` of 3.0; a drain that never settles (a timer re-armed
+  at zero delay, a callable that keeps posting itself) reports
+  `mdns_error::timeout` instead of hanging (inproc_harness_test)
 - Timer contract over the default, mock and in-process timers: `expires_after`
   and `cancel` complete a pending wait once with `operation_canceled` before
   they return, and its handler may re-arm or destroy the timer
@@ -467,8 +473,9 @@ and `inproc_executor<test_clock>` so tests can advance simulated time with
   first probe fires whatever the random initial delay), `opts.probe_count`
   `opts.probe_interval` steps (probes 2 to `probe_count` and the conflict window
   after the last probe), and one step per further announcement by the server's
-  own doubling wait (`opts.announce_interval`, then twice that, and so on); with
-  the default `service_options` that is 2000 ms. Pass the server's
+  own wait (`opts.announce_interval`, then that times
+  `opts.announce_growth_factor`, and so on); with the default `service_options`
+  that is 2000 ms. Pass the server's
   `service_options` when they are not the defaults.
 
 Beyond the core scenarios below, dedicated suites cover legacy unicast

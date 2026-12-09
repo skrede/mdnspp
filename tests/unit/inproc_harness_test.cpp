@@ -30,21 +30,23 @@ mdnspp::service_info harness_service()
     return info;
 }
 
-mdnspp::service_options scheduled(uint8_t probe_count, uint8_t announce_count)
+mdnspp::service_options scheduled(uint8_t probe_count, uint8_t announce_count, double growth_factor = 2.0)
 {
     mdnspp::service_options opts;
     opts.probe_count = probe_count;
     opts.announce_count = announce_count;
+    opts.announce_growth_factor = growth_factor;
     return opts;
 }
 
-std::optional<std::error_code> outcome_after_advance_to_live(uint8_t probe_count, uint8_t announce_count = 2)
+std::optional<std::error_code> outcome_after_advance_to_live(uint8_t probe_count, uint8_t announce_count = 2,
+                                                             double growth_factor = 2.0)
 {
     inproc_harness h;
     std::optional<std::error_code> outcome;
-    auto server = h.make_server(harness_service(), scheduled(probe_count, announce_count));
+    auto server = h.make_server(harness_service(), scheduled(probe_count, announce_count, growth_factor));
     server.async_start([&outcome](std::error_code ec) { outcome = ec; });
-    h.advance_to_live(server, scheduled(probe_count, announce_count));
+    h.advance_to_live(server, scheduled(probe_count, announce_count, growth_factor));
     // A copy, so the cancellation the server's destructor reports does not reach the caller's value.
     return std::optional<std::error_code>{outcome};
 }
@@ -90,6 +92,13 @@ TEST_CASE("advance_to_live brings a server with one probe live", "[inproc][harne
 TEST_CASE("advance_to_live brings a server with four announcements live", "[inproc][harness]")
 {
     const std::optional<std::error_code> outcome = outcome_after_advance_to_live(3, 4);
+    REQUIRE(outcome.has_value());
+    CHECK_FALSE(*outcome);
+}
+
+TEST_CASE("advance_to_live brings a server with a growth factor of 3.0 live", "[inproc][harness]")
+{
+    const std::optional<std::error_code> outcome = outcome_after_advance_to_live(3, 4, 3.0);
     REQUIRE(outcome.has_value());
     CHECK_FALSE(*outcome);
 }

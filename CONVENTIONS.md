@@ -69,9 +69,9 @@ scattering shared state across files, or forcing an artificial-purity layer. An 
 not a fallback; prefer decomposition, and reach for an exception only when decomposition would make the code worse.
 
 Every exception is registered in `EXCEPTIONS.md` at the repository root, the single, complete list of every
-sanctioned over-limit unit, each with its justification. No unit is registered at present, so the file does not
-exist yet; a unit over its ceiling that is not listed there is a defect to fix, not an exception. There is no
-in-code marker: the justification is bookkeeping, and bookkeeping never belongs in the code.
+sanctioned over-limit unit, each with its justification. A unit over its ceiling that is not listed there is a
+defect to fix, not an exception. There is no in-code marker: the justification is bookkeeping, and bookkeeping
+never belongs in the code.
 
 ## Comments
 

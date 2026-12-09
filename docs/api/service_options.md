@@ -12,7 +12,8 @@ one-second intervals, sends goodbye on stop, suppresses known answers, and
 responds to meta-queries.
 
 Options are validated at server construction: zero `probe_count`, an
-`announce_count` outside 2 to 8, an `announce_interval` below one second, other non-positive
+`announce_count` outside 2 to 8, an `announce_interval` below one second or above one hour, an
+`announce_growth_factor` outside 1.0 to 4.0 (NaN and infinity included), other non-positive
 intervals or TTLs, negative
 `probe_initial_delay_max` or `probe_defer_delay`, a `max_probe_payload` of 0 or above
 its limit for the multicast group, and empty or invalid service
@@ -45,6 +46,7 @@ struct service_options
     move_only_function<void(std::error_code ec, std::string_view context)> on_error{};
     uint8_t announce_count{2};
     std::chrono::milliseconds announce_interval{1000};
+    double announce_growth_factor{2.0};
     bool respond_while_announcing{true};
     bool send_goodbye{true};
     bool suppress_known_answers{true};
@@ -78,7 +80,8 @@ struct service_options
 | `on_tc_continuation` | `move_only_function<void(const endpoint&, std::size_t)>` | `{}` (none) | RFC 6762 §6 | Fired once, just before `on_query`, for a truncated query sequence in which a question matched a record of this server. Reports the sender endpoint and the number of packets after the first. |
 | `on_error` | `move_only_function<void(std::error_code, std::string_view)>` | `{}` (none) | -- | Called on fire-and-forget send failures and other errors without a completion handler. Receives the `std::error_code` and a context string identifying the failure site. |
 | `announce_count` | `uint8_t` | `2` | RFC 6762 §8.3 | Number of announcement packets sent after probing completes, 2 to 8; other values are rejected with `std::errc::invalid_argument`. Also controls the number of announcements sent by `update_service_info()`. |
-| `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Wait after the first announcement packet; each later wait doubles (1 s, 2 s, 4 s, ... by default). Minimum one second; a shorter interval is rejected with `std::errc::invalid_argument`. |
+| `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Wait after the first announcement packet; each later wait grows by `announce_growth_factor` (1 s, 2 s, 4 s, ... by default). One second to one hour; other values are rejected with `std::errc::invalid_argument`. Any value other than one second departs from RFC 6762 §8.3. See [announce_interval](options/announce_interval_in_service_options.md). |
+| `announce_growth_factor` | `double` | `2.0` | RFC 6762 §8.3 | Each announcement wait is the previous one times this factor, rounded up to a whole millisecond; it applies to the announcements of `update_service_info()` too. 1.0 to 4.0; other values, NaN and infinity are rejected with `std::errc::invalid_argument`. Factors below 2.0 depart from RFC 6762 §8.3, which requires the interval to grow by at least a factor of two. See [announce_growth_factor](options/announce_growth_factor_in_service_options.md). |
 | `respond_while_announcing` | `bool` | `true` | RFC 6762 §8.3 | Whether the server answers queries while it announces, once probing has finished. Answers share the one-second multicast limit with the announcements. With `false` the server is silent to queries until it is live. See [respond_while_announcing](options/respond_while_announcing_in_service_options.md). |
 | `send_goodbye` | `bool` | `true` | RFC 6762 §10.1 | Whether to send a goodbye packet (TTL=0) on `stop()`. |
 | `suppress_known_answers` | `bool` | `true` | RFC 6762 §7.1 | Whether to suppress responses when the querier includes matching known answers with TTL at least half of the default. |
@@ -185,8 +188,8 @@ A/AAAA). Also controls the number of announcements sent by
 `update_service_info()`. The value must be between 2 and 8 (RFC 6762
 section 8.3: at least two, up to eight); any other value is rejected at
 construction with `std::errc::invalid_argument`. The waits between the
-announcements double (see `announce_interval`), so more announcements take
-longer: four announcements last 7 s with the default interval.
+announcements grow by `announce_growth_factor` (see `announce_interval`), so more
+announcements take longer: four announcements last 7 s with the defaults.
 
 **Default:** `2` (the minimum RFC 6762 section 8.3 requires).
 
@@ -199,14 +202,17 @@ opts.announce_count = 3; // send 3 announcements instead of 2
 
 ### announce_interval
 
-The wait after the first announcement packet; each later wait is twice the
-previous one, as RFC 6762 section 8.3 requires of more than two announcements
-(1 s, 2 s and 4 s for four announcements with the default). The first
-announcement is sent immediately after probing completes, and the announcements
-of `update_service_info()` follow the same schedule. The minimum is one second: a shorter
-interval is rejected at construction with `std::errc::invalid_argument`. A
-record multicast less than a second before a round is held until its second is
-up (see [service_server](service_server.md#rate-limit)).
+The wait after the first announcement packet; each later wait is the previous
+one times `announce_growth_factor`, rounded up to a whole millisecond (1 s, 2 s
+and 4 s for four announcements with the default doubling, the least growth RFC
+6762 section 8.3 allows). The first announcement is sent immediately after
+probing completes, and the announcements of `update_service_info()` follow the
+same schedule. The interval runs from one second to one hour: other values are
+rejected at construction with `std::errc::invalid_argument`. Any value other
+than one second departs from RFC 6762 section 8.3, which sends the first two
+announcements one second apart. A record multicast less than a second before a
+round is held until its second is up (see
+[service_server](service_server.md#rate-limit)).
 
 **Default:** `1000ms` (1 second).
 

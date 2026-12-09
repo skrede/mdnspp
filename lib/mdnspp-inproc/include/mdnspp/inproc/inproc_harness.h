@@ -92,7 +92,7 @@ struct inproc_harness
         for(uint8_t i = 0; i < opts.probe_count; ++i)
             advance(opts.probe_interval);
         for(uint8_t i = 1; i < opts.announce_count; ++i)
-            advance(detail::announce_wait(opts.announce_interval, i));
+            advance(detail::announce_wait(opts.announce_interval, opts.announce_growth_factor, i));
         (void)server;
     }
 };

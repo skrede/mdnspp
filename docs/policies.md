@@ -408,9 +408,11 @@ state machine after `async_start()` is called:
   Any conflicting response triggers the `service_options::on_conflict`
   callback.
 - **announcing** &mdash; sends a configurable burst of unsolicited announcements
-  (`announce_count` packets, 2 to 8; the waits start at `announce_interval`
-  and double after each packet; default 2 packets 1 second apart) per RFC 6762
-  section 8.3. Queries are answered while announcing, under the same
+  (`announce_count` packets, 2 to 8; the waits start at `announce_interval`,
+  one second to one hour, and grow by `announce_growth_factor`, 1.0 to 4.0,
+  after each packet; default 2 packets 1 second apart, doubling) per RFC 6762
+  section 8.3. An interval other than one second and a factor below 2.0 depart
+  from that section. Queries are answered while announcing, under the same
   one-second limit as the announcements, unless
   `service_options::respond_while_announcing` is `false`. An
   `update_service_info()` while announcing starts the round over at once.

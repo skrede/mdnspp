@@ -75,7 +75,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Tiebreak loss deferral | Loser defers by `probe_defer_delay` (default 1 s) before re-probing |
 | Implemented | Probe rate limiting (§8.1) | After 15 conflicts within 10 s, each subsequent probe attempt waits 5 s; a live conflict counts once, when it resets the server to probing, also if the re-probe then confirms it |
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
-| Implemented | Announcement burst after probing | Configurable `announce_count` (2 to 8, other counts are rejected) and `announce_interval`; the wait after each announcement doubles, starting at `announce_interval` (§8.3) |
+| Implemented | Announcement burst after probing | Configurable `announce_count` (2 to 8, other counts are rejected), `announce_interval` and `announce_growth_factor`; the wait after each announcement grows by the factor, doubling by default, starting at `announce_interval` (§8.3) |
 | Implemented | Post-probe conflict detection (§9) | A response observed while announcing or live that asserts different rdata for the server's unique names resets the server to probing under the same names; `on_conflict` is called only if that probing meets a conflict |
 | Implemented | A zero-TTL record is no conflict while probing or live (§10.1) | A goodbye in a response, such as one a sibling server of a `nic_group` sends when its interface goes away or the previous instance of a restarted service sends, withdraws a record and claims nothing, so it neither renames a probing server nor resets a live one; a probe's authority records are compared whatever their TTL |
 | Implemented | Responses before the first re-probe probe are ignored (§8.1, library choice) | A response received between a live conflict and the first probe of the resulting re-probe is dropped; startup probing is unchanged |
@@ -170,9 +170,12 @@ probe-announce-live state machine:
 
 4. **Announcing.** After probing succeeds, the server sends an announcement
    burst: `announce_count` unsolicited responses, 2 to 8 of them. The wait
-   after the first is `announce_interval` and each later wait is twice the
-   previous one (defaults: 2 announcements 1 s apart; four announcements wait
-   1 s, 2 s and 4 s; the interval is at least one second). RFC 6762 §8.3:
+   after the first is `announce_interval` and each later wait is the previous
+   one times `announce_growth_factor`, rounded up to a whole millisecond
+   (defaults: 2 announcements 1 s apart; four announcements wait 1 s, 2 s and
+   4 s). The interval runs from one second to one hour and the factor from 1.0
+   to 4.0; an interval other than one second and a factor below 2.0 depart
+   from the section. RFC 6762 §8.3:
 
    > The Multicast DNS responder MUST send at least two unsolicited responses, one second apart.  To provide increased robustness against packet loss, a responder MAY send up to eight unsolicited responses, provided that the interval between unsolicited responses increases by at least a factor of two with every response sent.
 
@@ -227,7 +230,8 @@ probe-announce-live state machine:
 | `probe_authority_ttl` | `std::chrono::seconds` | `120` | TTL on authority-section records in probe queries. |
 | `probe_defer_delay` | `std::chrono::milliseconds` | `1000` | Deferral after losing a simultaneous-probe tiebreak. |
 | `announce_count` | `uint8_t` | `2` | Number of announcement packets in the burst, 2 to 8; other values are rejected. |
-| `announce_interval` | `std::chrono::milliseconds` | `1000` | Wait after the first announcement; each later wait doubles. At least one second, a shorter one is rejected. |
+| `announce_interval` | `std::chrono::milliseconds` | `1000` | Wait after the first announcement; each later wait grows by `announce_growth_factor`. One second to one hour, other values are rejected; any value other than one second departs from §8.3. |
+| `announce_growth_factor` | `double` | `2.0` | Growth of each announcement wait over the previous one. 1.0 to 4.0, other values (NaN and infinity included) are rejected; factors below 2.0 depart from §8.3. |
 | `respond_while_announcing` | `bool` | `true` | Whether queries are answered while the server announces, once probing has finished. |
 
 These fields are part of `service_options`. See

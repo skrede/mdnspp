@@ -60,7 +60,8 @@ Six options account for most real-world configuration; everything else in this d
 | [on_tc_continuation](on_tc_continuation_in_service_options.md) | Fired when a TC continuation batch is processed |
 | [on_error](on_error_in_service_options.md) | Invoked on fire-and-forget send failures and other errors without a completion handler |
 | [announce_count](announce_count_in_service_options.md) | Number of unsolicited announcement packets sent after probing completes |
-| [announce_interval](announce_interval_in_service_options.md) | Delay between successive announcement packets |
+| [announce_interval](announce_interval_in_service_options.md) | Wait after the first announcement packet, at least one second |
+| [announce_growth_factor](announce_growth_factor_in_service_options.md) | How much each announcement wait grows over the previous one |
 | [respond_while_announcing](respond_while_announcing_in_service_options.md) | Whether queries are answered while the server announces, once probing has finished |
 | [send_goodbye](send_goodbye_in_service_options.md) | Whether to send a goodbye packet (TTL=0) on graceful shutdown |
 | [suppress_known_answers](suppress_known_answers_in_service_options.md) | Whether the service honors known-answer suppression |

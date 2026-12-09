@@ -33,3 +33,13 @@ TEST_CASE("clone_service_options copies max_probe_payload", "[nic_group][options
 
     CHECK(clone.max_probe_payload == 1452);
 }
+
+TEST_CASE("clone_service_options copies announce_growth_factor", "[nic_group][options]")
+{
+    mdnspp::service_options opts;
+    opts.announce_growth_factor = 3.0;
+
+    const mdnspp::service_options clone = mdnspp::detail::clone_service_options(opts);
+
+    CHECK(clone.announce_growth_factor == 3.0);
+}

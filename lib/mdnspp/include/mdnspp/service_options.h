@@ -28,6 +28,7 @@ struct service_options
     move_only_function<void(std::error_code ec, std::string_view context)> on_error{};
     uint8_t announce_count{2};
     std::chrono::milliseconds announce_interval{1000};
+    double announce_growth_factor{2.0};
     bool respond_while_announcing{true};
     bool send_goodbye{true};
     bool suppress_known_answers{true};

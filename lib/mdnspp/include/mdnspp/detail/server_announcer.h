@@ -101,7 +101,9 @@ private:
     // A completion queued before a re-arm still reports success, so the round it was armed in tells it apart.
     void arm_next(send_function send)
     {
-        m_ctx.response_timer.expires_after(announce_wait(m_ctx.opts.announce_interval, m_ctx.pa_state.announce_count));
+        const service_options &opts = m_ctx.opts;
+        m_ctx.response_timer.expires_after(
+            announce_wait(opts.announce_interval, opts.announce_growth_factor, m_ctx.pa_state.announce_count));
         m_ctx.response_timer.async_wait([this, send, round = m_round](std::error_code ec)
         {
             if(ec || round != m_round) return;

@@ -371,12 +371,14 @@ Uses ASIO's strand-safe posting mechanism.
 ```cpp
 static void post(executor_type ex, detail::move_only_function<void()> fn)
 {
-    ex.m_posted.push_back(std::move(fn));
+    ex.post(std::move(fn));
 }
 ```
 
-Appends to a deque for deterministic testing. Drain posted work with
-`ex.drain_posted()`.
+`mock_executor::post` locks, then appends to a deque for deterministic testing,
+so posting is thread-safe. Drain posted work with `ex.drain_posted()`, which
+runs each function outside the lock; a function that posts again is drained by
+the same call.
 
 ### inproc_policy
 

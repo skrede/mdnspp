@@ -104,7 +104,8 @@ public:
     {
         m_stopped.store(false, std::memory_order_release);
         m_wakeup.drain();
-        m_post_queue.clear();
+        if(m_post_queue.pending())
+            m_wakeup.notify();
     }
 
     void post(detail::move_only_function<void()> fn)

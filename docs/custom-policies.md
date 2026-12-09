@@ -287,10 +287,13 @@ ex.run();
 
 ### post() contract
 
-`post()` must be thread-safe. mdnspp calls it from arbitrary threads (e.g., when
-`watch()` or `unwatch()` are called from a background thread). The posted
-function must execute on the correct executor thread &mdash; the same thread that
-drives the event loop.
+`post()` must be thread-safe and must queue. mdnspp calls it from arbitrary
+threads (e.g., when `watch()` or `unwatch()` are called from a background
+thread). It never runs the function inline: the posted function executes on the
+correct executor thread &mdash; the same thread that drives the event loop. The
+shipped default, asio, inproc and mock executors all meet this, and the default
+context's `restart()` keeps work queued before it for the next `run()` or
+`poll_one()`.
 
 Internally, every `post()` call goes through a `std::weak_ptr<bool>` guard. If
 the `basic_*` object has been destroyed before the posted work executes, the

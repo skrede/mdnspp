@@ -107,7 +107,7 @@ TEST_CASE("clear drops queued items and re-arms the wake", "[post_queue]")
     REQUIRE(ran == 1);
 }
 
-TEST_CASE("restart discards stale posts and the next post still wakes the loop", "[post_queue]")
+TEST_CASE("restart keeps posted work and the next run executes it", "[post_queue]")
 {
     mdnspp::default_context ctx;
     std::vector<int> ran;
@@ -117,7 +117,19 @@ TEST_CASE("restart discards stale posts and the next post still wakes the loop",
     ctx.post([&ran] { ran.push_back(2); });
     ctx.poll_one();
 
-    REQUIRE(ran == std::vector<int>{2});
+    REQUIRE(ran == std::vector<int>{1, 2});
+}
+
+TEST_CASE("restart re-arms the wake-up for work posted before it", "[post_queue]")
+{
+    mdnspp::default_context ctx;
+    std::vector<int> ran;
+
+    ctx.post([&ran] { ran.push_back(1); });
+    ctx.restart();
+    ctx.poll_one();
+
+    REQUIRE(ran == std::vector<int>{1});
 }
 
 TEST_CASE("a throwing posted function keeps the rest of the batch queued", "[post_queue]")

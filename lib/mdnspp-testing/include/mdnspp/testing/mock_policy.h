@@ -23,7 +23,7 @@ struct mock_policy
 
     static void post(executor_type ex, detail::move_only_function<void()> fn)
     {
-        ex.m_posted.push_back(std::move(fn));
+        ex.post(std::move(fn));
     }
 };
 

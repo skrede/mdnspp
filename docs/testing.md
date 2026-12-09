@@ -35,7 +35,8 @@ real network I/O with controllable in-process fakes:
   reach it, as a backend that posts completions delivers one queued before a
   re-arm.
 - `mock_executor` — holds a posted-work deque that drains with
-  `drain_posted()`.
+  `drain_posted()`. Posting is thread-safe (a mutex guards the deque) and each
+  function runs outside the lock (lifetime_mock_executor_post_test).
 
 `mock_policy` declares `mdnspp::testing::test_clock` as its `clock_type`, so the
 deadlines and windows a peer takes from its policy clock (truncated-query
@@ -307,7 +308,8 @@ Unit tests cover:
   (socket_registry_test, default_timer_test, default_timer_dispatch_test,
   default_poll_errors_test, default_reentrant_poll_test,
   default_nested_receive_test, wakeup_fd_test, default_context_construct_test,
-  post_queue_seam_test, post_stress_test)
+  post_queue_seam_test, post_stress_test; post_queue_seam_test also pins that
+  `restart()` keeps work posted before it)
 - Multi-NIC orchestration: group instance lifecycle, dynamic builder, and
   interface monitoring (tests/unit/nic_group/: nic_group_server_test (grouped servers probe
   without the unicast-response bit in each family),

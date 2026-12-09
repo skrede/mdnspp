@@ -151,8 +151,8 @@ private:
     {
         const time_point now = policy_clock_t<P>::now();
         const rate_split<time_point> split = split_by_eligibility(m_pending.held, m_ctx.multicasts, now,
-                                                                  m_pending.probe, m_ctx.info, m_ctx.opts);
-        m_pending.retain(split.limited);
+                                                                  m_pending.held_probe, m_ctx.info, m_ctx.opts);
+        m_pending.retain(split.limited, split.limited_probe);
         if(!split.ready.empty())
             send_plan(split.ready, context);
         arm_delay_timer(now, split.due);

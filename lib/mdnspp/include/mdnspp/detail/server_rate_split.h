@@ -20,13 +20,23 @@ struct rate_split
     rate_split()
         : ready()
         , limited()
+        , limited_probe()
         , due()
     {
     }
 
     answer_plan ready;
     answer_plan limited;
+    answer_plan limited_probe;
     std::optional<TimePoint> due;
+
+    void limit(const answer_plan &part, TimePoint at, bool probe_defense)
+    {
+        limited.merge(part);
+        if(probe_defense)
+            limited_probe.merge(part);
+        due = due ? std::min(*due, at) : at;
+    }
 };
 
 // A unique RRset may go out only when its most recently multicast member may: its members are never sent apart.
@@ -46,20 +56,19 @@ std::optional<typename History::time_point> eligible_set_at(const std::vector<se
 
 template <typename History, typename TimePoint>
 rate_split<TimePoint> split_by_eligibility(const answer_plan &plan, const History &history, TimePoint now,
-                                           bool probe_defense, const service_info &info,
+                                           const answer_plan &probe_answers, const service_info &info,
                                            const service_options &opts)
 {
+    const std::vector<answer_plan> probe_parts = rrset_plans(probe_answers);
     rate_split<TimePoint> split;
     for(const answer_plan &part : rrset_plans(plan))
     {
+        const bool probe_defense = std::ranges::find(probe_parts, part) != probe_parts.end();
         const auto at = eligible_set_at(planned_records(info, part, opts), history, probe_defense);
         if(!at || *at <= now)
-        {
             split.ready.merge(part);
-            continue;
-        }
-        split.limited.merge(part);
-        split.due = split.due ? std::min(*split.due, *at) : *at;
+        else
+            split.limit(part, *at, probe_defense);
     }
     return split;
 }

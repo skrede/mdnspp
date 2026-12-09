@@ -85,7 +85,7 @@ TEST_CASE("a plan splits into the RRsets that may go out and those that may not"
     srv.srv = true;
     stamp_plan(history, srv, after(10s));
 
-    const auto split = split_by_eligibility(srv_and_txt(), history, after(10400ms), false, make_test_info(),
+    const auto split = split_by_eligibility(srv_and_txt(), history, after(10400ms), answer_plan{}, make_test_info(),
                                             service_options{});
 
     CHECK(split.ready.txt);
@@ -100,7 +100,7 @@ TEST_CASE("the probe floor shortens the wait of every limited RRset", "[server_r
     history_type history;
     stamp_plan(history, srv_and_txt(), after(10s));
 
-    const auto split = split_by_eligibility(srv_and_txt(), history, after(10100ms), true, make_test_info(),
+    const auto split = split_by_eligibility(srv_and_txt(), history, after(10100ms), srv_and_txt(), make_test_info(),
                                             service_options{});
 
     CHECK(split.due == after(10250ms));
@@ -109,12 +109,33 @@ TEST_CASE("the probe floor shortens the wait of every limited RRset", "[server_r
     CHECK(split.ready.empty());
 }
 
+TEST_CASE("the probe floor reaches only the RRsets the probe asks for", "[server_rate_limit_eligibility]")
+{
+    history_type history;
+    const answer_plan plan{.ptr = true, .srv = true, .txt = true};
+    stamp_plan(history, plan, after(10s));
+
+    const auto split = split_by_eligibility(plan, history, after(10100ms), answer_plan{.srv = true}, make_test_info(),
+                                            service_options{});
+
+    CHECK(split.ready.empty());
+    CHECK(split.limited == plan);
+    CHECK(split.limited_probe == answer_plan{.srv = true});
+    CHECK(split.due == after(10250ms));
+
+    const auto later = split_by_eligibility(split.limited, history, after(10250ms), split.limited_probe,
+                                            make_test_info(), service_options{});
+    CHECK(later.ready == answer_plan{.srv = true});
+    CHECK(later.limited == answer_plan{.ptr = true, .txt = true});
+    CHECK(later.due == after(11s));
+}
+
 TEST_CASE("an RRset eligible exactly now is ready", "[server_rate_limit_eligibility]")
 {
     history_type history;
     stamp_plan(history, srv_and_txt(), after(10s));
 
-    const auto split = split_by_eligibility(srv_and_txt(), history, after(11s), false, make_test_info(),
+    const auto split = split_by_eligibility(srv_and_txt(), history, after(11s), answer_plan{}, make_test_info(),
                                             service_options{});
 
     CHECK(split.limited.empty());

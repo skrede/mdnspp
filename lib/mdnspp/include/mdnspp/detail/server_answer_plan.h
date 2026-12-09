@@ -68,6 +68,8 @@ struct answer_plan
         for(const auto &label : other.subtypes)
             add_subtype(label);
     }
+
+    bool operator==(const answer_plan &) const = default;
 };
 
 inline void plan_service_type_question(answer_plan &plan, dns_type qtype)

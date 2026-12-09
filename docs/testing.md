@@ -136,8 +136,11 @@ Unit tests cover:
   unicast answers; server_rate_limit_split_test for mixed responses split by RRset,
   one burst per instant, additionals left out, and the delayed answers discarded on
   stop and on a conflict; server_rate_limit_probe_test for the 250 ms probe floor
-  and the unicast answer to a probe's QU question; tests/unit/server_detail/:
-  server_rate_limit_eligibility_test for the eligibility time and the split of a plan;
+  and the unicast answer to a probe's QU question; server_probe_floor_scope_test for
+  the floor reaching only the record sets the probe asks for while an update or a PTR
+  answer joining the probe defense keeps the one-second limit; tests/unit/server_detail/:
+  server_rate_limit_eligibility_test for the eligibility time, the split of a plan and
+  the probe floor applied per RRset;
   tests/unit/server/: server_announce_limit_test for announcement rounds that hold
   records multicast within the last second, release them at their second also while
   announcing, and never delay a goodbye; server_announce_interval_test for the

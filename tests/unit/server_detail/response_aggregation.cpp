@@ -44,19 +44,20 @@ TEST_CASE("pending_response merges plans", "[server_response_aggregation]")
     CHECK(pr.plan.empty());
 }
 
-TEST_CASE("pending_response keeps the probe flag until it is reset", "[server_response_aggregation]")
+TEST_CASE("pending_response marks only the record sets a probe asked for", "[server_response_aggregation]")
 {
     pending_response<mdnspp::testing::test_clock> pr;
-    CHECK_FALSE(pr.probe);
+    pr.merge(answer_plan{.srv = true}, true);
+    pr.merge(answer_plan{.ptr = true}, false);
+    pr.hold(pr.close_window(), false);
+    pr.hold(answer_plan{.txt = true}, false);
 
-    pr.merge(answer_plan{}, true);
-    pr.merge(answer_plan{}, false);
-    pr.hold(answer_plan{}, false);
-    CHECK(pr.probe);
+    CHECK(pr.held == answer_plan{.ptr = true, .srv = true, .txt = true});
+    CHECK(pr.held_probe == answer_plan{.srv = true});
 
     pr.reset();
-    CHECK_FALSE(pr.probe);
     CHECK(pr.held.empty());
+    CHECK(pr.held_probe.empty());
 }
 
 TEST_CASE("apply_suppression clears suppressed record types but never NSEC", "[server_response_aggregation]")

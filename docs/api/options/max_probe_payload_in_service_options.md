@@ -32,6 +32,6 @@ A ceiling at or below the link MTU payload, 1452 bytes on IPv6 Ethernet or 1472 
 
 ## Danger
 
-- **With the default, a probe between 1453 and 8952 bytes goes out in fragments with several records.** That departs from the first sentence of section 17; the library accepts it so that a service with a large TXT record can still probe. Lower the ceiling to the link MTU payload to avoid it.
+- **A probe larger than the link MTU payload and up to the ceiling goes out in fragments with several records.** On a 1500-byte MTU that is 1453 to 8952 bytes on IPv6 with the default, and 1473 bytes up to the ceiling (at most 8972) on IPv4. That departs from the first sentence of section 17; the library accepts it so that a service with a large TXT record can still probe. Lower the ceiling to the link MTU payload to avoid it.
 - 8972 relies on an IPv4 header without options, which mDNS packets do not carry. It is refused on an IPv6 group, and a `nic_group` with an IPv6 interface fails the construction of that interface's server (reported through `on_error` with the context `"service_server construction"`) while its IPv4 servers run.
 - A ceiling smaller than the service's probe refuses the service, at construction or on update, and stops a running server whose probe grows past it.

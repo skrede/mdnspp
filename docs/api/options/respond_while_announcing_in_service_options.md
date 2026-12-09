@@ -23,5 +23,5 @@ Keep the default for most services: a querier that asks during the announcement 
 ## Danger
 
 - **With `false`, the silent window can be long.** With eight announcements and the default `announce_interval` the server announces for about two minutes (1 + 2 + 4 + ... + 64 s = 127 s), and an `update_service_info()` while announcing starts the round over. Queriers get no answer until the next announcement reaches them.
-- **With `false`, a probe for one of the service's names gets no defense while the server announces.** The probing host sees no conflict and may take the name; both hosts then claim it until one of them detects the conflict.
+- **With `false`, a probe for one of the service's names gets no defense while the server announces.** The probing host sees no conflict and may take the name; both hosts then claim it until one of them detects the conflict. This departs from RFC 6762 §8.1, which says a host receiving a probe for a name it is using "SHOULD generate its response to defend that name immediately and send it as quickly as possible"; an announcing server is already using its names.
 - With `true`, a busy link sees answers in addition to the announcements during the round. The one-second limit bounds this: no record goes out more than once a second either way.

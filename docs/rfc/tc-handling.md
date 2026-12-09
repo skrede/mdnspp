@@ -83,7 +83,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Orphans ignored | A packet with the TC bit set and no questions, or a packet without the TC bit and no questions, from a source with nothing pending gives no response and keeps no state |
 | Implemented | Legacy-port queries answered at once | A query from a port other than the configured multicast port is never held (section 6.7) |
 | Implemented | Source address association (section 15.2) | The source endpoint is the key; with the legacy port excluded it equals the source IP |
-| Implemented | State discard on leaving the live state | A rename, a re-probe and a stop discard every pending sequence and cancel its timer |
+| Implemented | State discard when the server stops answering queries | Sequences are held while the server answers queries (live, or announcing with `respond_while_announcing`); a rename, a re-probe and a stop discard every pending sequence and cancel its timer |
 | Implemented | `on_tc_continuation` and `on_query` | Both fire once per sequence in which a question matches a record of the service, `on_tc_continuation` first; a sequence of only enumeration or subtype questions is answered without either |
 | Implemented | Querier-side TC splitting (section 7.2) | The service monitor splits every query whose known answers exceed `max_query_payload` (PTR queries, instance and refresh queries, follow-ups): each packet but the last of a chain sets TC; continuation packets carry no questions |
 | Implemented | Querier-side continuation timing (section 7.2) | A continuation follows its truncated packet after `tc_continuation_delay`, zero by default, which sends it back to back as the section 7.2 MUST (immediately) asks; a non-zero delay is a library choice, and independent question packets are never delayed |
@@ -248,13 +248,15 @@ and the endpoint is equivalent to the source IP address.
 
 ### State discard
 
-Sequences are held only while the server is live. Probing again after a
+Sequences are held while the server answers queries: when it is live, and
+while it announces after probing unless
+`service_options::respond_while_announcing` is `false`. Probing again after a
 rename (a conflict, or an `update_service_info` with a new name or hostname),
 a deferred re-probe and `stop()` discard every pending sequence and cancel its
-timer, so a sequence for the old name is never answered once the server is
-live again. An update that does not rename keeps pending sequences, and they
+timer, so a sequence for the old name is never answered once the server
+answers again. An update that does not rename keeps pending sequences, and they
 are answered from the current service information. A timer that expires while
-the server is not live clears the table instead of answering.
+the server does not answer queries clears the table instead of answering.
 
 ### Implementation references
 

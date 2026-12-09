@@ -43,6 +43,7 @@ struct service_options
     move_only_function<void(std::error_code ec, std::string_view context)> on_error{};
     uint8_t announce_count{2};
     std::chrono::milliseconds announce_interval{1000};
+    bool respond_while_announcing{true};
     bool send_goodbye{true};
     bool suppress_known_answers{true};
     bool respond_to_meta_queries{true};
@@ -74,6 +75,7 @@ struct service_options
 | `on_error` | `move_only_function<void(std::error_code, std::string_view)>` | `{}` (none) | -- | Called on fire-and-forget send failures and other errors without a completion handler. Receives the `std::error_code` and a context string identifying the failure site. |
 | `announce_count` | `uint8_t` | `2` | RFC 6762 §8.3 | Number of announcement packets sent after probing completes, 2 to 8; other values are rejected with `std::errc::invalid_argument`. Also controls the number of announcements sent by `update_service_info()`. |
 | `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Wait after the first announcement packet; each later wait doubles (1 s, 2 s, 4 s, ... by default). Minimum one second; a shorter interval is rejected with `std::errc::invalid_argument`. |
+| `respond_while_announcing` | `bool` | `true` | RFC 6762 §8.3 | Whether the server answers queries while it announces, once probing has finished. Answers share the one-second multicast limit with the announcements. With `false` the server is silent to queries until it is live. See [respond_while_announcing](options/respond_while_announcing_in_service_options.md). |
 | `send_goodbye` | `bool` | `true` | RFC 6762 §10.1 | Whether to send a goodbye packet (TTL=0) on `stop()`. |
 | `suppress_known_answers` | `bool` | `true` | RFC 6762 §7.1 | Whether to suppress responses when the querier includes matching known answers with TTL at least half of the default. |
 | `respond_to_meta_queries` | `bool` | `true` | RFC 6763 §9 | Whether to respond to DNS-SD service type enumeration queries (`_services._dns-sd._udp.local.`). |
@@ -129,7 +131,9 @@ opts.on_conflict = [](const mdnspp::conflict_info &info) -> std::optional<std::s
 ### on_query
 
 Called when an incoming mDNS query matches the server's service name, type,
-or hostname while the server is in the live state. A truncated query sequence
+or hostname while the server answers queries: in the live state, and while it
+announces after probing unless `respond_while_announcing` is `false`. It can
+therefore fire before `on_ready`. A truncated query sequence
 calls it once, when the sequence is answered, with the type folded over its
 matched questions (`ANY` when they differ) and the final response mode; a
 sequence that matched nothing does not call it.

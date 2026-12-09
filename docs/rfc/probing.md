@@ -180,9 +180,27 @@ probe-announce-live state machine:
    (PTR, SRV, TXT, A/AAAA); a record multicast less than a second before a
    round is held and sent when its second is up (RFC 6762 §6).
 
+   Probing has verified the names, so the server answers queries while it
+   announces, the same way as once it is live: ordinary, QU, legacy unicast
+   and truncated queries, and probes from other hosts for its names, which it
+   defends. Section 8.3 does not say whether a responder answers while
+   announcing; this is the library's reading, and
+   `service_options::respond_while_announcing = false` keeps the server silent
+   until it is live. Answers and announcements share the one-second limit.
+
+   An `update_service_info()` that changes record data repeats the Announcing
+   step (RFC 6762 §8.4):
+
+   > At any time, if the rdata of any of a host's Multicast DNS records changes, the host MUST repeat the Announcing step described above to update neighboring caches.  For example, if any of a host's IP addresses change, it MUST re-announce those address records.
+
+   While the server is still announcing, the update does not wait for the
+   pending announcement: it sends the new records at once and starts a fresh
+   round of `announce_count` announcements, and `on_ready` follows the last
+   announcement of that round.
+
 5. **Live.** After the announcement burst completes, the server is live and
    the `on_ready` handler fires with a success error code. The server
-   responds to incoming queries and continues to watch incoming responses:
+   keeps answering incoming queries and continues to watch incoming responses:
    per RFC 6762 section 9, a response asserting different rdata for one of
    the server's probe-verified unique names resets the server to probing:
 
@@ -210,6 +228,7 @@ probe-announce-live state machine:
 | `probe_defer_delay` | `std::chrono::milliseconds` | `1000` | Deferral after losing a simultaneous-probe tiebreak. |
 | `announce_count` | `uint8_t` | `2` | Number of announcement packets in the burst, 2 to 8; other values are rejected. |
 | `announce_interval` | `std::chrono::milliseconds` | `1000` | Wait after the first announcement; each later wait doubles. At least one second, a shorter one is rejected. |
+| `respond_while_announcing` | `bool` | `true` | Whether queries are answered while the server announces, once probing has finished. |
 
 These fields are part of `service_options`. See
 [service_options](../api/service_options.md) for the full struct reference.

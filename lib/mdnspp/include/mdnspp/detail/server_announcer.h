@@ -15,6 +15,7 @@
 
 #include <string>
 #include <vector>
+#include <cstdint>
 #include <utility>
 #include <system_error>
 
@@ -32,11 +33,14 @@ inline answer_plan announcement_plan(const service_info &info, const service_opt
 template <policy_like P>
 class server_announcer
 {
+    using send_function = void (server_announcer::*)();
+
 public:
     using live_callback = move_only_function<void()>;
 
     server_announcer(server_context<P> &ctx, server_multicast<P> &multicast, live_callback live_cb)
-        : m_ctx(ctx)
+        : m_round(0)
+        , m_ctx(ctx)
         , m_live_cb(std::move(live_cb))
         , m_multicast(multicast)
     {
@@ -44,17 +48,27 @@ public:
 
     void start()
     {
+        ++m_round;
         begin_announcing(m_ctx.pa_state);
         send_announce();
     }
 
+    // RFC 6762 section 8.4: "the host MUST repeat the Announcing step described above to update neighboring caches."
     void announce_update()
     {
+        ++m_round;
+        if(m_ctx.pa_state.state == server_state::announcing)
+        {
+            begin_announcing(m_ctx.pa_state);
+            send_announce();
+            return;
+        }
         m_ctx.pa_state.announce_count = 0;
         send_update_announce();
     }
 
 private:
+    uint32_t m_round;
     server_context<P> &m_ctx;
     live_callback m_live_cb;
     server_multicast<P> &m_multicast;
@@ -71,14 +85,7 @@ private:
             m_live_cb();
             return;
         }
-        m_ctx.response_timer.expires_after(
-            announce_wait(m_ctx.opts.announce_interval, m_ctx.pa_state.announce_count));
-        m_ctx.response_timer.async_wait([this](std::error_code ec)
-        {
-            if(ec || m_ctx.pa_state.state != server_state::announcing) return;
-            if(m_ctx.stopped()) return;
-            send_announce();
-        });
+        arm_next(&server_announcer::send_announce);
     }
 
     void send_update_announce()
@@ -87,15 +94,18 @@ private:
         if(m_ctx.pa_state.state != server_state::live) return;
 
         send_announcement();
-        if(!advance_announce(m_ctx.pa_state, m_ctx.opts.announce_count))
-            return;
-        m_ctx.response_timer.expires_after(
-            announce_wait(m_ctx.opts.announce_interval, m_ctx.pa_state.announce_count));
-        m_ctx.response_timer.async_wait([this](std::error_code ec)
+        if(advance_announce(m_ctx.pa_state, m_ctx.opts.announce_count))
+            arm_next(&server_announcer::send_update_announce);
+    }
+
+    // A completion queued before a re-arm still reports success, so the round it was armed in tells it apart.
+    void arm_next(send_function send)
+    {
+        m_ctx.response_timer.expires_after(announce_wait(m_ctx.opts.announce_interval, m_ctx.pa_state.announce_count));
+        m_ctx.response_timer.async_wait([this, send, round = m_round](std::error_code ec)
         {
-            if(ec || m_ctx.stopped()) return;
-            if(m_ctx.pa_state.state != server_state::live) return;
-            send_update_announce();
+            if(ec || round != m_round) return;
+            (this->*send)();
         });
     }
 

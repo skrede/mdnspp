@@ -37,7 +37,7 @@ inline std::shared_ptr<shared_server_callbacks> share_server_callbacks(service_o
     });
 }
 
-static_assert(aggregate_arity<service_options>() == 22,
+static_assert(aggregate_arity<service_options>() == 23,
               "service_options gained or lost a field: forward it in clone_service_options or share_server_callbacks");
 
 inline service_options clone_service_options(const service_options &svc)
@@ -45,6 +45,7 @@ inline service_options clone_service_options(const service_options &svc)
     return service_options{
         .announce_count            = svc.announce_count,
         .announce_interval         = svc.announce_interval,
+        .respond_while_announcing  = svc.respond_while_announcing,
         .send_goodbye              = svc.send_goodbye,
         .suppress_known_answers    = svc.suppress_known_answers,
         .respond_to_meta_queries   = svc.respond_to_meta_queries,

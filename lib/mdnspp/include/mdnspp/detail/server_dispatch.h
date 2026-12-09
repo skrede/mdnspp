@@ -55,8 +55,7 @@ public:
             return;
         }
 
-        // Queries are not answered while announcing.
-        if(state == server_state::live)
+        if(m_ctx.answers_queries())
             on_query(sender, cdata, flags);
     }
 

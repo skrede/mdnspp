@@ -83,6 +83,12 @@ public:
 
     bool stopped() const noexcept { return m_stopped.load(std::memory_order_acquire); }
 
+    bool answers_queries() const noexcept
+    {
+        const server_state state = pa_state.state;
+        return state == server_state::live || (state == server_state::announcing && opts.respond_while_announcing);
+    }
+
     qu_history<policy_clock_t<P>> &history() noexcept { return m_history; }
 
     uint16_t multicast_port() const noexcept { return m_multicast.port; }

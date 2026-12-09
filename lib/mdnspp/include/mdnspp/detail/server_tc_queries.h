@@ -7,7 +7,6 @@
 #include "mdnspp/detail/server_responder.h"
 #include "mdnspp/detail/server_query_match.h"
 #include "mdnspp/detail/server_known_answer.h"
-#include "mdnspp/detail/server_probe_announce.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/records.h"
@@ -116,7 +115,7 @@ private:
     void on_expired(clock_type::time_point due)
     {
         m_armed = false;
-        if(m_ctx.pa_state.state != server_state::live)
+        if(!m_ctx.answers_queries())
         {
             clear();
             return;
@@ -124,7 +123,7 @@ private:
 
         for(const auto &[sender, session] : m_accumulator.take_expired((std::max)(clock_type::now(), due)))
         {
-            if(m_ctx.stopped() || m_ctx.pa_state.state != server_state::live)
+            if(m_ctx.stopped() || !m_ctx.answers_queries())
                 break;
             answer(sender, session);
         }

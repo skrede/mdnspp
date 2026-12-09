@@ -146,7 +146,12 @@ Unit tests cover:
   announcing, and never delay a goodbye; server_announce_interval_test for the
   one-second minimum announce_interval; server_announce_schedule_test for the
   waits that double after each announcement, after probing and after an update;
-  server_announce_count_test for the announce_count range of 2 to 8)
+  server_announce_count_test for the announce_count range of 2 to 8;
+  server_announce_update_test for an update while announcing that goes out at once
+  and starts a fresh round, the one-second limit on that round, and timer completions
+  left over from an earlier round; server_announcing_answers_test for ordinary, QU,
+  legacy unicast and truncated queries and probes answered while announcing, the
+  one-second limit they share with the announcements, and respond_while_announcing)
 - Corrective multicast (tests/unit/server/: server_corrective_test for the
   delayed re-announcement of a record another responder repeats with less than
   half its TTL, the exact-half and goodbye guards, the server's own goodbye
@@ -293,7 +298,8 @@ Unit tests cover:
 - Multi-NIC orchestration: group instance lifecycle, dynamic builder, and
   interface monitoring (tests/unit/nic_group/: nic_group_server_test (grouped servers probe
   without the unicast-response bit in each family),
-  nic_group_monitor_test, nic_group_options_test, nic_group_dynamic_test,
+  nic_group_monitor_test, nic_group_options_test, nic_group_clone_options_test (the
+  service options the group copies to its servers), nic_group_dynamic_test,
   nic_group_siblings_test; nic_monitor_test), one instance set per address
   family per NIC and the two-argument socket options factory
   (nic_group_families_test), the multicast group and interface the default

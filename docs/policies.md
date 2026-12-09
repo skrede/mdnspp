@@ -410,7 +410,10 @@ state machine after `async_start()` is called:
 - **announcing** &mdash; sends a configurable burst of unsolicited announcements
   (`announce_count` packets, 2 to 8; the waits start at `announce_interval`
   and double after each packet; default 2 packets 1 second apart) per RFC 6762
-  section 8.3.
+  section 8.3. Queries are answered while announcing, under the same
+  one-second limit as the announcements, unless
+  `service_options::respond_while_announcing` is `false`. An
+  `update_service_info()` while announcing starts the round over at once.
 - **live** -- the server responds to matching queries (shared records take
   the 20--120 ms random multicast delay; responses consisting solely of
   probe-verified unique records go immediately) and keeps monitoring for

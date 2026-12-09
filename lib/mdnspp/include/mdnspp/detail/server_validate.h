@@ -26,10 +26,11 @@ inline bool invalid_service_names(const service_info &info)
            || info.hostname.empty();
 }
 
-// RFC 6762 section 8.3: "The Multicast DNS responder MUST send at least two unsolicited responses, one second apart."
+// RFC 6762 section 8.3: "The Multicast DNS responder MUST send at least two unsolicited responses, one second apart.
+// To provide increased robustness against packet loss, a responder MAY send up to eight unsolicited responses"
 inline bool invalid_schedule(const service_options &opts)
 {
-    return opts.probe_count < 1 || opts.announce_count < 1
+    return opts.probe_count < 1 || opts.announce_count < 2 || opts.announce_count > 8
            || opts.probe_interval <= std::chrono::milliseconds::zero()
            || opts.announce_interval < std::chrono::seconds{1}
            || opts.probe_initial_delay_max < std::chrono::milliseconds::zero()

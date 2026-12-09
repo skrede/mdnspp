@@ -75,7 +75,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Tiebreak loss deferral | Loser defers by `probe_defer_delay` (default 1 s) before re-probing |
 | Implemented | Probe rate limiting (§8.1) | After 15 conflicts within 10 s, each subsequent probe attempt waits 5 s; a live conflict counts once, when it resets the server to probing, also if the re-probe then confirms it |
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
-| Implemented | Announcement burst after probing | Configurable `announce_count` and `announce_interval` |
+| Implemented | Announcement burst after probing | Configurable `announce_count` (2 to 8, other counts are rejected) and `announce_interval`; the wait after each announcement doubles, starting at `announce_interval` (§8.3) |
 | Implemented | Post-probe conflict detection (§9) | A response observed while announcing or live that asserts different rdata for the server's unique names resets the server to probing under the same names; `on_conflict` is called only if that probing meets a conflict |
 | Implemented | A zero-TTL record is no conflict while probing or live (§10.1) | A goodbye in a response, such as one a sibling server of a `nic_group` sends when its interface goes away or the previous instance of a restarted service sends, withdraws a record and claims nothing, so it neither renames a probing server nor resets a live one; a probe's authority records are compared whatever their TTL |
 | Implemented | Responses before the first re-probe probe are ignored (§8.1, library choice) | A response received between a live conflict and the first probe of the resulting re-probe is dropped; startup probing is unchanged |
@@ -169,9 +169,14 @@ probe-announce-live state machine:
    `opts.on_conflict = mdnspp::rename_on_conflict;`.
 
 4. **Announcing.** After probing succeeds, the server sends an announcement
-   burst: `announce_count` unsolicited responses at `announce_interval`
-   intervals (defaults: 2 announcements at 1 s; the interval is at least one
-   second, RFC 6762 §8.3). The announcement contains all resource records
+   burst: `announce_count` unsolicited responses, 2 to 8 of them. The wait
+   after the first is `announce_interval` and each later wait is twice the
+   previous one (defaults: 2 announcements 1 s apart; four announcements wait
+   1 s, 2 s and 4 s; the interval is at least one second). RFC 6762 §8.3:
+
+   > The Multicast DNS responder MUST send at least two unsolicited responses, one second apart.  To provide increased robustness against packet loss, a responder MAY send up to eight unsolicited responses, provided that the interval between unsolicited responses increases by at least a factor of two with every response sent.
+
+   The announcement contains all resource records
    (PTR, SRV, TXT, A/AAAA); a record multicast less than a second before a
    round is held and sent when its second is up (RFC 6762 §6).
 
@@ -203,8 +208,8 @@ probe-announce-live state machine:
 | `probe_initial_delay_max` | `std::chrono::milliseconds` | `250` | Upper bound of the random initial probe delay. |
 | `probe_authority_ttl` | `std::chrono::seconds` | `120` | TTL on authority-section records in probe queries. |
 | `probe_defer_delay` | `std::chrono::milliseconds` | `1000` | Deferral after losing a simultaneous-probe tiebreak. |
-| `announce_count` | `uint8_t` | `2` | Number of announcement packets in the burst. |
-| `announce_interval` | `std::chrono::milliseconds` | `1000` | Interval between announcement packets; at least one second, a shorter one is rejected. |
+| `announce_count` | `uint8_t` | `2` | Number of announcement packets in the burst, 2 to 8; other values are rejected. |
+| `announce_interval` | `std::chrono::milliseconds` | `1000` | Wait after the first announcement; each later wait doubles. At least one second, a shorter one is rejected. |
 
 These fields are part of `service_options`. See
 [service_options](../api/service_options.md) for the full struct reference.

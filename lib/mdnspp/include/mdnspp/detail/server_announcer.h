@@ -71,7 +71,8 @@ private:
             m_live_cb();
             return;
         }
-        m_ctx.response_timer.expires_after(m_ctx.opts.announce_interval);
+        m_ctx.response_timer.expires_after(
+            announce_wait(m_ctx.opts.announce_interval, m_ctx.pa_state.announce_count));
         m_ctx.response_timer.async_wait([this](std::error_code ec)
         {
             if(ec || m_ctx.pa_state.state != server_state::announcing) return;
@@ -88,7 +89,8 @@ private:
         send_announcement();
         if(!advance_announce(m_ctx.pa_state, m_ctx.opts.announce_count))
             return;
-        m_ctx.response_timer.expires_after(m_ctx.opts.announce_interval);
+        m_ctx.response_timer.expires_after(
+            announce_wait(m_ctx.opts.announce_interval, m_ctx.pa_state.announce_count));
         m_ctx.response_timer.async_wait([this](std::error_code ec)
         {
             if(ec || m_ctx.stopped()) return;

@@ -30,20 +30,21 @@ mdnspp::service_info harness_service()
     return info;
 }
 
-mdnspp::service_options with_probes(uint8_t probe_count)
+mdnspp::service_options scheduled(uint8_t probe_count, uint8_t announce_count)
 {
     mdnspp::service_options opts;
     opts.probe_count = probe_count;
+    opts.announce_count = announce_count;
     return opts;
 }
 
-std::optional<std::error_code> outcome_after_advance_to_live(uint8_t probe_count)
+std::optional<std::error_code> outcome_after_advance_to_live(uint8_t probe_count, uint8_t announce_count = 2)
 {
     inproc_harness h;
     std::optional<std::error_code> outcome;
-    auto server = h.make_server(harness_service(), with_probes(probe_count));
+    auto server = h.make_server(harness_service(), scheduled(probe_count, announce_count));
     server.async_start([&outcome](std::error_code ec) { outcome = ec; });
-    h.advance_to_live(server, with_probes(probe_count));
+    h.advance_to_live(server, scheduled(probe_count, announce_count));
     // A copy, so the cancellation the server's destructor reports does not reach the caller's value.
     return std::optional<std::error_code>{outcome};
 }
@@ -82,6 +83,13 @@ TEST_CASE("advance_to_live brings a server with three probes live", "[inproc][ha
 TEST_CASE("advance_to_live brings a server with one probe live", "[inproc][harness]")
 {
     const std::optional<std::error_code> outcome = outcome_after_advance_to_live(1);
+    REQUIRE(outcome.has_value());
+    CHECK_FALSE(*outcome);
+}
+
+TEST_CASE("advance_to_live brings a server with four announcements live", "[inproc][harness]")
+{
+    const std::optional<std::error_code> outcome = outcome_after_advance_to_live(3, 4);
     REQUIRE(outcome.has_value());
     CHECK_FALSE(*outcome);
 }

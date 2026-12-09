@@ -50,7 +50,6 @@ inline mdnspp::service_info make_info(const std::string &name, const std::string
 inline mdnspp::service_options fast_service_options()
 {
     return mdnspp::service_options{
-        .announce_count = 1,
         .probe_count = 1,
         .probe_interval = 10ms,
         .probe_initial_delay_max = 0ms

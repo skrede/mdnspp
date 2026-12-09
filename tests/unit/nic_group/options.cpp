@@ -60,7 +60,7 @@ std::vector<server_peer_options> tuned_server(int32_t &queries)
     std::vector<server_peer_options> opts;
     opts.push_back(server_peer_options{.info = make_service("svc._test._tcp.local.")});
     opts[0].service.srv_ttl = 77s;
-    opts[0].service.announce_count = 1;
+    opts[0].service.announce_count = 3;
     opts[0].service.respond_to_meta_queries = false;
     opts[0].service.on_query = [&queries](const endpoint &, dns_type, response_mode) { ++queries; };
     return opts;
@@ -164,13 +164,15 @@ TEST_CASE("nic_group forwards every service option to the per-NIC servers", "[ni
     server_group grp{f.executor, f.make_grp_opts(), tuned_server(queries)};
     grp.start();
     f.advance_to_live();
+    f.advance(1000ms);
+    f.advance(1000ms);
 
-    CHECK(sniffer.responses == 1);
-    CHECK(srv_ttls.ttls == std::vector<uint32_t>{77});
+    CHECK(sniffer.responses == 3);
+    CHECK(srv_ttls.ttls == std::vector<uint32_t>{77, 77, 77});
     ask(f, "_services._dns-sd._udp.local.");
-    CHECK(sniffer.responses == 1);
+    CHECK(sniffer.responses == 3);
     ask(f, "_test._tcp.local.");
     CHECK(queries > 0);
-    CHECK(sniffer.responses == 2);
+    CHECK(sniffer.responses == 4);
     grp.stop();
 }

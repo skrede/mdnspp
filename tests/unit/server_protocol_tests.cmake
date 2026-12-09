@@ -35,3 +35,5 @@ make_inproc_subdir_test(inproc_bus_all_addresses_test inproc_bus/all_addresses.c
 make_subdir_test(server_probe_size_test server/probe_size.cpp)
 make_subdir_test(server_probe_size_rename_test server/probe_size_rename.cpp)
 make_subdir_test(server_probe_floor_scope_test server/probe_floor_scope.cpp)
+make_subdir_test(server_announce_schedule_test server/announce_schedule.cpp)
+make_subdir_test(server_announce_count_test server/announce_count.cpp)

@@ -18,6 +18,8 @@
 #include "mdnspp/basic_service_server.h"
 #include "mdnspp/basic_service_monitor.h"
 
+#include "mdnspp/detail/server_probe_announce.h"
+
 #include "mdnspp/testing/test_clock.h"
 
 #include <chrono>
@@ -82,7 +84,7 @@ struct inproc_harness
     }
 
     // The maximum initial delay fires the first probe whatever the random draw; probe_count probe intervals then
-    // cover probes 2 to probe_count and the conflict window after the last probe. The first announcement is immediate.
+    // cover probes 2 to probe_count and the conflict window after the last probe. Announcement waits are the server's.
     void advance_to_live(basic_service_server<inproc_test_policy> &server,
                          service_options opts = {})
     {
@@ -90,7 +92,7 @@ struct inproc_harness
         for(uint8_t i = 0; i < opts.probe_count; ++i)
             advance(opts.probe_interval);
         for(uint8_t i = 1; i < opts.announce_count; ++i)
-            advance(opts.announce_interval);
+            advance(detail::announce_wait(opts.announce_interval, i));
         (void)server;
     }
 };

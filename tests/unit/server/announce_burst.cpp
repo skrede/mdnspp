@@ -17,10 +17,9 @@ constexpr const char *enumeration = "_services._dns-sd._udp.local.";
 constexpr const char *printer = "_printer._sub._http._tcp.local.";
 constexpr const char *scanner = "_scanner._sub._http._tcp.local.";
 
-service_options one_round(bool subtypes, bool enumeration_ptr)
+service_options announcing(bool subtypes, bool enumeration_ptr)
 {
     service_options opts;
-    opts.announce_count = 1;
     opts.announce_subtypes = subtypes;
     opts.respond_to_meta_queries = enumeration_ptr;
     return opts;
@@ -43,7 +42,7 @@ void announce_once(server_fixture &f)
 
 TEST_CASE("an announcement round of a large service is a burst of bounded packets", "[server_announce_burst]")
 {
-    server_fixture f{make_large_txt_service(1500), one_round(false, false)};
+    server_fixture f{make_large_txt_service(1500), announcing(false, false)};
     announce_once(f);
     const auto packets = response_packets(f.sent());
 
@@ -63,7 +62,7 @@ TEST_CASE("an announcement round of a large service is a burst of bounded packet
 
 TEST_CASE("a small service announces its subtype and enumeration PTRs in one packet", "[server_announce_burst]")
 {
-    server_fixture f{with_subtypes({"_printer", "_scanner"}), one_round(true, true)};
+    server_fixture f{with_subtypes({"_printer", "_scanner"}), announcing(true, true)};
     announce_once(f);
     const auto packets = response_packets(f.sent());
 
@@ -80,7 +79,7 @@ TEST_CASE("a small service announces its subtype and enumeration PTRs in one pac
 
 TEST_CASE("a subtype label that does not encode adds no record and no empty datagram", "[server_announce_burst]")
 {
-    server_fixture f{with_subtypes({"_printer", std::string(70, 'a')}), one_round(true, true)};
+    server_fixture f{with_subtypes({"_printer", std::string(70, 'a')}), announcing(true, true)};
     announce_once(f);
     f.stop();
 

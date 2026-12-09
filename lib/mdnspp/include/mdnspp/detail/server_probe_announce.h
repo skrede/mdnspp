@@ -54,6 +54,13 @@ inline bool advance_announce(probe_announce_state &s, uint8_t max_count)
     return s.announce_count < max_count;
 }
 
+// RFC 6762 section 8.3: "the interval between unsolicited responses increases by at least a factor of two with every
+// response sent."
+inline std::chrono::milliseconds announce_wait(std::chrono::milliseconds interval, uint8_t sent)
+{
+    return interval * (uint32_t{1} << (sent - 1u));
+}
+
 inline void begin_probing(probe_announce_state &s)
 {
     s.state = server_state::probing;

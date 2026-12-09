@@ -58,7 +58,7 @@ Constructs the server from an executor and a [`service_info`](#service_info) des
 Options are validated at construction. The constructor fails with `std::errc::invalid_argument`, thrown as `std::system_error`, when
 
 - `service_name`, `service_type` or `hostname` of `info` is empty; `dns_name` turns invalid presentation text into the empty name, so invalid names and the root name are rejected as well;
-- `probe_count` or `announce_count` is zero, `probe_interval` is not positive, `announce_interval` is below one second (RFC 6762 section 8.3), or `probe_initial_delay_max` or `probe_defer_delay` is negative;
+- `probe_count` is zero, `announce_count` is outside 2 to 8 (RFC 6762 section 8.3: at least two, up to eight), `probe_interval` is not positive, `announce_interval` is below one second (RFC 6762 section 8.3), or `probe_initial_delay_max` or `probe_defer_delay` is negative;
 - `ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`, `fallback_record_ttl` or `probe_authority_ttl` is not positive;
 - in `mdns_opts`, `legacy_unicast_ttl` is not positive;
 - `mdns_opts` breaks any of the [`mdns_options` rules](mdns_options.md#validation) that the other peers apply, so a server rejects every `mdns_options` the observer, querier, service discovery and service monitor reject.
@@ -115,7 +115,7 @@ void async_start(completion_handler on_ready = {}, completion_handler on_done = 
 Begins the probe -> announce -> live sequence and returns immediately.
 
 - **Probing:** sends 3 probe queries at 250 ms intervals (with a random 0--250 ms initial delay per RFC 6762 section 8.1), probing both the service instance name and the hostname. If a conflicting response is detected, `service_options::on_conflict` is called with the contested name and whether it is the instance or the hostname.
-- **Announcing:** sends `announce_count` unsolicited announcements at `announce_interval` intervals.
+- **Announcing:** sends `announce_count` unsolicited announcements; the wait after the first is `announce_interval` and each later wait doubles (RFC 6762 section 8.3), so four announcements with the default interval go out at 0 s, 1 s, 3 s and 7 s.
 - **Live:** the server responds to matching queries and continues conflict monitoring (RFC 6762 section 9). A conflicting response puts the server back into probing under the same names without calling `on_conflict`; the callback is called only if that probing meets a conflict.
 
 Completion semantics:
@@ -139,7 +139,7 @@ Idempotent and callable from any thread. Posts the teardown to the executor, so 
 void update_service_info(service_info new_info);
 ```
 
-Replaces the service's metadata at runtime. A change of port, priority, weight, TXT records or addresses under the same names sends an unsolicited announcement burst with all records (PTR, SRV, TXT, A/AAAA) per RFC 6762 section 8.4; the number of announcements and their interval are controlled by `service_options::announce_count` and `service_options::announce_interval`. A changed `service_name`, `service_type` or `subtypes`, a changed `hostname` of an owned host, or a host that turns from `external` to `owned` is a new record set and re-enters probing first (RFC 6762 section 8.1). When the replacement info carries `auto_address` (a `service_info::make()` result with an explicit `hostname`), its unset address fields are re-resolved under the `async_start` rule before the announcement (see [service_info](service_info.md)).
+Replaces the service's metadata at runtime. A change of port, priority, weight, TXT records or addresses under the same names sends an unsolicited announcement burst with all records (PTR, SRV, TXT, A/AAAA) per RFC 6762 section 8.4; the number of announcements and their first interval are controlled by `service_options::announce_count` and `service_options::announce_interval`, and the waits double after each announcement as they do after probing. A changed `service_name`, `service_type` or `subtypes`, a changed `hostname` of an owned host, or a host that turns from `external` to `owned` is a new record set and re-enters probing first (RFC 6762 section 8.1). When the replacement info carries `auto_address` (a `service_info::make()` result with an explicit `hostname`), its unset address fields are re-resolved under the `async_start` rule before the announcement (see [service_info](service_info.md)).
 
 Goodbyes (TTL 0, multicast) go out before the new identity is probed or announced, whatever `service_options::send_goodbye` says; that option governs only `stop()`:
 
@@ -243,7 +243,7 @@ The server progresses through five states:
 |-------|-------------|------------------|
 | **idle** | Constructed but `async_start()` not yet called. | — |
 | **probing** | Sending probe queries (3 probes at 250 ms intervals) for the instance name and hostname. Incoming responses and simultaneous probes are checked for conflicts (§8.1, §8.2.1). | `stop()` here fires `on_ready` with `operation_canceled`; the first probing sends no goodbye, while re-probing (after a live conflict or a renaming update) a goodbye withdraws the last announcement. |
-| **announcing** | Sending the unsolicited announcement burst (`announce_count` packets at `announce_interval`). | `stop()` here fires `on_ready` with `operation_canceled`; a goodbye is sent. |
+| **announcing** | Sending the unsolicited announcement burst (`announce_count` packets; the waits start at `announce_interval` and double after each one). | `stop()` here fires `on_ready` with `operation_canceled`; a goodbye is sent. |
 | **live** | Responding to matching queries; post-probe conflict monitoring active (§9): a conflicting response re-enters probing under the same names. | `on_ready` has fired with `std::error_code{}`. |
 | **stopped** | `stop()` called or conflict resolution failed permanently. | `on_done` has fired with `std::error_code{}` after teardown. |
 

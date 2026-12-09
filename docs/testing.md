@@ -144,7 +144,9 @@ Unit tests cover:
   tests/unit/server/: server_announce_limit_test for announcement rounds that hold
   records multicast within the last second, release them at their second also while
   announcing, and never delay a goodbye; server_announce_interval_test for the
-  one-second minimum announce_interval)
+  one-second minimum announce_interval; server_announce_schedule_test for the
+  waits that double after each announcement, after probing and after an update;
+  server_announce_count_test for the announce_count range of 2 to 8)
 - Corrective multicast (tests/unit/server/: server_corrective_test for the
   delayed re-announcement of a record another responder repeats with less than
   half its TTL, the exact-half and goodbye guards, the server's own goodbye
@@ -450,8 +452,9 @@ and `inproc_executor<test_clock>` so tests can advance simulated time with
 - `advance_to_live(server, opts)` advances `opts.probe_initial_delay_max` (so the
   first probe fires whatever the random initial delay), `opts.probe_count`
   `opts.probe_interval` steps (probes 2 to `probe_count` and the conflict window
-  after the last probe), and `opts.announce_count - 1` `opts.announce_interval`
-  steps; with the default `service_options` that is 2000 ms. Pass the server's
+  after the last probe), and one step per further announcement by the server's
+  own doubling wait (`opts.announce_interval`, then twice that, and so on); with
+  the default `service_options` that is 2000 ms. Pass the server's
   `service_options` when they are not the defaults.
 
 Beyond the core scenarios below, dedicated suites cover legacy unicast

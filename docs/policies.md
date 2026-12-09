@@ -408,8 +408,9 @@ state machine after `async_start()` is called:
   Any conflicting response triggers the `service_options::on_conflict`
   callback.
 - **announcing** &mdash; sends a configurable burst of unsolicited announcements
-  (`announce_count` packets at `announce_interval` intervals, default 2
-  packets at 1 second) per RFC 6762 section 8.3.
+  (`announce_count` packets, 2 to 8; the waits start at `announce_interval`
+  and double after each packet; default 2 packets 1 second apart) per RFC 6762
+  section 8.3.
 - **live** -- the server responds to matching queries (shared records take
   the 20--120 ms random multicast delay; responses consisting solely of
   probe-verified unique records go immediately) and keeps monitoring for

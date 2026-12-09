@@ -58,12 +58,13 @@ Constructs the server from an executor and a [`service_info`](#service_info) des
 Options are validated at construction. The constructor fails with `std::errc::invalid_argument`, thrown as `std::system_error`, when
 
 - `service_name`, `service_type` or `hostname` of `info` is empty; `dns_name` turns invalid presentation text into the empty name, so invalid names and the root name are rejected as well;
+- `max_probe_payload` is 0 or above its limit: 8972 bytes when `socket_options::multicast_group` is an IPv4 address, 8952 bytes for any other group, so no probe packet exceeds 9000 bytes with its IP and UDP headers;
 - `probe_count` is zero, `announce_count` is outside 2 to 8 (RFC 6762 section 8.3: at least two, up to eight), `probe_interval` is not positive, `announce_interval` is below one second (RFC 6762 section 8.3), or `probe_initial_delay_max` or `probe_defer_delay` is negative;
 - `ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`, `fallback_record_ttl` or `probe_authority_ttl` is not positive;
 - in `mdns_opts`, `legacy_unicast_ttl` is not positive;
 - `mdns_opts` breaks any of the [`mdns_options` rules](mdns_options.md#validation) that the other peers apply, so a server rejects every `mdns_options` the observer, querier, service discovery and service monitor reject.
 
-The constructor fails with `mdns_error::probe_too_large` when the probe of `info` (the questions plus the SRV, TXT and owned address records) exceeds 8952 bytes of DNS payload, the 9000-byte limit of RFC 6762 section 17 less the IPv6 and UDP headers. TXT data over 65535 bytes, which no record can carry, counts in full and is rejected the same way. Invalid names are reported first, then the probe size, then the options. Construction sees the configured addresses only; addresses resolved at `async_start` are checked when the probe is built (see `async_start`).
+The constructor fails with `mdns_error::probe_too_large` when the probe of `info` (the questions plus the SRV, TXT and owned address records) exceeds `service_options::max_probe_payload` bytes of DNS payload, 8952 by default: the 9000-byte limit of RFC 6762 section 17 less the IPv6 and UDP headers, which is arithmetic, not an RFC figure (see [max_probe_payload](options/max_probe_payload_in_service_options.md)). TXT data over 65535 bytes, which no record can carry, counts in full and is rejected the same way. Invalid names are reported first, then an invalid `max_probe_payload`, then the probe size, then the options, then `mdns_options`. Construction sees the configured addresses only; addresses resolved at `async_start` are checked when the probe is built (see `async_start`).
 
 Socket construction failure also throws.
 
@@ -120,7 +121,7 @@ Begins the probe -> announce -> live sequence and returns immediately.
 
 Completion semantics:
 
-- `on_ready` fires once with the startup outcome: `std::error_code{}` when the server reaches the live state; `mdns_error::probe_conflict` when conflict resolution fails permanently (the `on_conflict` callback returned `std::nullopt` or was not set); `std::errc::invalid_argument` when the service names cannot be encoded; `mdns_error::probe_too_large` when the probe grew past 8952 bytes of DNS payload after construction (addresses resolved at start, a group rename, or a name returned by `on_conflict`), in which case the probe is not sent; `std::errc::operation_canceled` when `stop()` is called before the server is live. An `update_service_info()` while announcing starts the round over, so `on_ready` follows the last announcement of that fresh round. A server that was already live and is stopped because its re-probe grew past the limit reports `mdns_error::probe_too_large` through `on_error` with the context `"probe send"` instead, since `on_ready` has already fired; `on_done` follows as on every stop.
+- `on_ready` fires once with the startup outcome: `std::error_code{}` when the server reaches the live state; `mdns_error::probe_conflict` when conflict resolution fails permanently (the `on_conflict` callback returned `std::nullopt` or was not set); `std::errc::invalid_argument` when the service names cannot be encoded; `mdns_error::probe_too_large` when the probe grew past `max_probe_payload` (8952 bytes of DNS payload by default) after construction (addresses resolved at start, a group rename, or a name returned by `on_conflict`), in which case the probe is not sent; `std::errc::operation_canceled` when `stop()` is called before the server is live. An `update_service_info()` while announcing starts the round over, so `on_ready` follows the last announcement of that fresh round. A server that was already live and is stopped because its re-probe grew past the limit reports `mdns_error::probe_too_large` through `on_error` with the context `"probe send"` instead, since `on_ready` has already fired; `on_done` follows as on every stop.
 - `on_done` ALWAYS fires with `std::error_code{}` after teardown completes — both on `stop()` and on the permanent-probe-failure path. A program waiting for `on_done` therefore never hangs after a conflict dead-end.
 
 `async_start` is one-shot: a second call completes `on_ready` with `std::errc::operation_in_progress`; a call after `stop()` completes `on_ready` with `std::errc::invalid_argument`. Misuse is detected through atomic flags only, so a misusing call is safe from any thread. The misuse completion is posted to the executor, never invoked inline on the caller thread. The running sequence is unaffected.
@@ -148,7 +149,7 @@ Goodbyes (TTL 0, multicast) go out before the new identity is probed or announce
 - A record whose data changes under the same name and type, such as a new port, is not withdrawn; the cache-flush bit of the next announcement replaces it.
 - Only records that were announced are withdrawn: an update during the first probing sends nothing, and the `_services._dns-sd._udp` PTR is never withdrawn. A rename accepted from `on_conflict` after the old name was announced withdraws the old name the same way.
 
-An update with an empty or root `service_name`, `service_type` or `hostname` is refused: nothing is sent, the current identity stays, and `on_error` receives `std::errc::invalid_argument` with the context `"update_service_info"`. An update whose probe would exceed 8952 bytes of DNS payload is refused the same way with `mdns_error::probe_too_large`.
+An update with an empty or root `service_name`, `service_type` or `hostname` is refused: nothing is sent, the current identity stays, and `on_error` receives `std::errc::invalid_argument` with the context `"update_service_info"`. An update whose probe would exceed `max_probe_payload` (8952 bytes of DNS payload by default) is refused the same way with `mdns_error::probe_too_large`.
 
 **Thread-safety:** May be called from any thread. Internally uses `P::post()` to schedule the update on the server's event loop, ensuring no data races with the receive loop.
 
@@ -175,7 +176,7 @@ srv.update_service_info(mdnspp::service_info{
 
 ### Response size
 
-A response to a query is built as packets whose DNS payload is at most 1452 bytes each (1500 minus the IPv6 and UDP headers). A record that is larger than that goes alone in a packet of its own, and a packet is never larger than 9000 bytes including the IP and UDP headers (8952 bytes of DNS payload); a record that cannot fit even alone is left out and reported through `on_error` with `std::errc::message_size` and the context `"record too large to send"`, and the rest of the response is still sent. A probe is never split, because every probed record must be in its one Authority section (RFC 6762 section 8.2); a service whose probe exceeds 8952 bytes of DNS payload is rejected instead (`mdns_error::probe_too_large`).
+A response to a query is built as packets whose DNS payload is at most 1452 bytes each (1500 minus the IPv6 and UDP headers). A record that is larger than that goes alone in a packet of its own, and a packet is never larger than 9000 bytes including the IP and UDP headers (8952 bytes of DNS payload); a record that cannot fit even alone is left out and reported through `on_error` with `std::errc::message_size` and the context `"record too large to send"`, and the rest of the response is still sent. A probe is never split, because every probed record must be in its one Authority section (RFC 6762 section 8.2); a service whose probe exceeds `service_options::max_probe_payload` (8952 bytes of DNS payload by default) is rejected instead (`mdns_error::probe_too_large`). The option bounds probes only; responses keep the 1452-byte target and the 8952-byte ceiling.
 
 A set of unique records (SRV, TXT, A, AAAA under one name) stays whole in one packet when it fits one. A set too large for one packet is spread over consecutive packets sent back to back, with the cache-flush bit on every member (RFC 6762 section 10.2). Answers keep their order across packets. An additional record set (for example the SRV, TXT and address records that follow a PTR answer) goes whole into the first packet with room, or is left out; it never opens a packet while there are answers and is never split.
 
@@ -208,7 +209,7 @@ The handler receives the error code and a context string identifying the failure
 
 | Context | Failure |
 |---------|---------|
-| `"probe send"` | sending a probe query; also `mdns_error::probe_too_large` when a live server's re-probe grew past 8952 bytes of DNS payload and the server stopped instead of sending it |
+| `"probe send"` | sending a probe query; also `mdns_error::probe_too_large` when a live server's re-probe grew past `max_probe_payload` (8952 bytes of DNS payload by default) and the server stopped instead of sending it |
 | `"announcement send"` | sending an announcement round at its scheduled time, with its meta-query and subtype PTRs |
 | `"response send"` | sending a multicast or QU unicast answer, or announcement records the rate limit held and sent later |
 | `"legacy unicast response"` | answering a legacy unicast query (RFC 6762 section 6.7) |

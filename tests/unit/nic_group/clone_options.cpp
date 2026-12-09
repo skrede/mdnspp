@@ -23,3 +23,13 @@ TEST_CASE("clone_service_options copies rate_limit_additionals", "[nic_group][op
 
     CHECK_FALSE(clone.rate_limit_additionals);
 }
+
+TEST_CASE("clone_service_options copies max_probe_payload", "[nic_group][options]")
+{
+    mdnspp::service_options opts;
+    opts.max_probe_payload = 1452;
+
+    const mdnspp::service_options clone = mdnspp::detail::clone_service_options(opts);
+
+    CHECK(clone.max_probe_payload == 1452);
+}

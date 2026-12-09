@@ -14,10 +14,12 @@ responds to meta-queries.
 Options are validated at server construction: zero `probe_count`, an
 `announce_count` outside 2 to 8, an `announce_interval` below one second, other non-positive
 intervals or TTLs, negative
-`probe_initial_delay_max` or `probe_defer_delay`, and empty or invalid service
+`probe_initial_delay_max` or `probe_defer_delay`, a `max_probe_payload` of 0 or above
+its limit for the multicast group, and empty or invalid service
 names fail with `std::errc::invalid_argument` -- thrown as
 `std::system_error` from the throwing constructor, or reported through the
-`std::error_code` overload. The full list, including the `mdns_options` fields
+`std::error_code` overload. A service whose probe exceeds `max_probe_payload`
+fails with `mdns_error::probe_too_large`. The full list, including the `mdns_options` fields
 the server checks, is in [service_server](service_server.md#throwing).
 
 **Header:**
@@ -61,6 +63,7 @@ struct service_options
     std::chrono::seconds fallback_record_ttl{4500};
     std::chrono::seconds probe_authority_ttl{120};
     std::chrono::milliseconds probe_defer_delay{1000};
+    std::size_t max_probe_payload{8952};
 };
 
 }
@@ -94,6 +97,7 @@ struct service_options
 | `fallback_record_ttl` | `std::chrono::seconds` | `4500s` | RFC 6762 §10 | Fallback TTL used for meta-query PTR and subtype PTR records, which have no per-record-type TTL field. |
 | `probe_authority_ttl` | `std::chrono::seconds` | `120s` | RFC 6762 §8.2 | TTL for the records placed in the authority section of probe queries (the full proposed record set: SRV, TXT, A/AAAA) for simultaneous-probe tiebreaking. This value is not cached by recipients; changing it has no interoperability impact. A non-positive value fails server construction with `std::errc::invalid_argument`. |
 | `probe_defer_delay` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.2 | Delay before re-probing after losing a simultaneous-probe tiebreak. When the tiebreaking comparison indicates the remote probe wins, the local node defers by this duration before restarting its probe sequence. |
+| `max_probe_payload` | `std::size_t` | `8952` | RFC 6762 §17 | The most DNS payload a probe may have. A service whose probe exceeds it is refused with `mdns_error::probe_too_large` at construction and on `update_service_info()`, and a probe that grows past it later stops the server unsent. 1 to 8952 bytes, or up to 8972 when the multicast group is an IPv4 address; 0 and larger values fail construction with `std::errc::invalid_argument`. 8952 and 8972 are the 9000-byte bound of RFC 6762 §17 less the IPv6 or IPv4 and UDP headers. See [max_probe_payload](options/max_probe_payload_in_service_options.md). |
 
 The TTL fields (`ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`, `fallback_record_ttl` and
 `probe_authority_ttl`) are sent as at most 2^31 - 1 s (2147483647 s): RFC 2181 section 8 limits a TTL to 31 bits and

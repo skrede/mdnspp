@@ -59,7 +59,7 @@ protected:
         , m_lifecycle()
     {
         register_rename_handler();
-        if(auto ec = validate_server_options(m_ctx.info, m_ctx.opts, this->m_mdns_opts))
+        if(auto ec = validate_server_options(m_ctx.info, m_ctx.opts, this->m_mdns_opts, this->m_multicast_ep))
             throw std::system_error(ec, "basic_service_server options");
     }
 
@@ -80,7 +80,7 @@ protected:
     {
         register_rename_handler();
         if(!ec)
-            ec = validate_server_options(m_ctx.info, m_ctx.opts, this->m_mdns_opts);
+            ec = validate_server_options(m_ctx.info, m_ctx.opts, this->m_mdns_opts, this->m_multicast_ep);
     }
 
     // The receive loop starts only after the first probe is scheduled.
@@ -114,7 +114,7 @@ protected:
     void update(service_info info)
     {
         if(this->m_stopped.load(std::memory_order_acquire)) return;
-        if(auto ec = validate_service_info(info))
+        if(auto ec = validate_service_info(info, m_ctx.opts.max_probe_payload))
         {
             m_ctx.report_error(ec, "update_service_info");
             return;

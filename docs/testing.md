@@ -102,7 +102,12 @@ Unit tests cover:
   of DNS payload or its TXT data 65535 bytes, a probe of exactly 8952 bytes sent, and
   the error code's category and message; server_probe_size_rename_test for a rename
   that grows the probe past the limit stopping the server unsent, reported through
-  on_ready while probing and through on_error once live, and a rename that still fits)
+  on_ready while probing and through on_error once live, and a rename that still fits;
+  server_probe_ceiling_test for the max_probe_payload default, a lowered ceiling refusing
+  a larger probe at construction, the 8972-byte limit on an IPv4 group and the
+  8952-byte limit on an IPv6 group, a ceiling of 0 or over the limit rejected, and the
+  order names, ceiling, probe size; server_probe_ceiling_runtime_test for an update and a
+  conflict rename refused against a lowered ceiling and accepted under the default)
 - Announcements and goodbyes as bounded bursts (tests/unit/server/:
   server_announce_burst_test for the records of an announcement round, large and small,
   with the subtype and enumeration PTRs; server_goodbye_burst_test for the stop and

@@ -134,7 +134,7 @@ private:
         // defense reaches only one of them, so group members ask for multicast defenses (section 15.1).
         const response_mode mode = m_ctx.siblings.in_group() ? response_mode::multicast : response_mode::unicast;
         auto probe = build_probe_query(m_ctx.info, wire_ttl(m_ctx.opts.probe_authority_ttl), mode);
-        if(const std::error_code ec = probe_error(probe, m_ctx.info))
+        if(const std::error_code ec = probe_error(probe, m_ctx.info, m_ctx.opts.max_probe_payload))
         {
             m_abort_cb(ec);
             return;

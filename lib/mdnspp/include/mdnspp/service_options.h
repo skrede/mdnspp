@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include <string>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -45,6 +46,7 @@ struct service_options
     std::chrono::seconds fallback_record_ttl{4500};
     std::chrono::seconds probe_authority_ttl{120};
     std::chrono::milliseconds probe_defer_delay{1000};
+    std::size_t max_probe_payload{8952};
 };
 
 }

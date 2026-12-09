@@ -16,8 +16,10 @@ namespace mdnspp::detail {
 
 // RFC 6762 section 17: a packet is at most 9000 bytes with its IPv6 and UDP headers, and a response packet should
 // stay within one link MTU. 1452 is 1500 minus those headers; 8952 is 9000 minus them.
+// 8972 is 9000 minus an IPv4 header without options and the UDP header.
 inline constexpr std::size_t response_target_payload = 1452;
 inline constexpr std::size_t response_ceiling_payload = 8952;
+inline constexpr std::size_t ipv4_ceiling_payload = 8972;
 
 inline constexpr uint16_t response_flags = 0x8400;
 inline constexpr uint16_t response_flags_truncated = 0x8600;

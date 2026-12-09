@@ -79,6 +79,7 @@ Six options account for most real-world configuration; everything else in this d
 | [fallback_record_ttl](fallback_record_ttl_in_service_options.md) | Fallback TTL for NSEC, meta-query PTR and subtype PTR records |
 | [probe_authority_ttl](probe_authority_ttl_in_service_options.md) | TTL for records in probe authority sections (tiebreaking) |
 | [probe_defer_delay](probe_defer_delay_in_service_options.md) | Delay before re-probing after losing a simultaneous-probe tiebreak |
+| [max_probe_payload](max_probe_payload_in_service_options.md) | The most DNS payload a probe may have (8952 bytes by default, up to 8972 on an IPv4 group) |
 
 ---
 

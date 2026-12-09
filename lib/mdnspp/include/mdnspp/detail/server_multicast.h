@@ -91,13 +91,15 @@ public:
         flush_held(context);
     }
 
-    // RFC 6762 section 6: an additional record counts as multicast too, so one multicast within the last second
-    // is left out of the response.
+    // RFC 6762 section 6: an additional record counts toward the one-second limit unless rate_limit_additionals is
+    // false; either way it is recorded as multicast.
     void send_plan(const answer_plan &plan, std::string_view context = "response send")
     {
         const time_point now = policy_clock_t<P>::now();
         const auto may_multicast = [&](const server_record &record)
         {
+            if(!m_ctx.opts.rate_limit_additionals)
+                return true;
             const std::optional<time_point> at = m_ctx.multicasts.eligible_at(record, false);
             return !at || *at <= now;
         };

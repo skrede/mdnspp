@@ -36,6 +36,7 @@ struct service_options
     std::chrono::milliseconds probe_interval{250};
     std::chrono::milliseconds probe_initial_delay_max{250};
     bool respond_to_legacy_unicast{true};
+    bool rate_limit_additionals{true};
     std::chrono::seconds ptr_ttl{4500};
     std::chrono::seconds srv_ttl{120};
     std::chrono::seconds txt_ttl{4500};

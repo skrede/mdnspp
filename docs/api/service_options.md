@@ -52,6 +52,7 @@ struct service_options
     std::chrono::milliseconds probe_interval{250};
     std::chrono::milliseconds probe_initial_delay_max{250};
     bool respond_to_legacy_unicast{true};
+    bool rate_limit_additionals{true};
     std::chrono::seconds ptr_ttl{4500};
     std::chrono::seconds srv_ttl{120};
     std::chrono::seconds txt_ttl{4500};
@@ -84,6 +85,7 @@ struct service_options
 | `probe_interval` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Interval between successive probe packets. |
 | `probe_initial_delay_max` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Upper bound on the random initial delay before the first probe is sent. The first probe is delayed by a uniform random value in `[0, probe_initial_delay_max]` to desynchronize simultaneous startups. |
 | `respond_to_legacy_unicast` | `bool` | `true` | RFC 6762 §6.7 | Whether to respond to legacy unicast queries (source port != 5353). When enabled, the responder sends a unicast reply that repeats the query ID and the whole question section, with TTLs capped at `mdns_options::legacy_unicast_ttl`. A query whose questions cannot all be repeated gets no reply. |
+| `rate_limit_additionals` | `bool` | `true` | RFC 6762 §6 | Whether additional records count toward the one-second multicast limit. With `true` an additional record multicast within the last second is left out of a multicast response; with `false` it is added whatever the limit and still counts as multicast for later answers. Answers keep the limit either way. `false` departs from section 6 under the reading that an additional record is a multicast record. See [rate_limit_additionals](options/rate_limit_additionals_in_service_options.md). |
 | `ptr_ttl` | `std::chrono::seconds` | `4500s` | RFC 6762 §10 | TTL for PTR records in outgoing responses. |
 | `srv_ttl` | `std::chrono::seconds` | `120s` | RFC 6762 §10 | TTL for SRV records in outgoing responses. SRV rdata contains a host name; §10 recommends 120 s for host-name-containing records. |
 | `txt_ttl` | `std::chrono::seconds` | `4500s` | RFC 6762 §10 | TTL for TXT records in outgoing responses. |

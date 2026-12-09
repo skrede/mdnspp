@@ -37,7 +37,7 @@ inline std::shared_ptr<shared_server_callbacks> share_server_callbacks(service_o
     });
 }
 
-static_assert(aggregate_arity<service_options>() == 23,
+static_assert(aggregate_arity<service_options>() == 24,
               "service_options gained or lost a field: forward it in clone_service_options or share_server_callbacks");
 
 inline service_options clone_service_options(const service_options &svc)
@@ -54,6 +54,7 @@ inline service_options clone_service_options(const service_options &svc)
         .probe_interval            = svc.probe_interval,
         .probe_initial_delay_max   = svc.probe_initial_delay_max,
         .respond_to_legacy_unicast = svc.respond_to_legacy_unicast,
+        .rate_limit_additionals    = svc.rate_limit_additionals,
         .ptr_ttl                   = svc.ptr_ttl,
         .srv_ttl                   = svc.srv_ttl,
         .txt_ttl                   = svc.txt_ttl,

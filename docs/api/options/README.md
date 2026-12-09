@@ -70,6 +70,7 @@ Six options account for most real-world configuration; everything else in this d
 | [probe_interval](probe_interval_in_service_options.md) | Interval between successive probe packets |
 | [probe_initial_delay_max](probe_initial_delay_max_in_service_options.md) | Upper bound on the random initial delay before the first probe |
 | [respond_to_legacy_unicast](respond_to_legacy_unicast_in_service_options.md) | Whether to respond to legacy unicast queries (source port ≠ 5353) |
+| [rate_limit_additionals](rate_limit_additionals_in_service_options.md) | Whether additional records count toward the one-second multicast limit |
 | [ptr_ttl](ptr_ttl_in_service_options.md) | TTL for PTR records in outgoing responses |
 | [srv_ttl](srv_ttl_in_service_options.md) | TTL for SRV records in outgoing responses |
 | [txt_ttl](txt_ttl_in_service_options.md) | TTL for TXT records in outgoing responses |

@@ -135,7 +135,10 @@ Unit tests cover:
   delay of a repeated answer, the one-second boundary and the exempt goodbye and
   unicast answers; server_rate_limit_split_test for mixed responses split by RRset,
   one burst per instant, additionals left out, and the delayed answers discarded on
-  stop and on a conflict; server_rate_limit_probe_test for the 250 ms probe floor
+  stop and on a conflict; server_additional_limit_test for rate_limit_additionals:
+  additionals added whatever the limit when it is false, still counted toward a later
+  answer's second, answers still limited, and the default that leaves them out;
+  server_rate_limit_probe_test for the 250 ms probe floor
   and the unicast answer to a probe's QU question; server_probe_floor_scope_test for
   the floor reaching only the record sets the probe asks for while an update or a PTR
   answer joining the probe defense keeps the one-second limit; tests/unit/server_detail/:

@@ -44,6 +44,15 @@ throwing constructors throw `std::system_error` with that code. These
 endpoints are not real OS addresses — they are internal identifiers used to
 distinguish sockets on the bus.
 
+**Construction from plain socket options.** Besides the `inproc_socket_options`
+constructors, an `inproc_socket` is built from the base options with
+`inproc_socket(inproc_executor<Clock> &ex, const socket_options &opts)` and its
+`std::error_code &` twin
+`inproc_socket(inproc_executor<Clock> &ex, const socket_options &opts, std::error_code &ec)`.
+`port_override` is then unset, so the bus assigns the port as for a
+default-constructed `inproc_socket_options`. This is what lets an
+`encrypted_socket<inproc_socket>` build from `encrypt_socket_options`.
+
 **Packet delivery.** `inproc_socket::send()` enqueues onto the bus queue rather
 than delivering inline. This avoids re-entrancy in multi-party scenarios.
 After `close()`, the error_code overload of `send()` reports

@@ -45,6 +45,16 @@ public:
     {
     }
 
+    explicit inproc_socket(inproc_executor<Clock> &ex, const socket_options &opts)
+        : inproc_socket(ex, inproc_socket_options{opts})
+    {
+    }
+
+    explicit inproc_socket(inproc_executor<Clock> &ex, const socket_options &opts, std::error_code &ec)
+        : inproc_socket(ex, inproc_socket_options{opts}, ec)
+    {
+    }
+
     explicit inproc_socket(inproc_executor<Clock> &ex, const inproc_socket_options &opts, std::error_code &ec)
         : m_closed(false)
         , m_bus(&ex.bus())

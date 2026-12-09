@@ -158,6 +158,15 @@ uint32_t interface_index() const noexcept;  // only when InnerSocket has interfa
 
 Returns the inner socket's `interface_index()`: the index of the interface the socket is bound to, `0` when unbound. Declared only when `InnerSocket` declares it (the default, asio and mock sockets do; the in-process socket does not). The peers use it to drop multicast received on another interface (see [Receive interface attribution](../../socket-options.md#receive-interface-attribution)).
 
+### get_executor
+
+```cpp
+template <typename Inner = InnerSocket>
+decltype(std::declval<const Inner &>().get_executor()) get_executor() const noexcept;  // only when InnerSocket has get_executor()
+```
+
+Returns the inner socket's executor. Declared only when `InnerSocket` has a const `get_executor()` (the asio socket does; the default, in-process and mock sockets do not). The asio completion-token functions read it to build `asio::cancel_after` timers on the peer's `io_context`.
+
 ### inner
 
 ```cpp

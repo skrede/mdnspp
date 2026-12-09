@@ -341,7 +341,9 @@ Unit tests cover:
   re-arming (encrypt_receive_*_test, including encrypt_receive_rearm_test),
   policy/trait conformance (encrypt_policy_test, encrypt_policy_trait_test),
   the inner socket's interface index forwarded
-  (encrypt_socket_interface_index_test)
+  (encrypt_socket_interface_index_test), every asio completion-token function
+  over encrypted peers including a wrong key (encrypt_asio_adapters_test), and
+  an encrypted server and querier on the in-process bus (encrypt_inproc_peers_test)
 - Encrypt allocation windows: steady-state send and receive allocate nothing
   over the mock socket and over the default socket on IPv4 and IPv6, and no
   more than a plain asio receive loop over the asio socket on IPv4 and IPv6;

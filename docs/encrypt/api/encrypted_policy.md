@@ -57,6 +57,10 @@ Delegates directly to `Inner::post(ex, std::move(fn))`. Thread-safe work schedul
 
 The optional `socket_options_type` member causes `policy_socket_options_t<encrypted_policy<Inner>>` to resolve to `encrypt_socket_options`, enabling the `basic_*` types to pass encryption parameters to the socket on construction.
 
+## Adapters and the in-process bus
+
+Peers of `encrypted_policy<asio_policy>` work with every asio completion-token function (`async_start`, `async_run`, `async_observe`, `async_query`, `async_discover` and `async_browse`); the packets still pass through `encrypted_socket`, so a peer holding another key sees none of the records. Peers of `encrypted_policy<inproc_policy>` run on the in-process bus (see [In-Process Bus](../../inproc-bus.md)).
+
 ## Usage Example
 
 ```cpp

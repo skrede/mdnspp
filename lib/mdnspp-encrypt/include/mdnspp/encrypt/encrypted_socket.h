@@ -118,6 +118,12 @@ public:
         return m_inner.interface_index();
     }
 
+    template <typename Inner = InnerSocket>
+    decltype(std::declval<const Inner &>().get_executor()) get_executor() const noexcept
+    {
+        return m_inner.get_executor();
+    }
+
     InnerSocket &inner() noexcept { return m_inner; }
     const InnerSocket &inner() const noexcept { return m_inner; }
 

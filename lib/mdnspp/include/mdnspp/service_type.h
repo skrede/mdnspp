@@ -3,58 +3,64 @@
 
 #include "mdnspp/mdns_error.h"
 
-#include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/dns_name_text.h"
+#include "mdnspp/detail/service_type_grammar.h"
 
 #include <string>
+#include <vector>
 #include <cstddef>
-#include <utility>
 #include <string_view>
+#include <system_error>
 
 namespace mdnspp {
 
 struct service_type_info
 {
-    std::string service_type; // "_http._tcp.local", without a trailing dot
+    std::string service_type; // "_http._tcp.local", without a trailing dot or subtype
     std::string type_name;    // "_http"
     std::string protocol;     // "_tcp"
     std::string domain;       // "local"
+    std::string subtype;      // "_printer" for "_printer._sub._http._tcp.local", else empty
 };
 
 namespace detail {
 
-inline std::pair<std::string_view, std::string_view> split_first_label(std::string_view name)
+inline std::string join_labels(const std::vector<std::string> &labels, std::size_t from, std::size_t to)
 {
-    const std::size_t dot = name.find('.');
-    if(dot == std::string_view::npos)
-        return {name, {}};
-    return {name.substr(0, dot), name.substr(dot + 1)};
+    const std::vector<std::string> range(labels.begin() + static_cast<std::ptrdiff_t>(from),
+                                         labels.begin() + static_cast<std::ptrdiff_t>(to));
+    std::string text = make_canonical_presentation(range);
+    text.pop_back();
+    return text;
+}
+
+inline service_type_info describe_service_type(const std::vector<std::string> &labels, std::size_t first)
+{
+    return {join_labels(labels, first, labels.size()), labels[first], labels[first + 1],
+            join_labels(labels, first + 2, labels.size()), first == 0 ? std::string{} : join_labels(labels, 0, 1)};
 }
 
 }
 
-inline service_type_info parse_service_type(std::string_view name)
+inline service_type_info make_service_type(std::string_view text, std::error_code &ec)
 {
-    if(name.ends_with('.'))
-        name.remove_suffix(1);
-
-    service_type_info info;
-    info.service_type = std::string(name);
-    if(name.find('.') == std::string_view::npos)
-        return info;
-
-    const auto [type_name, rest] = detail::split_first_label(name);
-    const auto [protocol, domain] = detail::split_first_label(rest);
-    info.type_name = std::string(type_name);
-    info.protocol  = std::string(protocol);
-    info.domain    = std::string(domain);
-    return info;
+    ec.clear();
+    const auto labels = detail::parse_presentation_labels(text);
+    const std::size_t first = labels ? detail::service_label_index(*labels) : 0;
+    if(!labels || !detail::valid_service_labels(*labels, first))
+    {
+        ec = make_error_code(mdns_error::invalid_name);
+        return {};
+    }
+    return detail::describe_service_type(*labels, first);
 }
 
-inline expected<service_type_info, mdns_error> parse_service_type_checked(std::string_view name)
+inline service_type_info make_service_type(std::string_view text)
 {
-    auto info = parse_service_type(name);
-    if(info.type_name.empty() || info.protocol.empty() || info.domain.empty())
-        return detail::unexpected(mdns_error::invalid_name);
+    std::error_code ec;
+    service_type_info info = make_service_type(text, ec);
+    if(ec)
+        throw std::system_error{ec, "make_service_type"};
     return info;
 }
 

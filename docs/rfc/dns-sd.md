@@ -118,14 +118,36 @@ does not use the multicast port.
 
 The results are returned as a vector of `service_type_info` structs, each
 containing the parsed service type name, protocol, and domain. Parsing is
-done by `parse_service_type()`, which decomposes names like
-`_http._tcp.local` into their components.
+done by `make_service_type()`, which decomposes names like
+`_http._tcp.local` into their components and rejects names that break
+section 7 (see below); a response naming such a type is not listed.
+
+### Service names (section 7)
+
+RFC 6763 §7: "The <Service> portion of a Service Instance Name consists of a
+pair of DNS labels, following the convention already established for SRV
+records [RFC2782]. The first label of the pair is an underscore character
+followed by the Service Name [RFC6335]." The second label is "_tcp" for TCP and
+"_udp" for any other transport. The rules for Service Names "state that they
+may be no more than fifteen characters long (not counting the mandatory
+underscore), consisting of only letters, digits, and hyphens, must begin and
+end with a letter or digit, must not contain consecutive hyphens, and must
+contain at least one letter."
+
+`make_service_type()` enforces these rules, and `service_info::make()` applies
+it to the type it is given. `_tcp` and `_udp` match without regard to ASCII
+case, as DNS names do (RFC 6762 §16).
 
 ### Subtype queries (section 7.1)
 
 `async_discover_subtype()` constructs a subtype query name in the form
 `_subtype._sub._service._tcp.local.` and delegates to the standard
-`async_discover()` flow. On the server side, when `announce_subtypes` is
+`async_discover()` flow. The query form is `<Subtype>._sub.<Service>.<Domain>`
+(RFC 6763 §7.1: "_printer._sub._http._tcp.<Domain>"), and "Subtype strings are
+not required to begin with an underscore, though they often do."
+`make_service_type()` accepts this form and reports the label in
+`service_type_info::subtype`; `service_info::make()` rejects it, since subtypes
+are supplied through `subtypes`. On the server side, when `announce_subtypes` is
 enabled, the server includes subtype PTR records in its announcement burst.
 
 Servers always respond to subtype queries for their registered subtypes,

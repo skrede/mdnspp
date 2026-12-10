@@ -113,7 +113,10 @@ service type:
   UTF-8 sequences are preserved.
 - `service_type` is `"_http._tcp"` or `"_http._tcp.local."`; `".local."` is
   appended when the input carries no domain. The trailing dot is optional in
-  all forms. The result is validated with `parse_service_type_checked()`.
+  all forms. The result is validated with
+  [`make_service_type()`](service_discovery.md#make_service_type) (RFC 6763 §7), so `"http.tcp.local"` and a
+  service label over 15 characters fail. The subtype form (`printer._sub._http._tcp`) is rejected: subtypes are
+  the separate `subtypes` field.
 - `port` is the SRV port; `0` is rejected.
 - `service_name` is the escaped instance label joined with the normalized
   type; `hostname` is derived as described under
@@ -129,7 +132,7 @@ service type:
 
 | Condition | Error |
 |-----------|-------|
-| Structurally invalid service type (missing type, protocol, or domain label) | `mdns_error::invalid_name` |
+| Malformed service type (missing type, protocol, or domain label, a service label outside RFC 6763 §7, a protocol label other than `_tcp` or `_udp`) or a subtype form | `mdns_error::invalid_name` |
 | Instance label or hostname failing `dns_name::parse()` (empty label, label over 63 octets, name over 255 octets) | `mdns_error::invalid_name` |
 | Unusable OS host name (empty, or not a valid label) | `mdns_error::invalid_name` |
 | `port == 0` | `mdns_error::invalid_argument` |

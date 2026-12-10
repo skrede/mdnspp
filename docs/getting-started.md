@@ -141,7 +141,7 @@ int main()
 ```
 
 `service_info::make()` returns `expected<service_info, mdns_error>`: it
-validates the service type (`mdns_error::invalid_name`) and the port
+validates the service type against RFC 6763 §7 (`mdns_error::invalid_name`) and the port
 (`mdns_error::invalid_argument`), escapes the instance label per
 RFC 1035 §5.1, appends `".local."` to a bare type, derives the hostname from
 the OS host name, and marks the host `external`: the service publishes PTR,

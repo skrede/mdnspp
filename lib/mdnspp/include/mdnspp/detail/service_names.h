@@ -13,6 +13,7 @@
 #include <optional>
 #include <algorithm>
 #include <string_view>
+#include <system_error>
 
 namespace mdnspp::detail {
 
@@ -28,10 +29,16 @@ inline expected<std::string, mdns_error> normalize_service_type(std::string_view
     std::string type{service_type};
     if(!type.empty() && type.back() == '.')
         type.pop_back();
-    if(!parse_service_type_checked(type).has_value())
+    std::error_code ec;
+    service_type_info info = make_service_type(type, ec);
+    // A trailing backslash would escape the appended dot and turn it into label content.
+    if(ec && !type.ends_with('\\'))
+    {
         type += ".local";
-    if(auto checked = parse_service_type_checked(type); !checked.has_value())
-        return unexpected(checked.error());
+        info = make_service_type(type, ec);
+    }
+    if(ec || !info.subtype.empty())
+        return unexpected(mdns_error::invalid_name);
     type.push_back('.');
     return type;
 }

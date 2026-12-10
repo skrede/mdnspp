@@ -54,7 +54,11 @@ Unit tests cover:
   `SIZE_MAX` for every record parser)
 - DNS name normalization, validation and comparison (tests/unit/dns_name/:
   dns_name_*_test)
-- DNS-SD service type parsing (service_type_test)
+- DNS-SD service type parsing (service_type_test; dns_wire_service_type_test;
+  tests/unit/validation/: validation_service_type_grammar_test, which pins the
+  RFC 6763 §7 label rules, the §7.1 subtype form and the enumeration filter,
+  and validation_service_info_make_test, which pins the same rules through
+  `service_info::make()`)
 - Record and service description construction (records_test,
   service_info_test, service_info_make_test, mdns_util_test)
 - State machine correctness: probe/announce/live/stopped lifecycle, query

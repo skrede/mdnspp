@@ -122,7 +122,7 @@ void async_enumerate_types(enumerate_handler on_done,
                            response_mode mode = response_mode::multicast);
 ```
 
-DNS-SD service type enumeration (RFC 6763 section 9). Queries `_services._dns-sd._udp.local.` and collects PTR responses until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. Each PTR response is parsed into a [`service_type_info`](#service_type_info) value. The `on_done` handler receives the complete list of discovered service types. At most 1024 types from one sender address and 4096 in total are listed (library choices equal to the record cache's default caps); a type past either bound is not listed and does not restart the silence wait. Service types that differ only in ASCII case are one type and are listed once, with the spelling received first (DNS names compare without regard to ASCII case, RFC 6762 section 16).
+DNS-SD service type enumeration (RFC 6763 section 9). Queries `_services._dns-sd._udp.local.` and collects PTR responses until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. Each PTR response is parsed into a [`service_type_info`](#service_type_info) value. The `on_done` handler receives the complete list of discovered service types. At most 1024 types from one sender address and 4096 in total are listed (library choices equal to the record cache's default caps); a type past either bound, or one that is not a well-formed service type (see [`make_service_type`](#make_service_type)), is not listed and does not restart the silence wait. Service types that differ only in ASCII case are one type and are listed once, with the spelling received first (DNS names compare without regard to ASCII case, RFC 6762 section 16).
 
 Subject to the same one-operation-per-instance rule as `async_discover` and `async_browse`.
 
@@ -238,40 +238,45 @@ const timer_type&  delay_timer() const noexcept;
 ```cpp
 struct service_type_info
 {
-    std::string service_type; // "_http._tcp.local", without a trailing dot
+    std::string service_type; // "_http._tcp.local", without a trailing dot or subtype
     std::string type_name;    // "_http"
     std::string protocol;     // "_tcp"
     std::string domain;       // "local"
+    std::string subtype;      // "_printer" for "_printer._sub._http._tcp.local", else empty
 };
 ```
 
-Defined in `<mdnspp/service_type.h>` (in namespace `mdnspp`), included transitively by `<mdnspp/basic_service_discovery.h>`. Represents a parsed DNS-SD service type name.
+Defined in `<mdnspp/service_type.h>` (in namespace `mdnspp`), included transitively by `<mdnspp/basic_service_discovery.h>`. Represents a parsed DNS-SD service type name. `service_type` holds the base type without the subtype prefix; `subtype` holds the subtype label in presentation form (a dot inside it stays escaped) and is empty when the name has none.
 
-### parse_service_type
+### make_service_type
 
 ```cpp
-service_type_info parse_service_type(std::string_view name);
+service_type_info make_service_type(std::string_view text, std::error_code &ec);
+service_type_info make_service_type(std::string_view text);
 ```
 
-Free function in namespace `mdnspp`. Decomposes a DNS-SD service type name (e.g. `"_http._tcp.local."`) into its constituent parts: type name, protocol, and domain. Strips one trailing dot before parsing; `service_type` holds the name without it. Lenient: missing labels yield empty fields, and a name without a dot fills only `service_type`. Use `parse_service_type_checked` when the input must be a structurally complete service type.
+Free functions in namespace `mdnspp`, declared in `<mdnspp/service_type.h>`. The first overload carries the logic: it decomposes a DNS-SD service type name (e.g. `"_http._tcp.local."`) into type name, protocol, domain and optional subtype. It clears `ec` on success. On a malformed name it sets `ec` to `mdns_error::invalid_name` and returns a default-constructed `service_type_info`. The second overload calls the first and throws `std::system_error` carrying the same code. One trailing dot is accepted and is not part of `service_type` or `domain`.
+
+A name is accepted when it follows RFC 6763 section 7:
+
+- The service label is an underscore followed by 1 to 15 letters, digits or hyphens. The part after the underscore begins and ends with a letter or digit, has no two consecutive hyphens and contains at least one letter.
+- The protocol label is `_tcp` or `_udp`. `_tcp`, `_udp` and `_sub` match without regard to ASCII case.
+- The domain is one or more labels; every label is 1 to 63 octets and the name is at most 255 octets (RFC 1035 section 2.3.4).
+- Label lengths and characters are those of the unescaped bytes, so a non-ASCII byte in the service label is rejected.
+- The subtype form `<subtype>._sub.<service>.<proto>.<domain>` (RFC 6763 section 7.1) is accepted, and the subtype label need not begin with an underscore. [`service_info::make()`](service_info.md) rejects that form, because subtypes are the separate `subtypes` field.
 
 ```cpp
-auto info = mdnspp::parse_service_type("_http._tcp.local.");
+auto info = mdnspp::make_service_type("_http._tcp.local.");
 // info.type_name == "_http"
 // info.protocol  == "_tcp"
 // info.domain    == "local"
+
+std::error_code ec;
+mdnspp::make_service_type("http.tcp.local", ec);
+// ec == mdnspp::mdns_error::invalid_name
 ```
 
-### parse_service_type_checked
-
-```cpp
-expected<service_type_info, mdns_error> parse_service_type_checked(std::string_view name);
-```
-
-Strict variant of `parse_service_type`. Returns `mdns_error::invalid_name`
-unless the name contains the three labels of a service type (type,
-protocol, domain; RFC 6763 §4.1.2) and all of them are non-empty. (`mdnspp::expected`
-resolves to `std::expected` when the standard library provides it.)
+`async_enumerate_types` lists only the names this function accepts; a response naming anything else is ignored.
 
 ## Usage Example
 

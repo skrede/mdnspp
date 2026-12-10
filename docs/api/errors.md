@@ -59,7 +59,7 @@ The category name is `"mdns"`; `ec.message()` yields a human-readable string
 | `probe_conflict` | RFC 6762 §8/§9 conflict resolution failed permanently; delivered to `basic_service_server`'s `on_ready` handler. |
 | `invalid_ipv4_address` | `make_ip_address()` was given text without a colon that is not a dotted-quad IPv4 address. Reported to the caller of `make_ip_address()`; a server never reports it, since `service_info` holds typed addresses. |
 | `invalid_ipv6_address` | `make_ip_address()` was given text with a colon that is not an IPv6 address, or an IPv6 address with a `%` zone. Reported to the caller of `make_ip_address()`; a server never reports it. |
-| `invalid_name` | A DNS name failed validation: a bad escape (RFC 1035 §5.1), an empty label, a label over 63 octets or a name over 255 octets (RFC 1035 §2.3.4). The empty name and the root name are also rejected where a service or instance name is required. Returned by `dns_name::parse()`, `parse_service_type_checked()`, `service_info::make()`, and the name-taking `async_*` initiating functions, and set on `ec` or thrown as `std::system_error` by `watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` of the monitor and `watch()` and `unwatch()` of both group types. |
+| `invalid_name` | A DNS name failed validation: a bad escape (RFC 1035 §5.1), an empty label, a label over 63 octets or a name over 255 octets (RFC 1035 §2.3.4). The empty name and the root name are also rejected where a service or instance name is required. Also set for a service type that breaks the RFC 6763 §7 label rules. Returned by `dns_name::parse()`, `service_info::make()` and the name-taking `async_*` initiating functions, and set on `ec` or thrown as `std::system_error` by `make_service_type()`, `watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` of the monitor and `watch()` and `unwatch()` of both group types. |
 | `invalid_argument` | A non-name argument failed validation. Returned by `service_info::make()` for `port == 0` — the `expected`-returning counterpart of the `std::errc::invalid_argument` used by constructors and initiating functions. |
 | `probe_too_large` | The probe of a service does not fit in one packet: its questions plus the proposed SRV, TXT and owned address records exceed `service_options::max_probe_payload` bytes of DNS payload (8952 by default, the 9000-byte limit of RFC 6762 §17 less the IPv6 and UDP headers), or its TXT data exceeds 65535 bytes. A probe is never split, because RFC 6762 §8.2 requires that "the Authority Section must contain *all* the records and proposed rdata being probed for uniqueness". Set on `ec` or thrown as `std::system_error` by both `basic_service_server` constructors; reported through `on_error` with the context `"update_service_info"` when `update_service_info()` is refused; delivered to `on_ready` when the probe grows past the limit at start (addresses resolved at start, a group rename) or after an `on_conflict` rename; reported through `on_error` with the context `"probe send"` when that happens to a server that was already live; reported by `nic_group` through `nic_group_options::on_error` as `"service_server construction"`. |
 
@@ -99,8 +99,8 @@ The library uses generic `std::errc` values for lifecycle conditions and
    silently ignored.
 4. **`expected` returns.** Validation utilities return
    `mdnspp::expected<T, mdns_error>` instead of completing a handler:
-   `dns_name::parse()` and `parse_service_type_checked()` return
-   `mdns_error::invalid_name` on malformed input. (`mdnspp::expected`
+   `dns_name::parse()` returns `mdns_error::invalid_name` on malformed input,
+   and `make_service_type()` sets it on `ec` (or throws a `std::system_error`). (`mdnspp::expected`
    resolves to `std::expected` when the standard library provides it.)
 
 ## Example

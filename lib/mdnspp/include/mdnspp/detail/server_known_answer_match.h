@@ -63,8 +63,7 @@ inline std::string_view subtype_answer_label(std::span<const std::byte> data, co
         return {};
     for(const auto &label : info.subtypes)
     {
-        auto owner = subtype_owner_name(label, info);
-        if(encode_dns_name(owner).has_value() && name == dns_name{owner})
+        if(name == dns_name{subtype_owner_name(label, info)})
             return label;
     }
     return {};

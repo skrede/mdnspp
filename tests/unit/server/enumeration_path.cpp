@@ -5,7 +5,7 @@
 
 #include <string>
 #include <vector>
-#include <algorithm>
+#include <system_error>
 
 namespace {
 
@@ -115,15 +115,7 @@ TEST_CASE("a QU subtype query is answered by unicast", "[server_enumeration_path
     CHECK(responses_to(f, mdns_group()).empty());
 }
 
-TEST_CASE("a subtype label that does not encode matches nothing and sends nothing", "[server_enumeration_path]")
+TEST_CASE("a server refuses a subtype label that does not encode", "[server_enumeration_path]")
 {
-    server_fixture f{with_subtypes({std::string(64, 'a')})};
-    live(f);
-
-    f.inject(asker(), build_dns_query(".", dns_type::ptr));
-    if(f.server.delay_timer().has_pending())
-        f.server.delay_timer().fire();
-
-    CHECK(f.sent().empty());
-    CHECK(std::ranges::none_of(f.sent(), [](const sent_packet &sp) { return sp.data.empty(); }));
+    REQUIRE_THROWS_AS(server_fixture{with_subtypes({std::string(64, 'a')})}, std::system_error);
 }

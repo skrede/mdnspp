@@ -11,6 +11,8 @@
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_wire.h"
+#include "mdnspp/detail/subtype_labels.h"
+#include "mdnspp/detail/name_validation.h"
 #include "mdnspp/detail/discovery_engine.h"
 
 #include <string>
@@ -115,10 +117,10 @@ public:
                                 completion_handler on_done,
                                 response_mode mode = response_mode::multicast)
     {
-        if(this->template reject<mdns_record_variant>(detail::validate_dns_name(service_type, 1), on_done))
+        if(this->template reject<mdns_record_variant>(detail::validate_subtype_query(service_type, subtype_label),
+                                                      on_done))
             return;
-        auto query_name = std::string(subtype_label) + "._sub." + std::string(service_type);
-        async_discover(query_name, std::move(on_done), mode);
+        async_discover(detail::subtype_owner_name(subtype_label, service_type), std::move(on_done), mode);
     }
 
     const std::vector<mdns_record_variant> &results() const noexcept

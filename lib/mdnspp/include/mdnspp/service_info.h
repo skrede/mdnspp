@@ -9,6 +9,7 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/service_names.h"
 #include "mdnspp/detail/ip_address_ops.h"
+#include "mdnspp/detail/subtype_labels.h"
 
 #include <string>
 #include <vector>
@@ -90,6 +91,8 @@ service_info::make(std::string_view instance, std::string_view service_type,
     auto names = detail::parse_service_names(instance, service_type, std::move(opts.hostname));
     if(!names.has_value())
         return detail::unexpected(names.error());
+    if(!detail::valid_subtypes(opts.subtypes, names->type.str()))
+        return detail::unexpected(mdns_error::invalid_name);
 
     service_info info;
     info.service_name = std::move(names->instance);

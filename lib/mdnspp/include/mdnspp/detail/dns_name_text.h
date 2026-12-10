@@ -125,6 +125,13 @@ parse_presentation_labels(std::string_view name)
     return std::move(acc.labels);
 }
 
+inline bool ends_in_escape(std::string_view text)
+{
+    const auto last = text.find_last_not_of('\\');
+    const std::size_t run = last == std::string_view::npos ? text.size() : text.size() - last - 1;
+    return run % 2 == 1;
+}
+
 // The root name (zero labels) yields an empty string, not ".".
 inline std::string make_canonical_presentation(const std::vector<std::string> &labels)
 {

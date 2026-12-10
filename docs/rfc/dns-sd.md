@@ -159,13 +159,20 @@ A subtype answer is a shared answer like the service type PTR: it is delayed
 20-120 ms, aggregated with other pending answers, routed by the QU bit and
 answered on the legacy port. It carries the instance's SRV, TXT and address
 records as additionals (RFC 6763 section 12.1), and every subtype question of
-one query is answered. A subtype label that does not encode as a DNS label is
-ignored: it matches no question and yields no record.
+one query is answered.
 
 ### Registering subtypes
 
 Subtypes are registered on the server via the `subtypes` field of
-`service_info`:
+`service_info`. Each entry is one label in presentation form: RFC 6763 section
+7.1 allows "arbitrary 8-bit data values", so a dot that belongs to the subtype
+is written `\.` and other bytes may be written `\DDD`. `service_info::make()`
+returns `mdns_error::invalid_name`, and a server refuses to start or update,
+when an entry is not exactly one label of 1 to 63 octets, when its browse name
+`<subtype>._sub.<type>` exceeds 255 octets, or when two entries differ only in
+ASCII case: section 7.1 states that "DNS name comparisons are still
+case-insensitive" for subtypes. For the same reason, changing only the case of
+a subtype is not an identity change and sends no goodbyes.
 
 ```cpp
 mdnspp::service_info info{

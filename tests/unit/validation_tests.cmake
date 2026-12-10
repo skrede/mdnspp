@@ -1,3 +1,4 @@
 make_subdir_test(parse_bounds_test parse/bounds.cpp)
 make_subdir_test(validation_service_type_grammar_test validation/service_type_grammar.cpp)
 make_subdir_test(validation_service_info_make_test validation/service_info_make_names.cpp)
+make_subdir_test(validation_subtype_labels_test validation/subtype_labels.cpp)

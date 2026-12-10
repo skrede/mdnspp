@@ -36,8 +36,7 @@ inline std::string_view subtype_matching_ours(const record_ptr &r, const service
         return {};
     for(const auto &label : info.subtypes)
     {
-        auto owner = subtype_owner_name(label, info);
-        if(encode_dns_name(owner).has_value() && r.name == dns_name{owner})
+        if(r.name == dns_name{subtype_owner_name(label, info)})
             return label;
     }
     return {};

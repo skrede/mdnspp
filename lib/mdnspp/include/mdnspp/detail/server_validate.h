@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/ip_address_ops.h"
+#include "mdnspp/detail/subtype_labels.h"
 #include "mdnspp/detail/response_packet.h"
 #include "mdnspp/detail/mdns_options_validation.h"
 
@@ -26,7 +27,8 @@ inline bool invalid_service_names(const service_info &info)
 {
     return info.service_name.empty()
            || info.service_type.empty()
-           || info.hostname.empty();
+           || info.hostname.empty()
+           || !valid_subtypes(info.subtypes, info.service_type.str());
 }
 
 // The longest wait, this bound times 4 to the sixth, stays far inside the range of a 64-bit nanosecond clock.

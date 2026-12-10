@@ -4,6 +4,7 @@
 #include "mdnspp/detail/owner_name.h"
 #include "mdnspp/detail/server_context.h"
 #include "mdnspp/detail/server_records.h"
+#include "mdnspp/detail/subtype_labels.h"
 #include "mdnspp/detail/response_packer.h"
 #include "mdnspp/detail/dns_service_records.h"
 
@@ -76,7 +77,7 @@ void send_withdrawal(server_context<P> &ctx, const std::vector<server_record> &r
 inline bool identity_renamed(const service_info &current, const service_info &next)
 {
     if(current.service_name != next.service_name || current.service_type != next.service_type
-       || !std::ranges::is_permutation(current.subtypes, next.subtypes))
+       || !std::ranges::is_permutation(current.subtypes, next.subtypes, same_subtype))
         return true;
     if(owns_host(current) && owns_host(next))
         return current.hostname != next.hostname;

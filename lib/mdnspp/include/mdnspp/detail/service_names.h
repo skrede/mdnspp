@@ -9,7 +9,6 @@
 #include "mdnspp/service_type.h"
 
 #include <string>
-#include <cstddef>
 #include <utility>
 #include <optional>
 #include <algorithm>
@@ -24,13 +23,6 @@ struct service_names
     dns_name type;
     dns_name host;
 };
-
-inline bool ends_in_escape(std::string_view text)
-{
-    const auto last = text.find_last_not_of('\\');
-    const std::size_t run = last == std::string_view::npos ? text.size() : text.size() - last - 1;
-    return run % 2 == 1;
-}
 
 inline expected<std::string, mdns_error> normalize_service_type(std::string_view service_type)
 {

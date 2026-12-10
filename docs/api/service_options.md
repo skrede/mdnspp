@@ -280,8 +280,9 @@ entry in `service_info::subtypes`. Each subtype PTR record maps from
 `_subtype._sub._service._tcp.local.` to the service instance name. A query for a
 subtype is answered whether or not this option is set; the answer is delayed
 20-120 ms, aggregated and routed like the service type PTR and carries the SRV,
-TXT and address records as additionals. A subtype label that does not encode as
-a DNS label is ignored.
+TXT and address records as additionals. The server refuses to start or update
+with a subtype that is not one valid label (see
+[`service_info::make()`](service_info.md)).
 
 **Default:** `false`.
 

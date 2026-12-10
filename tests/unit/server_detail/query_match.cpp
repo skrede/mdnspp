@@ -162,13 +162,6 @@ TEST_CASE("matches_subtype_query", "[server_query_match]")
         auto encoded = wire_name("_scanner._sub._http._tcp.local.");
         CHECK(matches_subtype_query(std::span(encoded), 0, info).empty());
     }
-
-    SECTION("a label that does not encode matches no question, not even the root name")
-    {
-        info.subtypes = {std::string(64, 'a')};
-        auto encoded = wire_name(".");
-        CHECK(matches_subtype_query(std::span(encoded), 0, info).empty());
-    }
 }
 
 TEST_CASE("has_record_type", "[server_query_match]")

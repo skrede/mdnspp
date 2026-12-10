@@ -7,6 +7,7 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <system_error>
 
 namespace {
 
@@ -77,16 +78,9 @@ TEST_CASE("a small service announces its subtype and enumeration PTRs in one pac
     CHECK(ancount_of(packets.front()) == 7);
 }
 
-TEST_CASE("a subtype label that does not encode adds no record and no empty datagram", "[server_announce_burst]")
+TEST_CASE("a server with a subtype label that does not encode is refused before it announces",
+          "[server_announce_burst]")
 {
-    server_fixture f{with_subtypes({"_printer", std::string(70, 'a')}), announcing(true, true)};
-    announce_once(f);
-    f.stop();
-
-    const auto packets = response_packets(f.sent());
-    REQUIRE_FALSE(f.sent().empty());
-    for(const auto &sent : f.sent())
-        CHECK(sent.data.size() >= 12);
-    CHECK(count_records<record_ptr>(packets, printer) == 2);
-    CHECK(count_records<record_ptr>(packets, enumeration) == 1);
+    REQUIRE_THROWS_AS((server_fixture{with_subtypes({"_printer", std::string(70, 'a')}), announcing(true, true)}),
+                      std::system_error);
 }

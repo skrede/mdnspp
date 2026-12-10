@@ -153,7 +153,7 @@ void async_discover_subtype(std::string_view service_type,
                             response_mode mode = response_mode::multicast);
 ```
 
-Subtype-filtered discovery (RFC 6763 section 7.1). Constructs the subtype query name `_subtype._sub._service._tcp.local.` and delegates to `async_discover`. The `on_done` handler receives raw DNS records matching the subtype. An invalid, empty or root `service_type` completes the handler with `mdns_error::invalid_name` and sends no query.
+Subtype-filtered discovery (RFC 6763 section 7.1). Constructs the subtype query name `_subtype._sub._service._tcp.local.` and delegates to `async_discover`. The `on_done` handler receives raw DNS records matching the subtype. An invalid, empty or root `service_type` completes the handler with `mdns_error::invalid_name` and sends no query, as does a `subtype_label` that is not exactly one label in presentation form (a dot that belongs to the subtype is written `\.`, as in `service_type_info::subtype`) or that makes the query name longer than 255 octets.
 
 ```cpp
 mdnspp::context ctx;

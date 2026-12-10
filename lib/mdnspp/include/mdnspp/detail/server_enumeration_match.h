@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/dns_read.h"
 #include "mdnspp/detail/dns_enums.h"
+#include "mdnspp/detail/subtype_labels.h"
 #include "mdnspp/detail/server_question_section.h"
 
 #include "mdnspp/dns_name.h"
@@ -35,11 +36,9 @@ inline bool matches_meta_query(std::span<const std::byte> data, size_t name_star
 
 inline std::string subtype_owner_name(std::string_view subtype_label, const service_info &info)
 {
-    return std::string(subtype_label) + "._sub." + info.service_type.str();
+    return subtype_owner_name(subtype_label, info.service_type.str());
 }
 
-// A label that does not encode is skipped: dns_name normalizes it to the root name, which a root-name question
-// would then match.
 inline std::string_view matches_subtype_query(std::span<const std::byte> data, size_t name_start,
                                               const service_info &info)
 {
@@ -49,8 +48,7 @@ inline std::string_view matches_subtype_query(std::span<const std::byte> data, s
     dns_name qname{*decoded};
     for(const auto &sub : info.subtypes)
     {
-        auto owner = subtype_owner_name(sub, info);
-        if(encode_dns_name(owner).has_value() && qname == dns_name{owner})
+        if(qname == dns_name{subtype_owner_name(sub, info)})
             return sub;
     }
     return {};

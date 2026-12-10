@@ -131,8 +131,8 @@ Unit tests cover:
   replies)
 - Enumeration and subtype answers (tests/unit/server/: server_enumeration_path_test
   for the delay, the merge with a pending answer, the QU route, the additionals of a
-  subtype answer, every subtype question answered and no datagram for a subtype label
-  that does not encode; server_enumeration_legacy_test for legacy unicast replies to
+  subtype answer, every subtype question answered and a server refusing a subtype
+  label that does not encode; server_enumeration_legacy_test for legacy unicast replies to
   enumeration and subtype queries; server_enumeration_suppression_test for known
   answers and another responder's multicast of the enumeration and subtype PTRs,
   direct and through TC continuations; tests/unit/server_detail/:

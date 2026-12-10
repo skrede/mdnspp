@@ -113,7 +113,9 @@ service type:
   UTF-8 sequences are preserved.
 - `service_type` is `"_http._tcp"` or `"_http._tcp.local."`; `".local."` is
   appended when the input carries no domain. The trailing dot is optional in
-  all forms. The result is validated with
+  all forms. An escaped final dot (`_http._tcp.local\.`) is label content, not
+  the root: that domain is the one label `local.`, which is legal DNS but is not
+  the mDNS domain `local`. The result is validated with
   [`make_service_type()`](service_discovery.md#make_service_type) (RFC 6763 §7), so `"http.tcp.local"` and a
   service label over 15 characters fail. The subtype form (`printer._sub._http._tcp`) is rejected: subtypes are
   the separate `subtypes` field.

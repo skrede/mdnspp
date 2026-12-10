@@ -122,7 +122,7 @@ void async_enumerate_types(enumerate_handler on_done,
                            response_mode mode = response_mode::multicast);
 ```
 
-DNS-SD service type enumeration (RFC 6763 section 9). Queries `_services._dns-sd._udp.local.` and collects PTR responses until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. Each PTR response is parsed into a [`service_type_info`](#service_type_info) value. The `on_done` handler receives the complete list of discovered service types. At most 1024 types from one sender address and 4096 in total are listed (library choices equal to the record cache's default caps); a type past either bound, or one that is not a well-formed service type (see [`make_service_type`](#make_service_type)), is not listed and does not restart the silence wait. Service types that differ only in ASCII case are one type and are listed once, with the spelling received first (DNS names compare without regard to ASCII case, RFC 6762 section 16).
+DNS-SD service type enumeration (RFC 6763 section 9). Queries `_services._dns-sd._udp.local.` and collects PTR responses until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. Each PTR response is parsed into a [`service_type_info`](#service_type_info) value. The `on_done` handler receives the complete list of discovered service types. At most 1024 types from one sender address and 4096 in total are listed (library choices equal to the record cache's default caps); a type past either bound, one that is not a well-formed service type (see [`make_service_type`](#make_service_type)), or one in the subtype form (section 9 defines the answer as the two-label service name plus the domain) is not listed and does not restart the silence wait. Service types that differ only in ASCII case are one type and are listed once, with the spelling received first (DNS names compare without regard to ASCII case, RFC 6762 section 16).
 
 Subject to the same one-operation-per-instance rule as `async_discover` and `async_browse`.
 
@@ -246,7 +246,7 @@ struct service_type_info
 };
 ```
 
-Defined in `<mdnspp/service_type.h>` (in namespace `mdnspp`), included transitively by `<mdnspp/basic_service_discovery.h>`. Represents a parsed DNS-SD service type name. `service_type` holds the base type without the subtype prefix; `subtype` holds the subtype label in presentation form (a dot inside it stays escaped) and is empty when the name has none.
+Defined in `<mdnspp/service_type.h>` (in namespace `mdnspp`), included transitively by `<mdnspp/basic_service_discovery.h>`. Represents a parsed DNS-SD service type name. `service_type` holds the base type without the subtype prefix; `subtype` holds the subtype label in presentation form (a dot inside it stays escaped) and is empty when the name has none. Subtype labels compare without regard to ASCII case (RFC 6763 section 7.1), so compare `subtype` values with that rule, not with `==`.
 
 ### make_service_type
 
@@ -276,7 +276,7 @@ mdnspp::make_service_type("http.tcp.local", ec);
 // ec == mdnspp::mdns_error::invalid_name
 ```
 
-`async_enumerate_types` lists only the names this function accepts; a response naming anything else is ignored.
+`async_enumerate_types` lists only the names this function accepts without a subtype; a response naming anything else is ignored.
 
 ## Usage Example
 

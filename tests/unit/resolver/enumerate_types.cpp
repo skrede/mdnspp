@@ -124,3 +124,11 @@ TEST_CASE("a type dropped by a bound is not an answer", "[resolver_enumerate_typ
     CHECK_FALSE(types.add(meta_ptr("_extra._tcp.local."), sender));
     CHECK(types.add(meta_ptr(numbered(3)), sender));
 }
+
+TEST_CASE("a subtype name in a meta-query answer is not listed", "[resolver_enumerate_types]")
+{
+    type_collector types;
+
+    CHECK_FALSE(types.add(meta_ptr("_printer._sub._http._tcp.local."), sender));
+    CHECK(types.types().empty());
+}

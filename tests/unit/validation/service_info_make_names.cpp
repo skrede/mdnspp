@@ -58,3 +58,10 @@ TEST_CASE("make accepts well-formed service types and keeps the domain", "[valid
     CHECK(make_with_type("_http._tcp")->service_type == "_http._tcp.local.");
     CHECK(make_with_type("_http._tcp.example.com.")->service_type == "_http._tcp.example.com.");
 }
+
+TEST_CASE("make tells an escaped trailing dot from the root dot", "[validation_service_info_make]")
+{
+    CHECK(make_with_type("_http._tcp.local\\.")->service_type == "_http._tcp.local\\..");
+    CHECK(make_with_type("_http._tcp.local\\\\.")->service_type == "_http._tcp.local\\\\.");
+    CHECK(make_with_type("_http._tcp.a\\\\")->service_type == "_http._tcp.a\\\\.");
+}

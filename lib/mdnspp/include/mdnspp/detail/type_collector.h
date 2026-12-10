@@ -29,7 +29,8 @@ public:
     }
 
     // Returns whether rec is a PTR record of the DNS-SD meta-query name (RFC 6763 section 9) that is listed, whether
-    // now or earlier; a type dropped by a bound or not well-formed is not an answer.
+    // now or earlier. A type dropped by a bound, not well-formed or in the subtype form is not an answer: section 9
+    // defines the rdata as the two-label service name plus the domain.
     bool add(const mdns_record_variant &rec, const std::string &origin)
     {
         const auto *ptr = std::get_if<record_ptr>(&rec);
@@ -41,7 +42,7 @@ public:
             return false;
         std::error_code ec;
         service_type_info type = make_service_type(ptr->ptr_name.str(), ec);
-        if(ec)
+        if(ec || !type.subtype.empty())
             return false;
         m_quota.take(origin);
         m_names.insert(ptr->ptr_name);

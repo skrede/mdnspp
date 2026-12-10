@@ -55,14 +55,17 @@ explicit basic_service_server(executor_type ex, service_info info,
 
 Constructs the server from an executor and a [`service_info`](#service_info) describing the service to announce. The optional [`service_options`](service_options.md) controls probing, announcing, goodbye, query notification, and error reporting behavior. The optional `sock_opts` controls network interface selection, multicast TTL, and loopback (see [Socket Options](../socket-options.md)); its type is `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies, the policy's derived options type otherwise (e.g. `encrypt_socket_options`). The optional [`mdns_options`](mdns_options.md) controls the truncated-query delay and known-answer suppression limits.
 
-Options are validated at construction. The constructor fails with `std::errc::invalid_argument`, thrown as `std::system_error`, when
+Options are validated at construction. The constructor fails with `mdns_error::invalid_name`, thrown as `std::system_error`, when `service_name`, `service_type` or `hostname` of `info` is empty; `dns_name` turns invalid presentation text (a label over 63 octets, a name over 255 octets) into the empty name, so invalid names and the root name are rejected as well.
 
-- `service_name`, `service_type` or `hostname` of `info` is empty; `dns_name` turns invalid presentation text into the empty name, so invalid names and the root name are rejected as well;
+It fails with `mdns_error::invalid_argument`, thrown the same way, when
+
 - `max_probe_payload` is 0 or above its limit: 8972 bytes when `socket_options::multicast_group` is an IPv4 address, 8952 bytes for any other group, so no probe packet exceeds 9000 bytes with its IP and UDP headers;
-- `probe_count` is zero, `announce_count` is outside 2 to 8 (RFC 6762 section 8.3: at least two, up to eight), `probe_interval` is not positive, `announce_interval` is below one second (RFC 6762 section 8.3) or above one hour, `announce_growth_factor` is outside 1.0 to 4.0 (NaN and infinity included), or `probe_initial_delay_max` or `probe_defer_delay` is negative;
+- `probe_count` is zero, `announce_count` is outside 2 to 8 (RFC 6762 section 8.3: at least two, up to eight), `probe_interval` is not positive or above one hour, `announce_interval` is below one second (RFC 6762 section 8.3) or above one hour, `announce_growth_factor` is outside 1.0 to 4.0 (NaN and infinity included), or `probe_initial_delay_max` or `probe_defer_delay` is negative or above one hour;
 - `ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`, `fallback_record_ttl` or `probe_authority_ttl` is not positive;
-- in `mdns_opts`, `legacy_unicast_ttl` is not positive;
-- `mdns_opts` breaks any of the [`mdns_options` rules](mdns_options.md#validation) that the other peers apply, so a server rejects every `mdns_options` the observer, querier, service discovery and service monitor reject. This case fails with `mdns_error::invalid_argument` instead, which also compares equal to `std::errc::invalid_argument`.
+- in `mdns_opts`, `legacy_unicast_ttl` is not positive or above one hour;
+- `mdns_opts` breaks any of the [`mdns_options` rules](mdns_options.md#validation) that the other peers apply, so a server rejects every `mdns_options` the observer, querier, service discovery and service monitor reject.
+
+Both codes also compare equal to the condition `std::errc::invalid_argument`. One hour is the limit every interval, delay and wait of the library shares.
 
 The constructor fails with `mdns_error::probe_too_large` when the probe of `info` (the questions plus the SRV, TXT and owned address records) exceeds `service_options::max_probe_payload` bytes of DNS payload, 8952 by default: the 9000-byte limit of RFC 6762 section 17 less the IPv6 and UDP headers, which is arithmetic, not an RFC figure (see [max_probe_payload](options/max_probe_payload_in_service_options.md)). TXT data over 65535 bytes, which no record can carry, counts in full and is rejected the same way. Invalid names are reported first, then an invalid `max_probe_payload`, then the probe size, then the options, then `mdns_options`. Construction sees the configured addresses only; addresses resolved at `async_start` are checked when the probe is built (see `async_start`).
 
@@ -87,7 +90,7 @@ basic_service_server(executor_type ex, service_info info,
                      mdns_options mdns_opts, std::error_code &ec);
 ```
 
-Same as the throwing constructor, but sets `ec` instead of throwing — both for socket construction failure and for invalid options (`std::errc::invalid_argument`, or `mdns_error::invalid_argument` for invalid `mdns_options`). All parameters must be provided explicitly (no defaults).
+Same as the throwing constructor, but sets `ec` instead of throwing — both for socket construction failure and for invalid names (`mdns_error::invalid_name`) and invalid options (`mdns_error::invalid_argument`). All parameters must be provided explicitly (no defaults).
 
 ### Non-throwing, for the servers of a NIC group
 
@@ -121,7 +124,7 @@ Begins the probe -> announce -> live sequence and returns immediately.
 
 Completion semantics:
 
-- `on_ready` fires once with the startup outcome: `std::error_code{}` when the server reaches the live state; `mdns_error::probe_conflict` when conflict resolution fails permanently (the `on_conflict` callback returned `std::nullopt` or was not set); `std::errc::invalid_argument` when the service names cannot be encoded; `mdns_error::probe_too_large` when the probe grew past `max_probe_payload` (8952 bytes of DNS payload by default) after construction (addresses resolved at start, a group rename, or a name returned by `on_conflict`), in which case the probe is not sent; `std::errc::operation_canceled` when `stop()` is called before the server is live. An `update_service_info()` while announcing starts the round over, so `on_ready` follows the last announcement of that fresh round. A server that was already live and is stopped because its re-probe grew past the limit reports `mdns_error::probe_too_large` through `on_error` with the context `"probe send"` instead, since `on_ready` has already fired; `on_done` follows as on every stop.
+- `on_ready` fires once with the startup outcome: `std::error_code{}` when the server reaches the live state; `mdns_error::probe_conflict` when conflict resolution fails permanently (the `on_conflict` callback returned `std::nullopt` or was not set); `mdns_error::invalid_name` when the service names cannot be encoded; `mdns_error::probe_too_large` when the probe grew past `max_probe_payload` (8952 bytes of DNS payload by default) after construction (addresses resolved at start, a group rename, or a name returned by `on_conflict`), in which case the probe is not sent; `std::errc::operation_canceled` when `stop()` is called before the server is live. An `update_service_info()` while announcing starts the round over, so `on_ready` follows the last announcement of that fresh round. A server that was already live and is stopped because its re-probe grew past the limit reports `mdns_error::probe_too_large` through `on_error` with the context `"probe send"` instead, since `on_ready` has already fired; `on_done` follows as on every stop.
 - `on_done` ALWAYS fires with `std::error_code{}` after teardown completes — both on `stop()` and on the permanent-probe-failure path. A program waiting for `on_done` therefore never hangs after a conflict dead-end.
 
 `async_start` is one-shot: a second call completes `on_ready` with `std::errc::operation_in_progress`; a call after `stop()` completes `on_ready` with `std::errc::invalid_argument`. Misuse is detected through atomic flags only, so a misusing call is safe from any thread. The misuse completion is posted to the executor, never invoked inline on the caller thread. The running sequence is unaffected.
@@ -149,7 +152,7 @@ Goodbyes (TTL 0, multicast) go out before the new identity is probed or announce
 - A record whose data changes under the same name and type, such as a new port, is not withdrawn; the cache-flush bit of the next announcement replaces it.
 - Only records that were announced are withdrawn: an update during the first probing sends nothing, and the `_services._dns-sd._udp` PTR is never withdrawn. A rename accepted from `on_conflict` after the old name was announced withdraws the old name the same way.
 
-An update with an empty or root `service_name`, `service_type` or `hostname` is refused: nothing is sent, the current identity stays, and `on_error` receives `std::errc::invalid_argument` with the context `"update_service_info"`. An update whose probe would exceed `max_probe_payload` (8952 bytes of DNS payload by default) is refused the same way with `mdns_error::probe_too_large`.
+An update with an empty or root `service_name`, `service_type` or `hostname` is refused: nothing is sent, the current identity stays, and `on_error` receives `mdns_error::invalid_name` with the context `"update_service_info"`. An update whose probe would exceed `max_probe_payload` (8952 bytes of DNS payload by default) is refused the same way with `mdns_error::probe_too_large`.
 
 **Thread-safety:** May be called from any thread. Internally uses `P::post()` to schedule the update on the server's event loop, ensuring no data races with the receive loop.
 

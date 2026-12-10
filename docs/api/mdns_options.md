@@ -110,7 +110,7 @@ Every floating-point field is checked against a range that NaN fails, so NaN and
 
 Every value of `max_known_answers` is valid; `0` means unlimited.
 
-The service server constructors also reject a non-positive `legacy_unicast_ttl`; their full list is in [service_server](service_server.md#throwing).
+The service server constructors also reject a `legacy_unicast_ttl` that is not positive or above one hour; their full list is in [service_server](service_server.md#throwing).
 
 ## Removed fields
 

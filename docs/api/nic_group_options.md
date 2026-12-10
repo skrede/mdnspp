@@ -59,7 +59,7 @@ instances, and the interface's other family is unaffected:
 | Context | Error | Cause |
 |---------|-------|-------|
 | `"service_monitor construction"` | the constructor's error, for example from socket creation | A per-NIC `basic_service_monitor` failed to construct. |
-| `"service_server construction"` | the constructor's error, including `std::errc::invalid_argument` for invalid `service_options` and `mdns_error::invalid_argument` for invalid `mdns_options` | A per-NIC `basic_service_server` failed to construct. |
+| `"service_server construction"` | the constructor's error, including `mdns_error::invalid_name` for invalid service names and `mdns_error::invalid_argument` for invalid `service_options` or `mdns_options` | A per-NIC `basic_service_server` failed to construct. |
 | `"observer construction"` | the constructor's error | A per-NIC `basic_observer` failed to construct. |
 | `"socket_options_factory"` | `std::errc::invalid_argument` | `socket_options_factory` returned a `multicast_group` whose address is not an address of the requested family. |
 

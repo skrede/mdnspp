@@ -175,8 +175,9 @@ completes with:
   `srv.stop()`.
 - `mdnspp::mdns_error::probe_conflict` on an unresolvable name conflict. The
   full teardown has already run; the server is defunct.
-- `std::errc::invalid_argument` on an unencodable name or reuse after
-  `stop()`; `std::errc::operation_in_progress` on a double start.
+- `mdnspp::mdns_error::invalid_name` on an unencodable name;
+  `std::errc::invalid_argument` on reuse after `stop()`;
+  `std::errc::operation_in_progress` on a double start.
 - `std::errc::operation_canceled` when `srv.stop()` is called before the
   server becomes live.
 
@@ -187,11 +188,12 @@ the done event can never fire. It completes with `std::error_code{}` after
 unresolvable probe conflict, because the teardown runs and the done event
 fires on that path as well &mdash; observe the startup outcome with
 `async_start` (or the core `async_start(on_ready, on_done)` callback API)
-when it is needed. It completes with `std::errc::invalid_argument` on an
+when it is needed. It completes with `mdnspp::mdns_error::invalid_name` on an
 unencodable name (the ready event delivers the reason ahead of the
 teardown's done event and wins the exactly-once completion) and on the
 misuse paths, where the done event never fires: `std::errc::invalid_argument`
-after `stop()`, `std::errc::operation_in_progress` on a double start.
+after `stop()`, `std::errc::operation_in_progress` on a double start. The
+misuse codes stay standard `std::errc` values.
 
 ```cpp
 #include <mdnspp/asio.h>

@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::chrono::seconds` |
 | **Default** | `10` s |
+| **Validation** | Must be above zero and at most one hour (3600 s); otherwise the server constructors report `mdns_error::invalid_argument` |
 | **One-liner** | TTL cap applied to all records in legacy unicast responses |
 
 ## What
@@ -24,5 +25,7 @@ Reasons to change it:
 ## Danger
 
 Increasing this allows legacy clients to cache records longer but violates the RFC recommendation to minimise non-mDNS cache pollution. A standard DNS resolver caching a record for 600 seconds will serve stale IPs and ports for up to 10 minutes after a service change, with no mechanism to invalidate the cache entry short of a negative response.
+
+The one-hour bound is a sanity limit, not an RFC figure; RFC 6762 §6.7 asks for at most ten seconds.
 
 Setting this too low (e.g., 1 second) effectively forces every legacy DNS query to generate a new mDNS lookup cycle, significantly increasing multicast traffic on networks with legacy resolvers.

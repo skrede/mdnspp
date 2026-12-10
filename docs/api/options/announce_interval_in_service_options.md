@@ -4,7 +4,7 @@
 |---|---|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `1000` (1 second) |
-| **Range** | One second to one hour. Other values fail construction with `std::errc::invalid_argument`. |
+| **Range** | One second to one hour. Other values fail construction with `mdns_error::invalid_argument`. |
 | **RFC** | RFC 6762 §8.3 |
 | **One-liner** | Wait after the first announcement packet; each later wait grows by `announce_growth_factor`. |
 
@@ -20,10 +20,10 @@ The default of one second is the RFC's spacing of the first two announcements an
 
 A round never multicasts a record that went out less than a second before it, whatever the interval: such a record is held and sent when its second is up (RFC 6762 §6). That is why values below one second are rejected: the server would not follow them, as the next round would go out a second after the previous one anyway.
 
-The one-hour upper bound keeps the longest schedule in range: with `announce_growth_factor = 4.0` and eight announcements the last wait is 4096 times `announce_interval`, which at one hour is still far inside the range of the timer's clock.
+The one-hour upper bound, the limit every interval, delay and wait of the library shares, keeps the longest schedule in range: with `announce_growth_factor = 4.0` and eight announcements the last wait is 4096 times `announce_interval`, which at one hour is still far inside the range of the timer's clock.
 
 ## Danger
 
 - **Any value other than one second departs from RFC 6762 §8.3**, which sends the first two announcements "one second apart". Use a longer interval only on a private network where every responder and querier is under your control.
-- **Values below one second or above one hour are rejected.** Both constructors fail with `std::errc::invalid_argument` (thrown as `std::system_error`, or reported through the `std::error_code` overload).
+- **Values below one second or above one hour are rejected.** Both constructors fail with `mdns_error::invalid_argument` (thrown as `std::system_error`, or reported through the `std::error_code` overload).
 - **A longer interval delays the later announcements.** A querier that missed the first round learns of the service only from a later round or from its own query. The interval scales the whole schedule: with the default doubling, announcing lasts `announce_interval` times (2^(`announce_count` - 1) - 1).

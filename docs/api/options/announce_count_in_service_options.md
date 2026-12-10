@@ -22,6 +22,6 @@ Increase `announce_count` when:
 
 ## Danger
 
-- **Values outside 2 to 8 are rejected.** Both constructors fail with `std::errc::invalid_argument` (thrown as `std::system_error`, or reported through the `std::error_code` overload).
+- **Values outside 2 to 8 are rejected.** Both constructors fail with `mdns_error::invalid_argument` (thrown as `std::system_error`, or reported through the `std::error_code` overload).
 - **More announcements take much longer.** The total duration depends on `announce_growth_factor`. With the default doubling, announcing lasts `announce_interval` times (2^(`announce_count` - 1) - 1): 1 s for two announcements, 7 s for four and 127 s for eight with the default interval. The server reports ready (`on_ready`) only after the last announcement.
 - **High values lengthen the startup traffic.** Each round multicasts the full record set; with many services starting together on a dense network, these rounds add up on the multicast group.

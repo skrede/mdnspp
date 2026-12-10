@@ -59,7 +59,12 @@ std::error_code too_large()
 
 std::error_code invalid()
 {
-    return std::make_error_code(std::errc::invalid_argument);
+    return make_error_code(mdns_error::invalid_argument);
+}
+
+std::error_code invalid_name()
+{
+    return make_error_code(mdns_error::invalid_name);
 }
 
 service_info probe_of(std::size_t bytes)
@@ -110,7 +115,7 @@ TEST_CASE("the names are checked before the ceiling and the ceiling before the p
 {
     service_info unnamed = make_test_info();
     unnamed.service_name = "";
-    check_construction(unnamed, 0, invalid());
+    check_construction(unnamed, 0, invalid_name());
 
     const service_info oversize = make_txt_entries_service(50, 200);
     REQUIRE(probe_payload_size(oversize) == 10426);

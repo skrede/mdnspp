@@ -13,13 +13,15 @@ responds to meta-queries.
 
 Options are validated at server construction: zero `probe_count`, an
 `announce_count` outside 2 to 8, an `announce_interval` below one second or above one hour, an
-`announce_growth_factor` outside 1.0 to 4.0 (NaN and infinity included), other non-positive
-intervals or TTLs, negative
-`probe_initial_delay_max` or `probe_defer_delay`, a `max_probe_payload` of 0 or above
-its limit for the multicast group, and empty or invalid service
-names fail with `std::errc::invalid_argument` -- thrown as
+`announce_growth_factor` outside 1.0 to 4.0 (NaN and infinity included), a `probe_interval`
+that is not positive or above one hour, a negative `probe_initial_delay_max` or
+`probe_defer_delay` or one above one hour, a non-positive TTL, and a `max_probe_payload` of 0
+or above its limit for the multicast group fail with `mdns_error::invalid_argument`; empty or
+invalid service names fail with `mdns_error::invalid_name` -- thrown as
 `std::system_error` from the throwing constructor, or reported through the
-`std::error_code` overload. A service whose probe exceeds `max_probe_payload`
+`std::error_code` overload. Both codes compare equal to the condition
+`std::errc::invalid_argument`. One hour is the limit every interval, delay and wait of the
+library shares. A service whose probe exceeds `max_probe_payload`
 fails with `mdns_error::probe_too_large`. The full list, including the `mdns_options` fields
 the server checks, is in [service_server](service_server.md#throwing).
 
@@ -79,17 +81,17 @@ struct service_options
 | `on_query` | `move_only_function<void(const endpoint&, dns_type, response_mode)>` | `{}` (none) | RFC 6762 §5.4 | Called once per answered query, including a truncated query sequence when it is answered. |
 | `on_tc_continuation` | `move_only_function<void(const endpoint&, std::size_t)>` | `{}` (none) | RFC 6762 §6 | Fired once, just before `on_query`, for a truncated query sequence in which a question matched a record of this server. Reports the sender endpoint and the number of packets after the first. |
 | `on_error` | `move_only_function<void(std::error_code, std::string_view)>` | `{}` (none) | -- | Called on fire-and-forget send failures and other errors without a completion handler. Receives the `std::error_code` and a context string identifying the failure site. |
-| `announce_count` | `uint8_t` | `2` | RFC 6762 §8.3 | Number of announcement packets sent after probing completes, 2 to 8; other values are rejected with `std::errc::invalid_argument`. Also controls the number of announcements sent by `update_service_info()`. |
-| `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Wait after the first announcement packet; each later wait grows by `announce_growth_factor` (1 s, 2 s, 4 s, ... by default). One second to one hour; other values are rejected with `std::errc::invalid_argument`. Any value other than one second departs from RFC 6762 §8.3. See [announce_interval](options/announce_interval_in_service_options.md). |
-| `announce_growth_factor` | `double` | `2.0` | RFC 6762 §8.3 | Each announcement wait is the previous one times this factor, rounded up to a whole millisecond; it applies to the announcements of `update_service_info()` too. 1.0 to 4.0; other values, NaN and infinity are rejected with `std::errc::invalid_argument`. Factors below 2.0 depart from RFC 6762 §8.3, which requires the interval to grow by at least a factor of two. See [announce_growth_factor](options/announce_growth_factor_in_service_options.md). |
+| `announce_count` | `uint8_t` | `2` | RFC 6762 §8.3 | Number of announcement packets sent after probing completes, 2 to 8; other values are rejected with `mdns_error::invalid_argument`. Also controls the number of announcements sent by `update_service_info()`. |
+| `announce_interval` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.3 | Wait after the first announcement packet; each later wait grows by `announce_growth_factor` (1 s, 2 s, 4 s, ... by default). One second to one hour; other values are rejected with `mdns_error::invalid_argument`. Any value other than one second departs from RFC 6762 §8.3. See [announce_interval](options/announce_interval_in_service_options.md). |
+| `announce_growth_factor` | `double` | `2.0` | RFC 6762 §8.3 | Each announcement wait is the previous one times this factor, rounded up to a whole millisecond; it applies to the announcements of `update_service_info()` too. 1.0 to 4.0; other values, NaN and infinity are rejected with `mdns_error::invalid_argument`. Factors below 2.0 depart from RFC 6762 §8.3, which requires the interval to grow by at least a factor of two. See [announce_growth_factor](options/announce_growth_factor_in_service_options.md). |
 | `respond_while_announcing` | `bool` | `true` | RFC 6762 §8.3 | Whether the server answers queries while it announces, once probing has finished. Answers share the one-second multicast limit with the announcements. With `false` the server is silent to queries until it is live. See [respond_while_announcing](options/respond_while_announcing_in_service_options.md). |
 | `send_goodbye` | `bool` | `true` | RFC 6762 §10.1 | Whether to send a goodbye packet (TTL=0) on `stop()`. |
 | `suppress_known_answers` | `bool` | `true` | RFC 6762 §7.1 | Whether to suppress responses when the querier includes matching known answers with TTL at least half of the default. |
 | `respond_to_meta_queries` | `bool` | `true` | RFC 6763 §9 | Whether to respond to DNS-SD service type enumeration queries (`_services._dns-sd._udp.local.`). |
 | `announce_subtypes` | `bool` | `false` | RFC 6763 §7.1 | Whether to include subtype PTR records in announcement bursts. |
-| `probe_count` | `uint8_t` | `3` | RFC 6762 §8.1 | Number of probe packets sent before a service is considered conflict-free and announcing begins. Must be at least 1: the server constructors reject `0` with `std::errc::invalid_argument`. |
-| `probe_interval` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Interval between successive probe packets. |
-| `probe_initial_delay_max` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Upper bound on the random initial delay before the first probe is sent. The first probe is delayed by a uniform random value in `[0, probe_initial_delay_max]` to desynchronize simultaneous startups. |
+| `probe_count` | `uint8_t` | `3` | RFC 6762 §8.1 | Number of probe packets sent before a service is considered conflict-free and announcing begins. Must be at least 1: the server constructors reject `0` with `mdns_error::invalid_argument`. |
+| `probe_interval` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Interval between successive probe packets. Above zero and at most one hour; other values are rejected with `mdns_error::invalid_argument`. |
+| `probe_initial_delay_max` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Upper bound on the random initial delay before the first probe is sent. The first probe is delayed by a uniform random value in `[0, probe_initial_delay_max]` to desynchronize simultaneous startups. Zero to one hour; other values are rejected with `mdns_error::invalid_argument`. |
 | `respond_to_legacy_unicast` | `bool` | `true` | RFC 6762 §6.7 | Whether to respond to legacy unicast queries (source port != 5353). When enabled, the responder sends a unicast reply that repeats the query ID and the whole question section, with TTLs capped at `mdns_options::legacy_unicast_ttl`. A query whose questions cannot all be repeated gets no reply. |
 | `rate_limit_additionals` | `bool` | `true` | RFC 6762 §6 | Whether additional records count toward the one-second multicast limit. With `true` an additional record multicast within the last second is left out of a multicast response; with `false` it is added whatever the limit and still counts as multicast for later answers. Answers keep the limit either way. `false` departs from section 6 under the reading that an additional record is a multicast record. See [rate_limit_additionals](options/rate_limit_additionals_in_service_options.md). |
 | `ptr_ttl` | `std::chrono::seconds` | `4500s` | RFC 6762 §10 | TTL for PTR records in outgoing responses. |
@@ -98,9 +100,9 @@ struct service_options
 | `a_ttl` | `std::chrono::seconds` | `120s` | RFC 6762 §10 | TTL for A records in outgoing responses. A records name a host; §10 recommends 120 s. |
 | `aaaa_ttl` | `std::chrono::seconds` | `120s` | RFC 6762 §10 | TTL for AAAA records in outgoing responses. Same rationale as `a_ttl`. |
 | `fallback_record_ttl` | `std::chrono::seconds` | `4500s` | RFC 6762 §10 | Fallback TTL used for meta-query PTR and subtype PTR records, which have no per-record-type TTL field. |
-| `probe_authority_ttl` | `std::chrono::seconds` | `120s` | RFC 6762 §8.2 | TTL for the records placed in the authority section of probe queries (the full proposed record set: SRV, TXT, A/AAAA) for simultaneous-probe tiebreaking. This value is not cached by recipients; changing it has no interoperability impact. A non-positive value fails server construction with `std::errc::invalid_argument`. |
-| `probe_defer_delay` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.2 | Delay before re-probing after losing a simultaneous-probe tiebreak. When the tiebreaking comparison indicates the remote probe wins, the local node defers by this duration before restarting its probe sequence. |
-| `max_probe_payload` | `std::size_t` | `8952` | RFC 6762 §17 | The most DNS payload a probe may have. A service whose probe exceeds it is refused with `mdns_error::probe_too_large` at construction and on `update_service_info()`, and a probe that grows past it later stops the server unsent. 1 to 8952 bytes, or up to 8972 when the multicast group is an IPv4 address; 0 and larger values fail construction with `std::errc::invalid_argument`. 8952 and 8972 are the 9000-byte bound of RFC 6762 §17 less the IPv6 or IPv4 and UDP headers. See [max_probe_payload](options/max_probe_payload_in_service_options.md). |
+| `probe_authority_ttl` | `std::chrono::seconds` | `120s` | RFC 6762 §8.2 | TTL for the records placed in the authority section of probe queries (the full proposed record set: SRV, TXT, A/AAAA) for simultaneous-probe tiebreaking. This value is not cached by recipients; changing it has no interoperability impact. A non-positive value fails server construction with `mdns_error::invalid_argument`. |
+| `probe_defer_delay` | `std::chrono::milliseconds` | `1000ms` | RFC 6762 §8.2 | Delay before re-probing after losing a simultaneous-probe tiebreak. When the tiebreaking comparison indicates the remote probe wins, the local node defers by this duration before restarting its probe sequence. Zero to one hour; other values are rejected with `mdns_error::invalid_argument`. |
+| `max_probe_payload` | `std::size_t` | `8952` | RFC 6762 §17 | The most DNS payload a probe may have. A service whose probe exceeds it is refused with `mdns_error::probe_too_large` at construction and on `update_service_info()`, and a probe that grows past it later stops the server unsent. 1 to 8952 bytes, or up to 8972 when the multicast group is an IPv4 address; 0 and larger values fail construction with `mdns_error::invalid_argument`. 8952 and 8972 are the 9000-byte bound of RFC 6762 §17 less the IPv6 or IPv4 and UDP headers. See [max_probe_payload](options/max_probe_payload_in_service_options.md). |
 
 The TTL fields (`ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`, `fallback_record_ttl` and
 `probe_authority_ttl`) are sent as at most 2^31 - 1 s (2147483647 s): RFC 2181 section 8 limits a TTL to 31 bits and
@@ -187,7 +189,7 @@ successfully. Each announcement contains all records (PTR, SRV, TXT,
 A/AAAA). Also controls the number of announcements sent by
 `update_service_info()`. The value must be between 2 and 8 (RFC 6762
 section 8.3: at least two, up to eight); any other value is rejected at
-construction with `std::errc::invalid_argument`. The waits between the
+construction with `mdns_error::invalid_argument`. The waits between the
 announcements grow by `announce_growth_factor` (see `announce_interval`), so more
 announcements take longer: four announcements last 7 s with the defaults.
 
@@ -208,7 +210,7 @@ and 4 s for four announcements with the default doubling, the least growth RFC
 6762 section 8.3 allows). The first announcement is sent immediately after
 probing completes, and the announcements of `update_service_info()` follow the
 same schedule. The interval runs from one second to one hour: other values are
-rejected at construction with `std::errc::invalid_argument`. Any value other
+rejected at construction with `mdns_error::invalid_argument`. Any value other
 than one second departs from RFC 6762 section 8.3, which sends the first two
 announcements one second apart. A record multicast less than a second before a
 round is held until its second is up (see

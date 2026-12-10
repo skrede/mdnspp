@@ -4,7 +4,7 @@
 |---|---|
 | **Type** | `double` |
 | **Default** | `2.0` |
-| **Range** | `1.0` to `4.0`. Other values, NaN and infinity fail construction with `std::errc::invalid_argument`. |
+| **Range** | `1.0` to `4.0`. Other values, NaN and infinity fail construction with `mdns_error::invalid_argument`. |
 | **RFC** | RFC 6762 §8.3 |
 | **One-liner** | How much each announcement wait grows over the previous one. |
 
@@ -25,5 +25,5 @@ Any factor of `2.0` or more complies. The default doubling is the smallest compl
 ## Danger
 
 - **Factors from `1.0` to below `2.0` depart from RFC 6762 §8.3**, which requires the interval to grow by at least a factor of two with every announcement. A factor of `1.0` sends the announcements at a constant interval. Use such values only on a private network where every responder and querier is under your control. The one-second multicast limit (RFC 6762 §6) still holds every record of a round for at least a second after it was last multicast.
-- **Values outside `1.0` to `4.0`, NaN and infinity are rejected.** Both constructors fail with `std::errc::invalid_argument` (thrown as `std::system_error`, or reported through the `std::error_code` overload).
+- **Values outside `1.0` to `4.0`, NaN and infinity are rejected.** Both constructors fail with `mdns_error::invalid_argument` (thrown as `std::system_error`, or reported through the `std::error_code` overload).
 - **Large factors make the series long.** With `4.0` and eight announcements the last wait is 4096 times `announce_interval`, and the server reports ready (`on_ready`) only after the last announcement.

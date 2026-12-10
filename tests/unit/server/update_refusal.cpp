@@ -34,7 +34,7 @@ service_options logging_errors(error_log &log)
     return opts;
 }
 
-void check_refused(service_info bad, std::error_code expected = std::make_error_code(std::errc::invalid_argument))
+void check_refused(service_info bad, std::error_code expected = make_error_code(mdns_error::invalid_name))
 {
     error_log log;
     server_fixture f{make_test_info(), logging_errors(log)};

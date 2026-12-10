@@ -3,6 +3,7 @@
 
 #include "mdnspp/asio/asio_completion.h"
 
+#include "mdnspp/mdns_error.h"
 #include "mdnspp/basic_service_server.h"
 
 #include <atomic>
@@ -51,11 +52,12 @@ struct run_state
     }
 
     // On the misuse paths (double start, start after stop()) on_done never fires, so the token completes here. An
-    // unencodable name also reports invalid_argument here; the completed flag then drops the on_done that follows.
+    // unencodable name reports invalid_name here; the completed flag then drops the on_done that follows.
     void ready(std::error_code ec)
     {
         if(ec == std::errc::operation_in_progress
-           || ec == std::errc::invalid_argument)
+           || ec == std::errc::invalid_argument
+           || ec == mdns_error::invalid_name)
             complete(ec);
     }
 };

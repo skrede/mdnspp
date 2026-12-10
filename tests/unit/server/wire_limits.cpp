@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <utility>
 #include <variant>
+#include <system_error>
 
 namespace {
 
@@ -52,10 +53,18 @@ std::vector<uint32_t> ttls_sent_to(const std::vector<sent_packet> &packets, cons
 
 }
 
-TEST_CASE("legacy_unicast_ttl above 32 bits caps at 2^31 - 1, not at its low 32 bits", "[service_server][ttl]")
+TEST_CASE("legacy_unicast_ttl above one hour is refused and one hour caps legacy replies at 3600 s",
+          "[service_server][ttl]")
 {
+    mdns_options too_long = immediate_responses();
+    too_long.legacy_unicast_ttl = above_uint32(3);
+    mock_executor ex;
+    std::error_code ec;
+    basic_service_server<mock_policy> refused{ex, make_test_info(), {}, {}, too_long, ec};
+    CHECK(ec == mdns_error::invalid_argument);
+
     mdns_options mopts = immediate_responses();
-    mopts.legacy_unicast_ttl = above_uint32(3);
+    mopts.legacy_unicast_ttl = std::chrono::hours{1};
     server_fixture f{make_test_info(), {}, mopts};
     f.go_live();
     f.clear_sent();
@@ -64,7 +73,7 @@ TEST_CASE("legacy_unicast_ttl above 32 bits caps at 2^31 - 1, not at its low 32 
     auto ttls = ttls_sent_to(f.sent(), legacy_sender());
     REQUIRE_FALSE(ttls.empty());
     for(uint32_t ttl : ttls)
-        CHECK(ttl >= 120u);
+        CHECK((ttl >= 120u && ttl <= 3600u));
 }
 
 TEST_CASE("probe_authority_ttl above 32 bits goes out as 2^31 - 1", "[service_server][ttl][probing]")

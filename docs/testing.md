@@ -64,6 +64,14 @@ Unit tests cover:
 - Range of every `mdns_options` field: NaN, infinity, the bounds of each
   fraction and the one-hour limit of every interval, delay and wait
   (tests/unit/validation/: validation_mdns_options_limits_test)
+- Range of every `service_options` wait and of `legacy_unicast_ttl`: the
+  one-hour limit, the lower bounds and the announce growth factor
+  (tests/unit/validation/: validation_service_options_limits_test)
+- Server name and option failure codes: `mdns_error::invalid_name` for
+  names at construction, start and update, `mdns_error::invalid_argument`
+  for options, and the asio run adapter completing on the name code
+  (tests/unit/validation/: validation_server_name_codes_test,
+  validation_server_name_codes_asio_test)
 - Record and service description construction (records_test,
   service_info_test, service_info_make_test, mdns_util_test)
 - State machine correctness: probe/announce/live/stopped lifecycle, query

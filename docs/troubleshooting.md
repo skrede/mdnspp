@@ -237,11 +237,11 @@ time when a peer appears silent.
 1. **Construction.** Socket creation/bind failures and invalid options
    (`mdns_error::invalid_argument` for `mdns_options` and query durations —
    e.g. non-positive `silence_timeout`, `response_delay_min >
-   response_delay_max`; `std::errc::invalid_argument` for `service_options`,
-   e.g. `probe_count == 0` or empty service names) throw `std::system_error`
-   from the throwing constructors, or set the trailing `std::error_code &` on
-   the non-throwing overloads. Both codes compare equal to
-   `std::errc::invalid_argument`.
+   response_delay_max`, and for `service_options`, e.g. `probe_count == 0`;
+   `mdns_error::invalid_name` for empty or invalid service names) throw
+   `std::system_error` from the throwing constructors, or set the trailing
+   `std::error_code &` on the non-throwing overloads. Both codes compare
+   equal to `std::errc::invalid_argument`.
 2. **Completion handlers.** Each `async_*` initiating function completes
    exactly once with a `std::error_code`: `std::error_code{}` on natural
    completion, `std::errc::operation_canceled` on `stop()`/destruction,

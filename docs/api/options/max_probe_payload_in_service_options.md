@@ -4,7 +4,7 @@
 |---|---|
 | **Type** | `std::size_t` |
 | **Default** | `8952` bytes |
-| **Range** | 1 to 8952 bytes; up to 8972 bytes when the multicast group is an IPv4 address. `0` and larger values fail construction with `std::errc::invalid_argument`. |
+| **Range** | 1 to 8952 bytes; up to 8972 bytes when the multicast group is an IPv4 address. `0` and larger values fail construction with `mdns_error::invalid_argument`. |
 | **RFC** | RFC 6762 §17 |
 | **One-liner** | The most DNS payload a probe may have. |
 

@@ -98,7 +98,7 @@ TEST_CASE("an empty instance name is reported before an oversize probe", "[serve
     service_info info = make_txt_entries_service(50, 200);
     info.service_name = "";
 
-    check_rejected(info, std::make_error_code(std::errc::invalid_argument));
+    check_rejected(info, make_error_code(mdns_error::invalid_name));
 }
 
 TEST_CASE("probe_too_large belongs to the mdns category and names the probe packet", "[server_probe_size]")

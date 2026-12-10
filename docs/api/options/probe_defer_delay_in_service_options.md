@@ -4,6 +4,7 @@
 |---|---|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `1000` (1 second) |
+| **Range** | Zero to one hour (3 600 000 ms). Other values fail construction with `mdns_error::invalid_argument`. |
 | **RFC** | RFC 6762 §8.2 |
 | **One-liner** | Delay before re-probing after losing a simultaneous-probe tiebreak. |
 

@@ -72,6 +72,10 @@ Unit tests cover:
   for options, and the asio run adapter completing on the name code
   (tests/unit/validation/: validation_server_name_codes_test,
   validation_server_name_codes_asio_test)
+- Conversions of option values: the query backoff saturating at
+  `max_interval` for the largest accepted multiplier, and a first-query delay
+  above 2^31 - 1 ms drawn without truncation (tests/unit/validation/:
+  validation_numeric_conversions_test)
 - Record and service description construction (records_test,
   service_info_test, service_info_make_test, mdns_util_test)
 - State machine correctness: probe/announce/live/stopped lifecycle, query
@@ -102,7 +106,9 @@ Unit tests cover:
   monitor_known_answer_cap_test for the cap of max_known_answers after the
   half-TTL filter, the highest remaining TTLs kept, ties in input order, and the
   capped PTR and instance queries on the wire; monitor_queries_test for the
-  split of a query at the 1452-byte default)
+  split of a query at the 1452-byte default; monitor_tc_round_up_test for a
+  sub-millisecond `tc_continuation_delay` rounded up to one millisecond and a
+  zero delay sending every continuation at once)
 - Truncated-query handling of the service server (server_query_tc_test, and the
   server_tc_*_test family in tests/unit/server/ and tests/unit/server_detail/)
 - Query deduplication and response aggregation (tests/unit/server_detail/:

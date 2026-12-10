@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/qu_history.h"
 #include "mdnspp/detail/policy_clock.h"
+#include "mdnspp/detail/query_backoff.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/dns_name.h"
@@ -14,12 +15,10 @@
 
 #include <span>
 #include <atomic>
-#include <chrono>
 #include <memory>
 #include <random>
 #include <vector>
 #include <cstddef>
-#include <cstdint>
 #include <utility>
 #include <string_view>
 #include <system_error>
@@ -103,10 +102,7 @@ private:
 
     void send_delayed(std::vector<std::byte> query_bytes, std::string_view context)
     {
-        std::uniform_int_distribution<int32_t> dist(
-            static_cast<int32_t>(m_opts.response_delay_min.count()),
-            static_cast<int32_t>(m_opts.response_delay_max.count()));
-        m_timer.expires_after(std::chrono::milliseconds(dist(m_rng)));
+        m_timer.expires_after(initial_query_delay(m_rng, m_opts));
         m_timer.async_wait(
             [this, guard = std::weak_ptr<bool>(m_alive), bytes = std::move(query_bytes), context](std::error_code ec)
             {

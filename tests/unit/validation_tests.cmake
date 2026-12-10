@@ -6,6 +6,8 @@ make_subdir_test(validation_peer_option_codes_test validation/peer_option_codes.
 make_subdir_test(validation_mdns_options_limits_test validation/mdns_options_limits.cpp)
 make_subdir_test(validation_service_options_limits_test validation/service_options_limits.cpp)
 make_subdir_test(validation_server_name_codes_test validation/server_name_codes.cpp)
+make_subdir_test(validation_numeric_conversions_test validation/numeric_conversions.cpp)
+make_subdir_test(monitor_tc_round_up_test monitor/tc_round_up.cpp)
 
 if (TARGET mdnspp::asio)
     make_asio_subdir_test(validation_server_name_codes_asio_test validation/server_name_codes_asio.cpp)

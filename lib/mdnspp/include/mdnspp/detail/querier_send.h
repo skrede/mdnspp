@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_query.h"
 #include "mdnspp/detail/qu_history.h"
 #include "mdnspp/detail/policy_clock.h"
+#include "mdnspp/detail/query_backoff.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/dns_name.h"
@@ -13,12 +14,10 @@
 #include "mdnspp/callback_types.h"
 
 #include <span>
-#include <chrono>
 #include <memory>
 #include <random>
 #include <vector>
 #include <cstddef>
-#include <cstdint>
 #include <utility>
 #include <system_error>
 
@@ -83,9 +82,7 @@ public:
 
     void send_delayed(dns_name name, dns_type type)
     {
-        std::uniform_int_distribution<int32_t> dist(static_cast<int32_t>(m_opts.response_delay_min.count()),
-                                                    static_cast<int32_t>(m_opts.response_delay_max.count()));
-        m_timer.expires_after(std::chrono::milliseconds(dist(m_rng)));
+        m_timer.expires_after(initial_query_delay(m_rng, m_opts));
         m_timer.async_wait(
             [this, guard = std::weak_ptr<bool>(m_alive), name = std::move(name), type](std::error_code ec)
             {

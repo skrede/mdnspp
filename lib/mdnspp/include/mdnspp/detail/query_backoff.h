@@ -5,7 +5,6 @@
 
 #include <chrono>
 #include <random>
-#include <cstdint>
 
 namespace mdnspp::detail {
 
@@ -29,18 +28,20 @@ advance_backoff(query_backoff_state &s, const mdns_options &opts) noexcept
     // Floating point, so that a fractional multiplier is not truncated (1.5 x 1000 ms is 1500 ms, not 1000 ms).
     using namespace std::chrono;
     auto next_fp = static_cast<double>(s.current_interval.count()) * opts.backoff_multiplier;
-    auto next = duration_cast<milliseconds>(duration<double, std::milli>(next_fp));
-
-    s.current_interval = (next < opts.max_interval) ? next : opts.max_interval;
+    if(!(next_fp < static_cast<double>(opts.max_interval.count())))
+        s.current_interval = opts.max_interval;
+    else
+        s.current_interval = duration_cast<milliseconds>(duration<double, std::milli>(next_fp));
     return s.current_interval;
 }
 
 // RFC 6762 section 5.2: the first query waits a random 20-120 ms by default.
 inline std::chrono::milliseconds initial_query_delay(std::mt19937 &rng, const mdns_options &opts)
 {
-    std::uniform_int_distribution<int32_t> dist(static_cast<int32_t>(opts.response_delay_min.count()),
-                                                static_cast<int32_t>(opts.response_delay_max.count()));
-    return std::chrono::milliseconds(dist(rng));
+    using std::chrono::milliseconds;
+    std::uniform_int_distribution<milliseconds::rep> dist(opts.response_delay_min.count(),
+                                                          opts.response_delay_max.count());
+    return milliseconds(dist(rng));
 }
 
 inline mdns_options fixed_query_spacing()

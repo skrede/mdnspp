@@ -99,7 +99,10 @@ the next interval:
   (default 2.0) using floating-point arithmetic to avoid integer truncation at
   fractional multipliers (e.g., 1.5× of 1000 ms = 1500 ms, not 1000 ms).
 - **Cap:** the result is clamped to `opts.max_interval` (default 1 hour, the cap
-  section 5.2 allows with a MAY; a lower cap is a library choice).
+  section 5.2 allows with a MAY; a lower cap is a library choice). The product is
+  compared with the cap before it is converted to milliseconds, so the backoff
+  saturates at `max_interval` for every accepted multiplier, up to the largest
+  finite `double`.
 
 A multiplier below 2.0 or an `initial_interval` below one second is accepted and
 departs from the section 5.2 MUSTs; validation rejects only a multiplier below

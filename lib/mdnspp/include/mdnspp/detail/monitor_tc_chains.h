@@ -116,7 +116,7 @@ private:
         if(idx + 1 >= packets.size())
             return true;
 
-        auto delay = std::chrono::duration_cast<std::chrono::milliseconds>(m_opts.tc_continuation_delay);
+        auto delay = std::chrono::ceil<std::chrono::milliseconds>(m_opts.tc_continuation_delay);
         if(delay.count() <= 0 || !truncated(packets[idx]))
             return send_from(std::move(packets), idx + 1);
 

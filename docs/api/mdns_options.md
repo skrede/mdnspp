@@ -90,14 +90,14 @@ mdnspp::observer obs{ctx, observer_opts, sock_opts, mdns_opts};
 
 ## Validation
 
-The observer, querier, service discovery, service monitor and service server constructors validate `mdns_options`: the throwing forms throw `std::system_error` and the non-throwing forms set `ec` to `std::errc::invalid_argument` when
+The observer, querier, service discovery, service monitor and service server constructors validate `mdns_options`: the throwing forms throw `std::system_error` and the non-throwing forms set `ec` to `mdns_error::invalid_argument` (which also compares equal to `std::errc::invalid_argument`) when
 
 - `response_delay_min` is negative or greater than `response_delay_max`;
 - `tc_wait_min` is negative or greater than `tc_wait_max`;
 - `tc_wait_max` is greater than one hour;
 - `tc_wait_cap` is less than `tc_wait_max`;
 - `initial_interval` is not positive, or `max_interval` is less than `initial_interval`;
-- `backoff_multiplier` is less than `1.0`;
+- `backoff_multiplier` is not in [1, the largest finite `double`]: NaN and infinity are rejected;
 - `refresh_jitter_pct` is negative;
 - `ka_suppression_fraction` or `tc_suppression_fraction` lies outside the open interval (0, 1);
 - any entry of `ttl_refresh_thresholds` lies outside the open interval (0, 1), or an entry is not greater than the one before it (equal neighbors included). An empty list is valid.

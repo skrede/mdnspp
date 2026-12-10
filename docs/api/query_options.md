@@ -46,8 +46,8 @@ struct query_options
 |-------|------|---------|-------------|
 | `on_record` | `record_callback` | `{}` (none) | Called once per parsed DNS record of each relevant response, one that carries at least one record named after the query (the queried name, or the service type for service discovery), with the sender endpoint and record variant. Records of other responses are not reported. A browse reports only the records it admits, each collected record once (see [`async_browse`](service_discovery.md#async_browse)). Records past an operation's bound (1024 from one sender address and 4096 in total, for a discovery, a query and a browse alike) are not reported. The callback may destroy the discovery or querier that calls it (see [`on_record`](#on_record)). |
 | `on_error` | `error_handler` | `{}` (none) | Called on fire-and-forget send failures and fatal receive errors with the error code and a context string (e.g. `"query send"`, `"receive"`). |
-| `silence_timeout` | `std::chrono::milliseconds` | `3000` (3 seconds) | How long to wait after the last relevant packet before completing. Must be positive and at most 365 days: the peer constructors validate the options and reject any other value with `std::errc::invalid_argument`. |
-| `max_duration` | `std::chrono::milliseconds` | `30000` (30 seconds) | The longest an operation runs, counted from its start, however often relevant packets restart the silence wait. Must be positive and at most 365 days: the peer constructors reject any other value with `std::errc::invalid_argument`. The default and the limit are library choices. |
+| `silence_timeout` | `std::chrono::milliseconds` | `3000` (3 seconds) | How long to wait after the last relevant packet before completing. Must be positive and at most 365 days: the peer constructors validate the options and reject any other value with `mdns_error::invalid_argument`, which also compares equal to `std::errc::invalid_argument`. |
+| `max_duration` | `std::chrono::milliseconds` | `30000` (30 seconds) | The longest an operation runs, counted from its start, however often relevant packets restart the silence wait. Must be positive and at most 365 days: the peer constructors reject any other value with `mdns_error::invalid_argument`. The default and the limit are library choices. |
 
 ### on_record
 
@@ -138,7 +138,7 @@ and well past the last browse follow-up; a library choice, not an RFC value.
 **Limit:** at most 365 days, a library choice: it is the receive loop's own
 stand-in for no timeout, and a longer wait could overflow the clock a timer
 computes its deadline with. A larger value, `std::chrono::milliseconds::max()`
-included, is rejected with `std::errc::invalid_argument` by the constructors of
+included, is rejected with `mdns_error::invalid_argument` by the constructors of
 the querier and the service discovery. To end an operation by silence only,
 set a long `max_duration` within the limit, for example
 `std::chrono::hours(24 * 365)`.

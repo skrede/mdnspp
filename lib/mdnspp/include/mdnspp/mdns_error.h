@@ -51,6 +51,16 @@ public:
         }
         return "unknown mdns error";
     }
+
+    // Validation failures also match the generic invalid_argument condition, so callers comparing
+    // ec == std::errc::invalid_argument keep matching while ec == mdns_error::... tells the cause apart.
+    std::error_condition default_error_condition(int ev) const noexcept override
+    {
+        const auto e = static_cast<mdns_error>(ev);
+        if(e == mdns_error::invalid_name || e == mdns_error::invalid_argument)
+            return std::make_error_condition(std::errc::invalid_argument);
+        return std::error_category::default_error_condition(ev);
+    }
 };
 
 }

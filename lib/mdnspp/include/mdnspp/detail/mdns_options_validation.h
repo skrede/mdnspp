@@ -1,9 +1,11 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_MDNS_OPTIONS_VALIDATION_H
 #define HPP_GUARD_MDNSPP_DETAIL_MDNS_OPTIONS_VALIDATION_H
 
+#include "mdnspp/mdns_error.h"
 #include "mdnspp/mdns_options.h"
 
 #include <chrono>
+#include <limits>
 #include <algorithm>
 #include <functional>
 #include <system_error>
@@ -22,8 +24,10 @@ inline bool invalid_timing_ranges(const mdns_options &opts) noexcept
 
 inline bool invalid_backoff(const mdns_options &opts) noexcept
 {
+    const double multiplier = opts.backoff_multiplier;
     return opts.initial_interval.count() <= 0 || opts.max_interval < opts.initial_interval
-        || opts.backoff_multiplier < 1.0 || opts.refresh_jitter_pct < 0.0;
+        || !(multiplier >= 1.0 && multiplier <= std::numeric_limits<double>::max())
+        || opts.refresh_jitter_pct < 0.0;
 }
 
 inline bool invalid_fraction(double fraction) noexcept
@@ -47,7 +51,7 @@ inline std::error_code validate_mdns_options(const mdns_options &opts) noexcept
 {
     if(invalid_timing_ranges(opts) || invalid_backoff(opts) || invalid_suppression_fractions(opts)
        || invalid_refresh_thresholds(opts) || opts.qu_response_window.count() <= 0)
-        return std::make_error_code(std::errc::invalid_argument);
+        return make_error_code(mdns_error::invalid_argument);
     return {};
 }
 

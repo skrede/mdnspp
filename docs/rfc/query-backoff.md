@@ -138,7 +138,7 @@ desynchronizes simultaneous queriers that monitor the same record on the same
 network segment.
 
 The thresholds must be strictly increasing (each peer rejects any other list
-with `std::errc::invalid_argument`), and fire points are consumed in list order.
+with `mdns_error::invalid_argument`), and fire points are consumed in list order.
 Only jitter larger than the spacing of two thresholds can put a fire point before
 its predecessor; such a point is sent at the same wakeup as that predecessor.
 

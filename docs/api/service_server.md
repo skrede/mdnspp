@@ -62,7 +62,7 @@ Options are validated at construction. The constructor fails with `std::errc::in
 - `probe_count` is zero, `announce_count` is outside 2 to 8 (RFC 6762 section 8.3: at least two, up to eight), `probe_interval` is not positive, `announce_interval` is below one second (RFC 6762 section 8.3) or above one hour, `announce_growth_factor` is outside 1.0 to 4.0 (NaN and infinity included), or `probe_initial_delay_max` or `probe_defer_delay` is negative;
 - `ptr_ttl`, `srv_ttl`, `txt_ttl`, `a_ttl`, `aaaa_ttl`, `fallback_record_ttl` or `probe_authority_ttl` is not positive;
 - in `mdns_opts`, `legacy_unicast_ttl` is not positive;
-- `mdns_opts` breaks any of the [`mdns_options` rules](mdns_options.md#validation) that the other peers apply, so a server rejects every `mdns_options` the observer, querier, service discovery and service monitor reject.
+- `mdns_opts` breaks any of the [`mdns_options` rules](mdns_options.md#validation) that the other peers apply, so a server rejects every `mdns_options` the observer, querier, service discovery and service monitor reject. This case fails with `mdns_error::invalid_argument` instead, which also compares equal to `std::errc::invalid_argument`.
 
 The constructor fails with `mdns_error::probe_too_large` when the probe of `info` (the questions plus the SRV, TXT and owned address records) exceeds `service_options::max_probe_payload` bytes of DNS payload, 8952 by default: the 9000-byte limit of RFC 6762 section 17 less the IPv6 and UDP headers, which is arithmetic, not an RFC figure (see [max_probe_payload](options/max_probe_payload_in_service_options.md)). TXT data over 65535 bytes, which no record can carry, counts in full and is rejected the same way. Invalid names are reported first, then an invalid `max_probe_payload`, then the probe size, then the options, then `mdns_options`. Construction sees the configured addresses only; addresses resolved at `async_start` are checked when the probe is built (see `async_start`).
 
@@ -87,7 +87,7 @@ basic_service_server(executor_type ex, service_info info,
                      mdns_options mdns_opts, std::error_code &ec);
 ```
 
-Same as the throwing constructor, but sets `ec` instead of throwing — both for socket construction failure and for invalid options (`std::errc::invalid_argument`). All parameters must be provided explicitly (no defaults).
+Same as the throwing constructor, but sets `ec` instead of throwing — both for socket construction failure and for invalid options (`std::errc::invalid_argument`, or `mdns_error::invalid_argument` for invalid `mdns_options`). All parameters must be provided explicitly (no defaults).
 
 ### Non-throwing, for the servers of a NIC group
 

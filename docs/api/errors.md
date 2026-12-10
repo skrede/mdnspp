@@ -47,6 +47,12 @@ if (ec == mdnspp::mdns_error::probe_conflict) { /* ... */ }
 The category name is `"mdns"`; `ec.message()` yields a human-readable string
 (e.g. `"name conflict detected during probing"`).
 
+`invalid_name` and `invalid_argument` map to the generic condition
+`std::errc::invalid_argument`: `ec == std::errc::invalid_argument` holds for
+them as it does for a standard `invalid_argument` code, while
+`ec == mdnspp::mdns_error::invalid_argument` matches only the library code. Every
+other `mdns_error` value has no generic equivalent.
+
 | Value | Meaning |
 |-------|---------|
 | `socket_error` | Socket construction or configuration failed. |
@@ -60,7 +66,7 @@ The category name is `"mdns"`; `ec.message()` yields a human-readable string
 | `invalid_ipv4_address` | `make_ip_address()` was given text without a colon that is not a dotted-quad IPv4 address. Reported to the caller of `make_ip_address()`; a server never reports it, since `service_info` holds typed addresses. |
 | `invalid_ipv6_address` | `make_ip_address()` was given text with a colon that is not an IPv6 address, or an IPv6 address with a `%` zone. Reported to the caller of `make_ip_address()`; a server never reports it. |
 | `invalid_name` | A DNS name failed validation: a bad escape (RFC 1035 §5.1), an empty label, a label over 63 octets or a name over 255 octets (RFC 1035 §2.3.4). The empty name and the root name are also rejected where a service or instance name is required. Also set for a service type that breaks the RFC 6763 §7 label rules. Returned by `dns_name::parse()`, `service_info::make()` and the name-taking `async_*` initiating functions, and set on `ec` or thrown as `std::system_error` by `make_service_type()`, `watch()`, `unwatch()`, `query_service_type()` and `query_service_instance()` of the monitor and `watch()` and `unwatch()` of both group types. |
-| `invalid_argument` | A non-name argument failed validation. Returned by `service_info::make()` for `port == 0` — the `expected`-returning counterpart of the `std::errc::invalid_argument` used by constructors and initiating functions. |
+| `invalid_argument` | A non-name argument failed validation. Returned by `service_info::make()` for `port == 0`; set on `ec` or thrown as `std::system_error` by the observer, querier, service discovery, service monitor and service server constructors for invalid `mdns_options`, and by the querier and service discovery constructors for a `query_options` `silence_timeout` or `max_duration` outside (0, 365 days]. |
 | `probe_too_large` | The probe of a service does not fit in one packet: its questions plus the proposed SRV, TXT and owned address records exceed `service_options::max_probe_payload` bytes of DNS payload (8952 by default, the 9000-byte limit of RFC 6762 §17 less the IPv6 and UDP headers), or its TXT data exceeds 65535 bytes. A probe is never split, because RFC 6762 §8.2 requires that "the Authority Section must contain *all* the records and proposed rdata being probed for uniqueness". Set on `ec` or thrown as `std::system_error` by both `basic_service_server` constructors; reported through `on_error` with the context `"update_service_info"` when `update_service_info()` is refused; delivered to `on_ready` when the probe grows past the limit at start (addresses resolved at start, a group rename) or after an `on_conflict` rename; reported through `on_error` with the context `"probe send"` when that happens to a server that was already live; reported by `nic_group` through `nic_group_options::on_error` as `"service_server construction"`. |
 
 ## std::error_code conventions
@@ -75,7 +81,9 @@ The library uses generic `std::errc` values for lifecycle conditions and
 | Cancelled by `stop()` or destruction | `std::errc::operation_canceled` | Observer `on_done`; querier/discovery handlers (with the partial results accumulated so far); server `on_ready` when stopped before live. Pending handlers are never silently dropped. |
 | One-shot misuse: second start while running | `std::errc::operation_in_progress` | Every `async_*` initiating function; the running operation is unaffected. |
 | One-shot misuse: start after `stop()` | `std::errc::invalid_argument` | Every `async_*` initiating function. |
-| Invalid options at construction | `std::errc::invalid_argument` | Thrown as `std::system_error` from the throwing constructors; set on `ec` in the non-throwing overloads. Validated fields include positive intervals/TTLs, `probe_count >= 1`, fraction ranges in (0, 1), and non-empty valid service names. |
+| Invalid `mdns_options` or query durations at construction | `mdns_error::invalid_argument` (equal to the condition `std::errc::invalid_argument`) | Thrown as `std::system_error` from the throwing constructors; set on `ec` in the non-throwing overloads. Covers every `mdns_options` rule (see [mdns_options](mdns_options.md#validation)) and the `query_options` `silence_timeout` and `max_duration` limits. |
+| Invalid `service_options` or service names at server construction | `std::errc::invalid_argument` | Thrown as `std::system_error` from the throwing constructors; set on `ec` in the non-throwing overloads. Validated fields include positive intervals/TTLs, `probe_count >= 1` and non-empty valid service names. |
+| Cache, socket, interface, encryption and one-shot misuse failures | `std::errc` values | `cache_options`, socket and interface options, encryption keys and options, and the one-shot misuse rows above keep the standard codes. |
 | Invalid DNS name passed to an initiating function | `mdns_error::invalid_name` | `async_query`, `async_discover`, `async_browse`, `async_discover_subtype` reject the name up front and complete the handler with this code. |
 | Invalid service or instance name passed to a request function | `mdns_error::invalid_name` | `watch`, `unwatch`, `query_service_type`, `query_service_instance` of the monitor and `watch`, `unwatch` of both group types validate synchronously: the error-code overload sets `ec` and posts nothing, the throwing overload throws `std::system_error`. |
 | Permanent probe conflict | `mdns_error::probe_conflict` | Server `on_ready`; `on_done` then fires with `std::error_code{}` after teardown. |
@@ -83,7 +91,8 @@ The library uses generic `std::errc` values for lifecycle conditions and
 
 ## Where errors surface
 
-1. **Constructors.** Socket construction failures and invalid options:
+1. **Constructors.** Socket construction failures and invalid options
+   (`mdns_error::invalid_argument` for `mdns_options` and query durations):
    throwing constructors throw `std::system_error`; each peer also provides
    a non-throwing overload with a trailing `std::error_code &ec` (ASIO
    convention).

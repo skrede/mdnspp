@@ -53,7 +53,7 @@ explicit basic_service_discovery(executor_type ex,
                                  mdns_options mdns_opts = {});
 ```
 
-Constructs the service discovery from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`std::errc::invalid_argument`, e.g. a `silence_timeout` or `max_duration` that is not positive or exceeds 365 days).
+Constructs the service discovery from an executor, optional [`query_options`](query_options.md) (per-record callback, error handler, silence timeout and maximum duration), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies), and optional [`mdns_options`](mdns_options.md) (query backoff, TTL refresh tunables). Construct with just an executor for a 3-second silence timeout, a 30-second maximum duration and no per-record callback. Throws `std::system_error` on socket construction failure or invalid options (`mdns_error::invalid_argument`, e.g. a `silence_timeout` or `max_duration` that is not positive or exceeds 365 days).
 
 ### Non-throwing
 

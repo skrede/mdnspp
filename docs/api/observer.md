@@ -51,7 +51,7 @@ explicit basic_observer(executor_type ex,
                         mdns_options mdns_opts = {});
 ```
 
-Constructs the observer from an executor (or context), optional [`observer_options`](observer_options.md) (per-record callback, error handler), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies, the policy's derived options type otherwise), and optional [`mdns_options`](mdns_options.md) (protocol timing tunables). Throws `std::system_error` on socket construction failure (e.g. bind error) or invalid `mdns_options` (`std::errc::invalid_argument`).
+Constructs the observer from an executor (or context), optional [`observer_options`](observer_options.md) (per-record callback, error handler), optional socket options (network interface, multicast TTL, loopback; type `policy_socket_options_t<P>` — plain `socket_options` for the default and asio policies, the policy's derived options type otherwise), and optional [`mdns_options`](mdns_options.md) (protocol timing tunables). Throws `std::system_error` on socket construction failure (e.g. bind error) or invalid `mdns_options` (`mdns_error::invalid_argument`).
 
 ### Non-throwing
 

@@ -140,7 +140,7 @@ covers the last 20% of the TTL window by default, giving four attempts before
 expiry. The default is the strategy RFC 6762 §5.2 recommends (a query at 80%, 85%,
 90% and 95% of the record lifetime); the RFC words it as a recommendation, not a
 MUST. Values must lie in (0, 1) and be strictly increasing; construction
-fails with `std::errc::invalid_argument` otherwise.
+fails with `mdns_error::invalid_argument` otherwise.
 
 The service monitor keeps one schedule per tracked service instance and
 rebuilds it on every SRV record with a positive TTL that arrives for the

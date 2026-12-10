@@ -5,6 +5,7 @@
 #include "mdnspp/detail/recv_loop.h"
 
 #include "mdnspp/policy.h"
+#include "mdnspp/mdns_error.h"
 
 #include <atomic>
 #include <chrono>
@@ -24,7 +25,7 @@ inline std::error_code validate_query_durations(std::chrono::milliseconds silenc
 {
     if(query_duration_in_range(silence_timeout) && query_duration_in_range(max_duration))
         return {};
-    return std::make_error_code(std::errc::invalid_argument);
+    return make_error_code(mdns_error::invalid_argument);
 }
 
 template <policy_like P>

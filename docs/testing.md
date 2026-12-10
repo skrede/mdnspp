@@ -59,6 +59,8 @@ Unit tests cover:
   RFC 6763 §7 label rules, the §7.1 subtype form and the enumeration filter,
   and validation_service_info_make_test, which pins the same rules through
   `service_info::make()`)
+- Construction failure code for invalid options in both constructor forms of
+  every peer (tests/unit/validation/: validation_peer_option_codes_test)
 - Record and service description construction (records_test,
   service_info_test, service_info_make_test, mdns_util_test)
 - State machine correctness: probe/announce/live/stopped lifecycle, query

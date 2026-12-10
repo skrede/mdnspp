@@ -1,3 +1,4 @@
+#include "mdnspp/mdns_error.h"
 #include "mdnspp/mdns_options.h"
 
 #include "mdnspp/detail/mdns_options_validation.h"
@@ -11,6 +12,7 @@
 #include <utility>
 #include <system_error>
 
+using mdnspp::mdns_error;
 using mdnspp::mdns_options;
 using mdnspp::detail::validate_mdns_options;
 
@@ -92,6 +94,24 @@ TEST_CASE("validate_mdns_options accepts a tc_wait_max of one hour and a tc_wait
     opts = mdns_options{};
     opts.tc_wait_cap = std::chrono::milliseconds::max();
     CHECK_FALSE(validate_mdns_options(opts));
+}
+
+TEST_CASE("validate_mdns_options rejects a NaN, infinite, zero or below-one backoff_multiplier",
+          "[mdns_options][validate]")
+{
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    for(double multiplier : {std::numeric_limits<double>::quiet_NaN(), inf, -inf, -0.0, 0.999})
+    {
+        INFO("backoff_multiplier: " << multiplier);
+        CHECK(validate_mdns_options(mdns_options{.backoff_multiplier = multiplier}) == mdns_error::invalid_argument);
+    }
+}
+
+TEST_CASE("validate_mdns_options accepts a backoff_multiplier of one and of the largest finite double",
+          "[mdns_options][validate]")
+{
+    CHECK_FALSE(validate_mdns_options(mdns_options{.backoff_multiplier = 1.0}));
+    CHECK_FALSE(validate_mdns_options(mdns_options{.backoff_multiplier = std::numeric_limits<double>::max()}));
 }
 
 TEST_CASE("mdns_options has max_known_answers, unlimited by default", "[mdns_options]")

@@ -36,14 +36,14 @@ struct mdns_options {
 
 | Field | Type | Default | RFC Section | Description |
 |-------|------|---------|-------------|-------------|
-| `initial_interval` | `std::chrono::milliseconds` | `1s` | RFC 6762 §5.2 | Starting interval for the service monitor's exponential query backoff. The first PTR query of a watched type waits a random delay drawn from `[response_delay_min, response_delay_max]` (20 to 120 ms by default); the next follows after `initial_interval`, and each later interval is multiplied by `backoff_multiplier` until `max_interval` is reached. RFC 6762 §5.2 requires at least one second between the first two queries (MUST); the library accepts any positive value, so a smaller one departs from the RFC. |
-| `max_interval` | `std::chrono::milliseconds` | `1h` | RFC 6762 §5.2 | Upper bound on the backoff interval. Once the computed interval exceeds this value it is clamped here and the backoff stops growing. RFC 6762 §5.2 allows a querier to cap the interval at 60 minutes (MAY); the one-hour default is that cap, and a lower bound is a library choice. |
+| `initial_interval` | `std::chrono::milliseconds` | `1s` | RFC 6762 §5.2 | Starting interval for the service monitor's exponential query backoff. The first PTR query of a watched type waits a random delay drawn from `[response_delay_min, response_delay_max]` (20 to 120 ms by default); the next follows after `initial_interval`, and each later interval is multiplied by `backoff_multiplier` until `max_interval` is reached. RFC 6762 §5.2 requires at least one second between the first two queries (MUST); the library accepts any positive value up to `max_interval`, so a smaller one departs from the RFC. |
+| `max_interval` | `std::chrono::milliseconds` | `1h` | RFC 6762 §5.2 | Upper bound on the backoff interval. Once the computed interval exceeds this value it is clamped here and the backoff stops growing. RFC 6762 §5.2 allows a querier to cap the interval at 60 minutes (MAY); the one-hour default is that cap, a lower bound is a library choice, and a larger value is rejected. |
 | `backoff_multiplier` | `double` | `2.0` | RFC 6762 §5.2 | Multiplicative factor applied to the current interval on each backoff step. RFC 6762 §5.2 requires the intervals to increase by at least a factor of two (MUST); the library accepts any value of 1.0 or more, so a factor below 2.0 departs from the RFC. Validation rejects values below 1.0, which would shrink the interval. |
 | `ttl_refresh_thresholds` | `std::vector<double>` | `{0.80, 0.85, 0.90, 0.95}` | RFC 6762 §5.2 | Fractional TTL thresholds at which refresh queries are issued. Each value represents the fraction of the wire TTL elapsed since record insertion. Values must be in (0, 1) and strictly increasing. The default is the strategy RFC 6762 §5.2 recommends (a query at 80%, 85%, 90% and 95% of the record lifetime); the RFC words it as a recommendation, not a MUST. |
 | `refresh_jitter_pct` | `double` | `0.02` | RFC 6762 §5.2 | Maximum jitter applied to each refresh query fire point as a fraction of the wire TTL. A uniform random offset in `[0, wire_ttl * refresh_jitter_pct]` is added to desynchronize simultaneous queriers. RFC 6762 §5.2 recommends a random variation of 2% of the record TTL (lowercase "should"); disabling it with `0.0` is a library choice. |
 | `tc_wait_min` | `std::chrono::milliseconds` | `400ms` | RFC 6762 §6 | Minimum of the wait before a truncated query is answered. The default range of 400 to 500 ms is the one RFC 6762 §6 says responders SHOULD use. The wait is drawn from `[tc_wait_min, tc_wait_max]` after the first packet and again after each continuation packet with the TC bit set, up to `tc_wait_cap` from the first packet. |
 | `tc_wait_max` | `std::chrono::milliseconds` | `500ms` | RFC 6762 §6 | Maximum of the wait before a truncated query is answered. Must not exceed one hour. See `tc_wait_min`. |
-| `tc_wait_cap` | `std::chrono::milliseconds` | `2000ms` | RFC 6762 §7.2 | Upper bound, measured from the first packet, on the delay that continuation packets with the TC bit set add to a truncated query. A deliberate departure from RFC 6762 §7.2, which sets no bound. Must not be less than `tc_wait_max`; raising `tc_wait_max` above `2000ms` requires raising this too. See `tc_wait_min`. |
+| `tc_wait_cap` | `std::chrono::milliseconds` | `2000ms` | RFC 6762 §7.2 | Upper bound, measured from the first packet, on the delay that continuation packets with the TC bit set add to a truncated query. A deliberate departure from RFC 6762 §7.2, which sets no bound. Must not be less than `tc_wait_max` nor exceed one hour; raising `tc_wait_max` above `2000ms` requires raising this too. See `tc_wait_min`. |
 | `response_delay_min` | `std::chrono::milliseconds` | `20ms` | RFC 6762 §5.2, §6 | Minimum random delay before sending a multicast response. A random delay uniformly drawn from `[response_delay_min, response_delay_max]` is applied to avoid simultaneous replies from multiple responders. The same range delays the multicast (QM) query of the querier and service discovery and the service monitor's first PTR query per watched type. |
 | `response_delay_max` | `std::chrono::milliseconds` | `120ms` | RFC 6762 §5.2, §6 | Maximum random delay before sending a multicast response or the first multicast query. See `response_delay_min`. |
 | `legacy_unicast_ttl` | `std::chrono::seconds` | `10s` | RFC 6762 §6.7 | TTL cap applied to all records sent in legacy unicast responses. When a query arrives from a port other than the configured multicast port (5353 by default), all answer record TTLs are capped at this value to prevent aggressive caching by non-mDNS resolvers. RFC 6762 §6.7 says the TTL in a legacy unicast response SHOULD NOT be greater than ten seconds; the default is that value, and a larger one departs from the SHOULD NOT. A value above 2^31 - 1 s is taken as 2^31 - 1 s (RFC 2181 section 8). The reply repeats the whole question section; a query whose questions cannot all be repeated gets no reply. |
@@ -92,16 +92,21 @@ mdnspp::observer obs{ctx, observer_opts, sock_opts, mdns_opts};
 
 The observer, querier, service discovery, service monitor and service server constructors validate `mdns_options`: the throwing forms throw `std::system_error` and the non-throwing forms set `ec` to `mdns_error::invalid_argument` (which also compares equal to `std::errc::invalid_argument`) when
 
+- `initial_interval`, `max_interval`, `response_delay_max`, `tc_wait_max`, `tc_wait_cap`, `qu_response_window` or `tc_continuation_delay` is greater than one hour (3 600 000 ms), the limit every interval, delay and wait shares: each is added to a reading of the policy clock, and the limit keeps that sum far inside the range of a 64-bit nanosecond clock;
 - `response_delay_min` is negative or greater than `response_delay_max`;
 - `tc_wait_min` is negative or greater than `tc_wait_max`;
-- `tc_wait_max` is greater than one hour;
 - `tc_wait_cap` is less than `tc_wait_max`;
 - `initial_interval` is not positive, or `max_interval` is less than `initial_interval`;
-- `backoff_multiplier` is not in [1, the largest finite `double`]: NaN and infinity are rejected;
-- `refresh_jitter_pct` is negative;
+- `tc_continuation_delay` is negative;
+- `backoff_multiplier` is not in [1, the largest finite `double`];
+- `refresh_jitter_pct` is not in [0, 1), or the last entry of `ttl_refresh_thresholds` plus `refresh_jitter_pct` is not below 1;
 - `ka_suppression_fraction` or `tc_suppression_fraction` lies outside the open interval (0, 1);
-- any entry of `ttl_refresh_thresholds` lies outside the open interval (0, 1), or an entry is not greater than the one before it (equal neighbors included). An empty list is valid.
-- `qu_response_window` is not positive.
+- any entry of `ttl_refresh_thresholds` lies outside the open interval (0, 1), or an entry is not greater than the one before it (equal neighbors included). An empty list is valid and disables TTL refresh;
+- `qu_response_window` is not positive;
+- `max_query_payload` is less than 17 bytes (the 12-byte header plus the smallest question) or greater than 9000 bytes (RFC 6762 §17);
+- `receive_ttl_minimum` is greater than 255, the largest IP TTL.
+
+Every floating-point field is checked against a range that NaN fails, so NaN and infinity are rejected in every one of them. Builds with `-ffast-math` or `-ffinite-math-only` are unsupported, because these checks rely on NaN comparing false (see [CMake Integration](../cmake-integration.md#floating-point-flags)).
 
 Every value of `max_known_answers` is valid; `0` means unlimited.
 

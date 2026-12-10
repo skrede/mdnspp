@@ -144,11 +144,11 @@ TEST_CASE("a wait at the option limit opens and extends at a late clock reading"
     clock_guard cg;
     accumulator_type acc;
     clock_type::advance(std::chrono::hours{24 * 365 * 200});
-    open_at_now(acc, 0, detail::tc_wait_limit);
+    open_at_now(acc, 0, detail::option_duration_limit);
     clock_type::advance(1ms);
 
-    acc.extend(src_n(0), detail::tc_wait_limit, std::chrono::milliseconds::max());
-    CHECK(acc.next_deadline() == clock_type::now() + detail::tc_wait_limit);
+    acc.extend(src_n(0), detail::option_duration_limit, std::chrono::milliseconds::max());
+    CHECK(acc.next_deadline() == clock_type::now() + detail::option_duration_limit);
 }
 
 TEST_CASE("an extended oldest sequence is still evicted first", "[server_tc_extension]")

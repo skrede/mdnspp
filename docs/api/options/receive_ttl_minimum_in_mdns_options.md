@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `uint32_t` |
 | **Default** | `255` |
+| **Validation** | Must be at most 255, the largest IP TTL; otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Minimum IP TTL (hop limit) for received mDNS responses; queries are exempt |
 
 ## What

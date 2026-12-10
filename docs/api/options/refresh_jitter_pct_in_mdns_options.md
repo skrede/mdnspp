@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `double` |
 | **Default** | `0.02` |
+| **Validation** | Must lie in `[0, 1)`, and the last of `ttl_refresh_thresholds` plus the jitter must stay below 1; NaN and infinity are rejected; otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Maximum jitter applied to each refresh query as a fraction of the wire TTL |
 
 ## What

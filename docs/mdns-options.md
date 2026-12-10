@@ -57,6 +57,22 @@ Pass `{}` for any earlier parameter you want to leave at its default:
 mdnspp::service_monitor mon{ctx, std::move(monitor_opts), {}, mdns_opts};
 ```
 
+### Validation
+
+Every peer constructor validates `mdns_options` and fails with
+`mdns_error::invalid_argument` (which also compares equal to
+`std::errc::invalid_argument`) when a field lies outside its range. Every
+interval, delay and wait (`initial_interval`, `max_interval`,
+`response_delay_max`, `tc_wait_max`, `tc_wait_cap`, `qu_response_window` and
+`tc_continuation_delay`) shares one limit of one hour, which keeps each wait
+added to a clock reading far inside the range of a 64-bit nanosecond clock.
+Every floating-point field is checked against a range that NaN fails, so NaN
+and infinity are rejected. `max_query_payload` lies in [17, 9000] bytes and
+`receive_ttl_minimum` is at most 255. The full list is in
+[mdns_options](api/mdns_options.md#validation). Builds with `-ffast-math` or
+`-ffinite-math-only` are unsupported, because these checks rely on NaN
+comparing false.
+
 ## In-Depth
 
 ### Query backoff (RFC 6762 section 5.2)
@@ -75,7 +91,7 @@ discovery queries.
 The first re-query fires at this interval after the initial query burst. Each
 subsequent re-query doubles the interval until `max_interval` is reached. RFC 6762
 §5.2 requires at least one second between the first two queries (MUST); the library
-accepts any positive value, so a smaller one departs from the RFC.
+accepts any positive value up to `max_interval`, so a smaller one departs from the RFC.
 
 Risk of changing: Reducing below 1 s departs from that MUST and may produce
 excessive query traffic on busy networks and may be treated as a query storm by
@@ -178,6 +194,10 @@ each threshold-derived fire point to desynchronize simultaneous queriers on the
 same network segment. RFC 6762 §5.2 recommends a random variation of 2% of the
 record TTL (lowercase "should"); disabling it is a library choice.
 
+The value must lie in [0, 1), and the last refresh threshold plus the jitter
+must stay below 1, so that no fire point reaches the end of the record's
+lifetime; NaN and infinity are rejected.
+
 Risk of changing: Setting to `0.0` disables jitter entirely, which may cause
 query storms when many nodes monitor the same records and all refresh at the
 same threshold tick. Only disable in controlled test environments.
@@ -264,8 +284,8 @@ and is a departure, not an RFC requirement.
 The default is a fixed 2000 ms, not derived from `tc_wait_max`. It must be
 greater than or equal to `tc_wait_max`; a smaller value is rejected when the
 object is constructed. Raising `tc_wait_max` above 2000 ms therefore requires
-raising `tc_wait_cap` as well. `tc_wait_cap` has no upper limit of its own,
-because it is never added to a clock reading.
+raising `tc_wait_cap` as well. `tc_wait_cap` must not exceed one hour, the limit
+every interval, delay and wait shares.
 
 Risk of changing: A lower cap shortens the longest time a truncated query can
 hold back an answer, at the cost of answering with an incomplete known-answer

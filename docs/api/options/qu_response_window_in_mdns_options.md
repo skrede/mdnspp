@@ -4,7 +4,7 @@
 |-----------|-------|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `std::chrono::seconds(2)` |
-| **Validation** | Must be greater than zero; otherwise the constructor reports `mdns_error::invalid_argument` |
+| **Validation** | Must be greater than zero and at most one hour (3 600 000 ms); otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | How long after sending a QU question a peer accepts unicast responses that answer it |
 
 ## What

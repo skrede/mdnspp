@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `120` ms |
+| **Validation** | Must be at least `response_delay_min` and at most one hour (3 600 000 ms); otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Maximum random delay before sending a multicast response |
 
 ## What
@@ -25,4 +26,4 @@ Increasing lengthens individual response latency. A querier that waits 200 ms fo
 
 Decreasing may cause response collisions on dense networks. Below 30 ms the spread between minimum and maximum is too narrow on networks with many simultaneous responders — all responses may arrive within a single MAC-layer collision window, degrading delivery reliability.
 
-`response_delay_max` must always be greater than or equal to `response_delay_min`. If the constraint is violated the sampling range is invalid.
+`response_delay_max` must always be greater than or equal to `response_delay_min`, and must not exceed one hour (3 600 000 ms). A value outside that range is rejected when the object is constructed.

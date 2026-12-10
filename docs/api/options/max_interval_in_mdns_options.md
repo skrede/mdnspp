@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `3600000` ms (1 hour) |
+| **Validation** | Must be at least `initial_interval` and at most one hour (3 600 000 ms); otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Upper bound on the exponential backoff interval |
 
 ## What
@@ -21,7 +22,7 @@ Reasons to reduce it:
 
 Reasons to increase it:
 
-- Very rarely warranted. Increasing above 1 hour reduces steady-state queries below the RFC floor, meaning records may expire before a refresh query is sent if TTL and max_interval are mismatched.
+- Not possible: one hour is both the default and the largest accepted value, the limit shared by every interval, delay and wait in `mdns_options`. A larger value is rejected when the object is constructed.
 
 ## Danger
 

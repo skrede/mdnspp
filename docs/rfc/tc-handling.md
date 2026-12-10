@@ -62,8 +62,8 @@ mdnspp::service_server srv{ctx, std::move(info), {}, opts};
 ```
 
 `tc_wait_cap` must be at least `tc_wait_max`; a smaller value is rejected when
-the server is constructed. `tc_wait_max` is at most one hour; a larger value is
-rejected too. `tc_wait_cap` has no upper limit of its own.
+the server is constructed. `tc_wait_max` and `tc_wait_cap` are at most one hour;
+a larger value is rejected too.
 
 See also: [examples/service_server/](../../examples/service_server/)
 

@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::vector<double>` |
 | **Default** | `{0.80, 0.85, 0.90, 0.95}` |
+| **Validation** | Every value in `(0, 1)`, strictly increasing, NaN rejected; the last value plus `refresh_jitter_pct` must stay below 1; the empty list is valid; otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Fractional TTL thresholds at which refresh queries are issued |
 
 ## What

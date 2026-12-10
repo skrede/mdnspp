@@ -22,8 +22,8 @@ using mdnspp::fuzz::fuzz_clock;
 using mdnspp::fuzz::check_deadlines;
 using mdnspp::fuzz::check_after_drain;
 
-// Both bounds are valid: a cap of milliseconds::max() disables the bound, and option validation keeps every wait
-// within the limit and within the cap.
+// The accumulator takes any cap, milliseconds::max() disabling the bound; option validation keeps every wait within
+// the limit and within the cap.
 std::chrono::milliseconds draw_cap(FuzzedDataProvider &fdp)
 {
     switch(fdp.ConsumeIntegralInRange<uint8_t>(0, 2))
@@ -31,7 +31,7 @@ std::chrono::milliseconds draw_cap(FuzzedDataProvider &fdp)
     case 0:
         return std::chrono::milliseconds::max();
     case 1:
-        return mdnspp::detail::tc_wait_limit;
+        return mdnspp::detail::option_duration_limit;
     default:
         return std::chrono::milliseconds{fdp.ConsumeIntegralInRange<int64_t>(0, 4000)};
     }
@@ -39,7 +39,7 @@ std::chrono::milliseconds draw_cap(FuzzedDataProvider &fdp)
 
 std::chrono::milliseconds draw_wait(FuzzedDataProvider &fdp, std::chrono::milliseconds cap)
 {
-    auto top = (std::min)(cap, mdnspp::detail::tc_wait_limit);
+    auto top = (std::min)(cap, mdnspp::detail::option_duration_limit);
     return std::chrono::milliseconds{fdp.ConsumeIntegralInRange<int64_t>(0, top.count())};
 }
 
@@ -104,8 +104,8 @@ void flood(FuzzedDataProvider &fdp, tc_world &w)
 
 void advance_clock(FuzzedDataProvider &fdp)
 {
-    auto top = fdp.ConsumeBool() ? std::chrono::nanoseconds{mdnspp::detail::tc_wait_limit} + std::chrono::seconds{1}
-                                 : std::chrono::nanoseconds{std::chrono::seconds{2}};
+    const std::chrono::nanoseconds limit = mdnspp::detail::option_duration_limit;
+    auto top = fdp.ConsumeBool() ? limit + std::chrono::seconds{1} : std::chrono::nanoseconds{std::chrono::seconds{2}};
     fuzz_clock::current_ns += fdp.ConsumeIntegralInRange<int64_t>(0, top.count());
 }
 

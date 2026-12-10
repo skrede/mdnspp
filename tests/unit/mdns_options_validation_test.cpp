@@ -84,7 +84,7 @@ TEST_CASE("validate_mdns_options rejects a tc_wait_max above one hour", "[mdns_o
     CHECK(validate_mdns_options(opts) == std::errc::invalid_argument);
 }
 
-TEST_CASE("validate_mdns_options accepts a tc_wait_max of one hour and a tc_wait_cap without limit",
+TEST_CASE("validate_mdns_options accepts a tc_wait_max and tc_wait_cap of one hour and rejects a larger tc_wait_cap",
           "[mdns_options][validate]")
 {
     mdns_options opts;
@@ -93,7 +93,7 @@ TEST_CASE("validate_mdns_options accepts a tc_wait_max of one hour and a tc_wait
 
     opts = mdns_options{};
     opts.tc_wait_cap = std::chrono::milliseconds::max();
-    CHECK_FALSE(validate_mdns_options(opts));
+    CHECK(validate_mdns_options(opts) == mdns_error::invalid_argument);
 }
 
 TEST_CASE("validate_mdns_options rejects a NaN, infinite, zero or below-one backoff_multiplier",

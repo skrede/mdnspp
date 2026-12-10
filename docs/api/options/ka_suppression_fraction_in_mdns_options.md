@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `double` |
 | **Default** | `0.5` |
+| **Validation** | Must lie strictly between 0 and 1; NaN, infinity, 0 and 1 are rejected and the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Fraction of wire TTL used as the known-answer suppression threshold for standard queries |
 
 ## What

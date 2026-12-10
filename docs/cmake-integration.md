@@ -11,6 +11,10 @@
 
 All exported targets carry `cxx_std_20` in their `INTERFACE_COMPILE_FEATURES`, so consumers do not need to set `CMAKE_CXX_STANDARD` themselves; CMake raises the standard of consuming targets automatically.
 
+### Floating-point flags
+
+Builds with `-ffast-math` or `-ffinite-math-only` are unsupported. Option validation rejects NaN and infinity through range checks that rely on NaN comparing false, which these flags let the compiler assume never happens.
+
 ## FetchContent
 
 ```cmake

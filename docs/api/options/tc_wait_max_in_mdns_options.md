@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `500` ms |
+| **Validation** | Must lie between `tc_wait_min` and `tc_wait_cap`, and so at most one hour (3 600 000 ms); otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Maximum wait before a truncated query is answered |
 
 ## What
@@ -31,4 +32,4 @@ Increasing `tc_wait_max` lengthens known-answer collection but delays responses 
 
 `tc_wait_max` must always be greater than or equal to `tc_wait_min`, and `tc_wait_cap` must be greater than or equal to `tc_wait_max`. A reversed range is rejected when the object is constructed. The default of `tc_wait_cap` is 2000 ms: a `tc_wait_max` above 2000 ms needs `tc_wait_cap` raised too.
 
-`tc_wait_max` must not exceed one hour (3 600 000 ms). A larger value is rejected when the object is constructed, because each wait is added to the reading of the policy clock and the limit keeps that sum inside the range of a 64-bit nanosecond clock. A wait anywhere near an hour already leaves a querier without an answer.
+`tc_wait_max` must not exceed one hour (3 600 000 ms), the limit shared by every interval, delay and wait in `mdns_options`. A larger value is rejected when the object is constructed, because each wait is added to the reading of the policy clock and the limit keeps that sum inside the range of a 64-bit nanosecond clock. A wait anywhere near an hour already leaves a querier without an answer.

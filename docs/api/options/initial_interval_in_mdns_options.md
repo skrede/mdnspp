@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `1000` ms (1 second) |
+| **Validation** | Must be at least 1 ms and at most `max_interval`; otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Starting interval for the exponential query backoff |
 
 ## What

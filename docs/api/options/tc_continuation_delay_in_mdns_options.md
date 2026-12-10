@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::chrono::microseconds` |
 | **Default** | `0` µs (no delay) |
+| **Validation** | Must lie between 0 and one hour (3 600 000 000 µs) inclusive; otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Delay inserted between successive TC continuation packets |
 
 ## What

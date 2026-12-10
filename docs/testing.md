@@ -61,6 +61,9 @@ Unit tests cover:
   `service_info::make()`)
 - Construction failure code for invalid options in both constructor forms of
   every peer (tests/unit/validation/: validation_peer_option_codes_test)
+- Range of every `mdns_options` field: NaN, infinity, the bounds of each
+  fraction and the one-hour limit of every interval, delay and wait
+  (tests/unit/validation/: validation_mdns_options_limits_test)
 - Record and service description construction (records_test,
   service_info_test, service_info_make_test, mdns_util_test)
 - State machine correctness: probe/announce/live/stopped lifecycle, query

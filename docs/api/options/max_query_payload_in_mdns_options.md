@@ -4,6 +4,7 @@
 |-----------|-------|
 | **Type** | `std::size_t` |
 | **Default** | `1452` bytes |
+| **Validation** | Must lie between 17 bytes (the 12-byte header plus the smallest question) and 9000 bytes (RFC 6762 §17); otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Maximum UDP payload before a query must be split into TC continuation packets |
 
 ## What

@@ -38,6 +38,7 @@ public:
     ~default_timer()
     {
         m_ctx.deregister_timer(this);
+        abort_pending();
     }
 
     default_timer(const default_timer &) = delete;
@@ -45,14 +46,11 @@ public:
     default_timer(default_timer &&) = delete;
     default_timer &operator=(default_timer &&) = delete;
 
-    // expires_after and cancel complete a pending wait last, so its handler may re-arm or destroy the timer.
     void expires_after(std::chrono::milliseconds dur)
     {
-        auto h = std::exchange(m_pending_handler, nullptr);
+        abort_pending();
         m_deadline = std::chrono::steady_clock::now() + dur;
         m_ctx.register_timer(this);
-        if(h)
-            h(std::make_error_code(std::errc::operation_canceled));
     }
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
@@ -62,10 +60,8 @@ public:
 
     void cancel()
     {
-        auto h = std::exchange(m_pending_handler, nullptr);
         m_ctx.deregister_timer(this);
-        if(h)
-            h(std::make_error_code(std::errc::operation_canceled));
+        abort_pending();
     }
 
     void fire_if_expired()
@@ -91,6 +87,16 @@ private:
     default_context &m_ctx;
     std::chrono::steady_clock::time_point m_deadline;
     detail::move_only_function<void(std::error_code)> m_pending_handler;
+
+    void abort_pending()
+    {
+        if(!m_pending_handler)
+            return;
+        m_ctx.post([handler = std::exchange(m_pending_handler, nullptr)]() mutable
+        {
+            handler(std::make_error_code(std::errc::operation_canceled));
+        });
+    }
 };
 
 static_assert(timer_like<default_timer>, "default_timer must satisfy timer_like — check expires_after/async_wait/cancel");

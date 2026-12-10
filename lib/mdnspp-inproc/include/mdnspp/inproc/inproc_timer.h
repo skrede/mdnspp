@@ -32,6 +32,7 @@ public:
     ~inproc_timer() override
     {
         m_exec.deregister_timer(*this);
+        abort_pending();
     }
 
     inproc_timer(const inproc_timer &) = delete;
@@ -39,14 +40,11 @@ public:
     inproc_timer(inproc_timer &&) = delete;
     inproc_timer &operator=(inproc_timer &&) = delete;
 
-    // expires_after and cancel complete a pending wait last, so its handler may re-arm or destroy the timer.
     void expires_after(std::chrono::milliseconds d)
     {
-        auto h = std::exchange(m_handler, nullptr);
+        abort_pending();
         m_expiry = Clock::now() + d;
         m_active = true;
-        if(h)
-            h(std::make_error_code(std::errc::operation_canceled));
     }
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
@@ -56,10 +54,8 @@ public:
 
     void cancel()
     {
-        auto h = std::exchange(m_handler, nullptr);
+        abort_pending();
         m_active = false;
-        if(h)
-            h(std::make_error_code(std::errc::operation_canceled));
     }
 
     bool try_fire(typename Clock::time_point now) override
@@ -83,6 +79,16 @@ private:
     inproc_executor<Clock> &m_exec;
     typename Clock::time_point m_expiry;
     detail::move_only_function<void(std::error_code)> m_handler;
+
+    void abort_pending()
+    {
+        if(!m_handler)
+            return;
+        m_exec.post([handler = std::exchange(m_handler, nullptr)]() mutable
+        {
+            handler(std::make_error_code(std::errc::operation_canceled));
+        });
+    }
 };
 
 }

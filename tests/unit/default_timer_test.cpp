@@ -44,13 +44,13 @@ TEST_CASE("default_timer expires_after completes a pending handler with operatio
     mdnspp::default_context ctx;
     mdnspp::default_timer timer{ctx};
     std::error_code received{};
-
     timer.expires_after(1000ms);
     timer.async_wait([&](std::error_code ec) { received = ec; });
     REQUIRE(timer.has_pending());
 
     timer.expires_after(2000ms);
     REQUIRE_FALSE(timer.has_pending());
+    ctx.poll_one();
     REQUIRE(received == std::make_error_code(std::errc::operation_canceled));
 }
 
@@ -59,13 +59,13 @@ TEST_CASE("default_timer cancel fires handler with operation_canceled", "[native
     mdnspp::default_context ctx;
     mdnspp::default_timer timer{ctx};
     std::error_code received{};
-
     timer.expires_after(1000ms);
     timer.async_wait([&](std::error_code ec) { received = ec; });
     REQUIRE(timer.has_pending());
 
     timer.cancel();
     REQUIRE_FALSE(timer.has_pending());
+    ctx.poll_one();
     REQUIRE(received == std::make_error_code(std::errc::operation_canceled));
 }
 
@@ -83,17 +83,16 @@ TEST_CASE("default_timer expires_after then async_wait re-arms correctly", "[nat
     mdnspp::default_context ctx;
     mdnspp::default_timer timer{ctx};
     int32_t call_count = 0;
-
     timer.expires_after(1000ms);
     timer.async_wait([&](std::error_code) { ++call_count; });
     REQUIRE(timer.has_pending());
-
     timer.expires_after(500ms);
     timer.async_wait([&](std::error_code) { ++call_count; });
     REQUIRE(timer.has_pending());
+    ctx.poll_one();
     REQUIRE(call_count == 1);
-
     timer.cancel();
+    ctx.poll_one();
     REQUIRE(call_count == 2);
 }
 

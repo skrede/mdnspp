@@ -414,10 +414,19 @@ Unit tests cover:
   `announce_growth_factor` of 3.0; a drain that never settles (a timer re-armed
   at zero delay, a callable that keeps posting itself) reports
   `mdns_error::timeout` instead of hanging (inproc_harness_test)
-- Timer contract over the default, mock and in-process timers: `expires_after`
-  and `cancel` complete a pending wait once with `operation_canceled` before
-  they return, and its handler may re-arm or destroy the timer
-  (timer_contract_test)
+- Timer contract over the default, in-process and asio timers (rigs in
+  `timer_contract/rigs.h`; the asio rig only when asio is enabled):
+  `expires_after`, `cancel` and destruction complete a pending wait once with
+  `operation_canceled` through the executor, never before they return; a second
+  cancel or a cancel without a pending wait completes nothing; a handler may
+  re-arm or destroy its timer from that completion; a completion still queued
+  when its executor is destroyed is released uninvoked
+  (timer_contract_reschedule_test, timer_contract_cancel_test,
+  timer_contract_destruction_test). A `mock_timer` completion handed out by
+  `expire()` still runs with success after a re-arm
+  (timer_contract_reschedule_test). An in-process server destroyed with its
+  response delay pending is not touched by the delay timer's completion
+  (timer_contract_server_delay_destroy_test)
 - asio backend: IPv6 interface binding (asio_ipv6_interface_test), peer
   destruction with a pending receive (asio_peer_destroy_test), and completion
   tokens (tests/unit/asio_token/: asio_token_*_test)

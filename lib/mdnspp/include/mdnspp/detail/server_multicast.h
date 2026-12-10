@@ -131,10 +131,10 @@ private:
     pending_response<policy_clock_t<P>> m_pending;
     duplicate_suppression_state m_suppression;
 
-    void on_delay_timer(std::error_code ec)
+    void on_delay_timer()
     {
         const server_state state = m_ctx.pa_state.state;
-        if(ec || m_ctx.stopped() || (state != server_state::live && state != server_state::announcing))
+        if(m_ctx.stopped() || (state != server_state::live && state != server_state::announcing))
             return;
         if(m_pending.window_elapsed(policy_clock_t<P>::now()))
             release_window();
@@ -168,7 +168,12 @@ private:
 
         const auto wait = std::max(*due - now, typename time_point::duration{});
         m_ctx.delay_timer.expires_after(std::chrono::ceil<std::chrono::milliseconds>(wait));
-        m_ctx.delay_timer.async_wait([this](std::error_code ec) { on_delay_timer(ec); });
+        m_ctx.delay_timer.async_wait(
+            [this](std::error_code ec)
+            {
+                if(!ec)
+                    on_delay_timer();
+            });
     }
 };
 

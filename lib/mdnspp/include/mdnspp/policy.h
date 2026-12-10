@@ -68,8 +68,8 @@ concept socket_like = requires(S &s, const endpoint &ep, std::span<const std::by
     { s.close() } -> std::same_as<void>;
 };
 
-// Not expressible in the concept: cancel() completes every pending wait with an error, and every stop() path
-// waits on that completion.
+// Not expressible in the concept: expires_after, cancel and destruction complete a pending wait once with
+// operation_canceled through the executor, never inline and never dropped; a wait handler tests the error first.
 template <typename T>
 concept timer_like = requires(T &t, std::chrono::milliseconds dur, move_only_function<void(std::error_code)> handler)
 {

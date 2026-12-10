@@ -175,17 +175,22 @@ concept timer_like = requires(T &t, std::chrono::milliseconds dur, move_only_fun
 ```
 
 `expires_after` sets the timer deadline (no return constraint; ASIO timers
-return `std::size_t`) and completes a pending wait with an error equal to
-`std::errc::operation_canceled`. `cancel` completes every pending wait the
-same way, and `async_wait` calls `handler` with success when the deadline
-passes. A timer never drops a pending wait and never completes an ended one
-with success; every `stop()` path in the library waits on these completions,
-and every library wait handler returns on an error before touching state.
-`default_timer`, `mock_timer` and `inproc_timer` complete the wait inline,
-before `expires_after` or `cancel` returns, and invoke the handler last, so the
-handler may re-arm or destroy its timer. `asio_timer` posts the completion
-through its executor as `asio::error::operation_aborted`. A custom timer must
-complete the wait in one of these two ways. Wait handlers fire on the policy
+return `std::size_t`) and ends a pending wait; `cancel` ends a pending wait
+without a new deadline; `async_wait` calls `handler` with success when the
+deadline passes. An ended wait completes exactly once with an error equal to
+`std::errc::operation_canceled`, posted through the timer's executor; it is
+never inline (before `expires_after` or `cancel` returns) and never dropped.
+Destroying a timer with a pending wait posts the same completion; an executor
+destroyed before it runs that work destroys the handler uninvoked. A timer
+never completes an ended wait with success. `default_timer`, `inproc_timer`
+and `asio_timer` (as `asio::error::operation_aborted`, which compares equal to
+`std::errc::operation_canceled`) behave this way, and a custom timer must do the
+same. `mock_timer` still completes an ended wait inline.
+
+Because the completion runs later, its handler may re-arm or destroy the timer,
+and it may run after the wait's owner re-armed the timer or was destroyed.
+Every wait handler therefore tests the error before it touches any state of its
+owner; the library's handlers all do. Wait handlers fire on the policy
 executor.
 
 ---
@@ -377,8 +382,8 @@ called by the bus when a packet arrives for this socket's endpoint.
 `inproc_timer<Clock>` satisfies `timer_like`. It implements the executor's
 `inproc_timer_base<Clock>` interface, registers with `ex.register_timer(*this)` on
 construction and deregisters in its destructor. `expires_after()` sets the
-deadline and completes a pending wait inline with `operation_canceled`, as
-`cancel()` does; `try_fire(now)` is called by the executor on each `step()` and
+deadline and ends a pending wait, as `cancel()` and the destructor do: the wait
+completes with `operation_canceled` through `ex.post`; `try_fire(now)` is called by the executor on each `step()` and
 fires the stored handler if the deadline has passed.
 
 **`post()` threading model**

@@ -101,6 +101,7 @@ TEST_CASE("inproc_timer cancel", "[inproc][timer]")
     timer.cancel();
 
     REQUIRE_FALSE(timer.has_pending());
+    ex.drain();
     REQUIRE(rec.fired);
     REQUIRE(rec.ec == std::make_error_code(std::errc::operation_canceled));
 }

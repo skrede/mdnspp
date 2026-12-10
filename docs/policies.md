@@ -72,9 +72,10 @@ move_only_function<void(std::error_code, const recv_metadata &, std::span<std::b
 
 On error the metadata is empty and the data span is empty. `timer_like`
 requires `expires_after`, `async_wait`, and `cancel`; `expires_after()` on a
-pending wait and `cancel()` must complete that wait with an error equal to
-`operation_canceled` (asio posts `operation_aborted`), never drop it — every
-`stop()` path waits on this. The contract is stated in full in
+pending wait, `cancel()` and destroying the timer complete that wait once with
+an error equal to `operation_canceled` (asio: `operation_aborted`), posted
+through the executor, never inline and never dropped; every wait handler tests
+the error first. The contract is stated in full in
 [Custom Policies](custom-policies.md#timer_like-concept). All handlers fire
 on the policy executor; the library never locks around handler invocation
 and relies on executor serialization.
@@ -163,6 +164,11 @@ handler or posted work propagates out of both forms. In debug builds, the
 executor's thread check applies only while a thread is inside `run` or
 `poll_one`, so a context may be run on a worker thread and its timers destroyed
 on another thread after the worker joins.
+
+A `default_timer` ended by `expires_after`, `cancel` or its destructor posts the
+`operation_canceled` completion to the context. It runs in a later `run()` or
+`poll_one()` (a stopped context keeps it queued until then) and is destroyed
+uninvoked with the context.
 
 `mdnspp::context ctx(ec)` reports a failure to create the context's wakeup
 descriptor (on Windows also a Winsock start-up failure) through `ec`, and clears
@@ -331,6 +337,9 @@ executor.run();   // blocks until executor.stop() — same as ctx.run()
 ```
 
 All components must share the same `executor` (and by extension the same `bus`).
+An `inproc_timer` ended by `expires_after`, `cancel` or its destructor posts the
+`operation_canceled` completion to the executor; it runs in the next `drain()`
+or `run()` and is destroyed uninvoked with the executor.
 
 See [In-Process Bus guide](inproc-bus.md) for architecture, bus topology, and full
 usage patterns.

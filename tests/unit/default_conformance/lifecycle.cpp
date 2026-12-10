@@ -77,6 +77,7 @@ TEST_CASE("default_timer expires_after delivers operation_canceled", "[native][t
 
     timer.expires_after(100ms);
     REQUIRE_FALSE(timer.has_pending());
+    ctx.poll_one();
     REQUIRE(received == std::make_error_code(std::errc::operation_canceled));
 }
 
@@ -91,6 +92,7 @@ TEST_CASE("default_timer cancel delivers operation_canceled", "[native][timer]")
 
     timer.cancel();
     REQUIRE_FALSE(timer.has_pending());
+    ctx.poll_one();
     REQUIRE(received == std::make_error_code(std::errc::operation_canceled));
 }
 

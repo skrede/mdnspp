@@ -10,6 +10,7 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/mdns_util.h"
 #include "mdnspp/detail/parse_txt.h"
+#include "mdnspp/detail/record_bounds.h"
 
 #include <span>
 #include <cstddef>
@@ -64,13 +65,13 @@ make_record_with_header(std::span<const std::byte> buffer, const record_metadata
 inline expected<std::string, mdns_error>
 read_bounded_name(std::span<const std::byte> buffer, const record_metadata &meta, size_t name_offset)
 {
-    return detail::read_dns_name(buffer.first(meta.record_offset + meta.record_length), name_offset);
+    return detail::read_dns_name(detail::record_extent(buffer, meta.record_offset, meta.record_length), name_offset);
 }
 
 inline expected<mdns_record_variant, mdns_error>
 a(std::span<const std::byte> buffer, const record_metadata &meta)
 {
-    if(buffer.size() < meta.record_offset + meta.record_length)
+    if(!detail::record_fits(buffer, meta.record_offset, meta.record_length))
         return detail::unexpected(mdns_error::parse_error);
 
     if(meta.record_length != 4)
@@ -91,7 +92,7 @@ a(std::span<const std::byte> buffer, const record_metadata &meta)
 inline expected<mdns_record_variant, mdns_error>
 aaaa(std::span<const std::byte> buffer, const record_metadata &meta)
 {
-    if(buffer.size() < meta.record_offset + meta.record_length)
+    if(!detail::record_fits(buffer, meta.record_offset, meta.record_length))
         return detail::unexpected(mdns_error::parse_error);
 
     if(meta.record_length != 16)
@@ -112,7 +113,7 @@ aaaa(std::span<const std::byte> buffer, const record_metadata &meta)
 inline expected<mdns_record_variant, mdns_error>
 ptr(std::span<const std::byte> buffer, const record_metadata &meta)
 {
-    if(buffer.size() < meta.record_offset + meta.record_length)
+    if(!detail::record_fits(buffer, meta.record_offset, meta.record_length))
         return detail::unexpected(mdns_error::parse_error);
 
     auto ptr_name = read_bounded_name(buffer, meta, meta.record_offset);
@@ -129,7 +130,7 @@ ptr(std::span<const std::byte> buffer, const record_metadata &meta)
 inline expected<mdns_record_variant, mdns_error>
 srv(std::span<const std::byte> buffer, const record_metadata &meta)
 {
-    if(buffer.size() < meta.record_offset + meta.record_length)
+    if(!detail::record_fits(buffer, meta.record_offset, meta.record_length))
         return detail::unexpected(mdns_error::parse_error);
 
     if(meta.record_length < 7)
@@ -157,7 +158,7 @@ srv(std::span<const std::byte> buffer, const record_metadata &meta)
 inline expected<mdns_record_variant, mdns_error>
 txt(std::span<const std::byte> buffer, const record_metadata &meta)
 {
-    if(buffer.size() < meta.record_offset + meta.record_length)
+    if(!detail::record_fits(buffer, meta.record_offset, meta.record_length))
         return detail::unexpected(mdns_error::parse_error);
 
     auto r = make_record_with_header<record_txt>(buffer, meta);

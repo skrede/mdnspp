@@ -34,6 +34,9 @@ inline service_txt split_txt_entry(std::string_view entry_sv)
 inline expected<std::vector<service_txt>, mdns_error>
 parse_txt_entries(std::span<const std::byte> buffer, size_t pos, size_t end)
 {
+    if(end > buffer.size() || pos > end)
+        return detail::unexpected(mdns_error::parse_error);
+
     std::vector<service_txt> entries;
 
     while(pos < end)
@@ -41,7 +44,7 @@ parse_txt_entries(std::span<const std::byte> buffer, size_t pos, size_t end)
         uint8_t entry_len = static_cast<uint8_t>(buffer[pos]);
         ++pos;
 
-        if(pos + entry_len > end)
+        if(entry_len > end - pos)
             return detail::unexpected(mdns_error::parse_error);
 
         if(entry_len == 0)

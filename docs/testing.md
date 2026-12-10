@@ -49,7 +49,9 @@ after the opening reset and destroyed before the closing one.
 Unit tests cover:
 
 - DNS wire format encoding and decoding (tests/unit/dns_wire/:
-  dns_wire_*_test; dns_test; tests/unit/parse/: parse_*_test)
+  dns_wire_*_test; dns_test; tests/unit/parse/: parse_*_test, including
+  parse_bounds_test, which crosses offsets and lengths near the buffer size and
+  `SIZE_MAX` for every record parser)
 - DNS name normalization, validation and comparison (tests/unit/dns_name/:
   dns_name_*_test)
 - DNS-SD service type parsing (service_type_test)
@@ -556,6 +558,9 @@ Fourteen harnesses are provided:
 | `fuzz_walk_dns_frame_raw` | Full DNS frame walker (raw callback) |
 | `fuzz_walk_dns_frame_smart` | Full DNS frame walker (typed record callback) |
 | `fuzz_encrypted_packet` | Encrypted packet handling (requires `MDNSPP_ENABLE_ENCRYPT=ON`); two modes selected by the first input byte: raw attacker-controlled bytes into the decrypt path, and a round-trip mode that encrypts an input-derived payload with the real key, mutates it, and drives the full receive path across cleartext-detection modes, `receive_mode` filtering, and epoch handling |
+
+The five record-parser harnesses draw `record_offset` and `record_length` from the full
+`size_t` range.
 
 `fuzz_encrypted_packet` reads multi-byte fields from the input through
 `tests/fuzz/fuzz_input.h`, which reads bytes in a fixed sequence and decodes

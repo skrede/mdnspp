@@ -96,6 +96,10 @@ parse error: `parse::txt` and `parse::record` return `mdns_error::parse_error`, 
 is not delivered to `on_record`, an observer, a monitor or a discovery result. Strings starting
 with `=` and zero-length strings are ignored.
 
+Every `parse::` function (`a`, `aaaa`, `ptr`, `srv`, `txt` and `record`) returns
+`mdns_error::parse_error` for any `record_metadata` whose record does not lie inside the buffer,
+whatever the values of `record_offset` and `record_length`; the check cannot overflow.
+
 ## Stream output
 
 `operator<<` is provided for each record struct (sender, type, owner name, data,

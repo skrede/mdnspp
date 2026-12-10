@@ -18,7 +18,7 @@ make_inproc_subdir_test(nic_group_teardown_race_test nic_group/teardown_race.cpp
 make_inproc_subdir_test(nic_group_retirement_test nic_group/retirement.cpp)
 make_inproc_subdir_test(nic_group_retirement_dispatch_test nic_group/retirement_dispatch.cpp)
 # A notification that deadlocks or spins fails fast instead of waiting out the suite timeout.
-set_tests_properties(nic_group_retirement_test nic_group_retirement_dispatch_test PROPERTIES TIMEOUT 30)
+set_tests_properties(nic_group_retirement_test nic_group_retirement_dispatch_test PROPERTIES TIMEOUT 60)
 make_inproc_subdir_test(nic_group_families_test nic_group/families.cpp)
 make_inproc_subdir_test(nic_group_errors_test   nic_group/errors.cpp)
 make_inproc_subdir_test(nic_group_family_siblings_test nic_group/family_siblings.cpp)

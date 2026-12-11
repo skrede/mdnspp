@@ -60,9 +60,12 @@ distinguishes how the operation ended:
   carrying the partial results accumulated so far. An observation has no
   natural completion, so `operation_canceled` is its normal completion path.
 - **One-shot misuse** &mdash; each peer supports exactly one operation per
-  lifetime (see below): a second start completes the *new* token with
-  `std::errc::operation_in_progress`; a start after `stop()` completes with
-  `std::errc::invalid_argument`. The running operation is unaffected.
+  lifetime (see below). The stopped state decides first: a start after
+  `stop()` or after a fatal receive error completes the *new* token with
+  `std::errc::invalid_argument`, even when an operation ran before; a second
+  start while the operation runs, or after it completed without a stop,
+  completes it with `std::errc::operation_in_progress`. The running operation
+  is unaffected.
 
 With throwing tokens (`asio::use_future`, `asio::use_awaitable`) a non-zero
 `std::error_code` becomes a thrown `std::system_error`. Wrap the token in

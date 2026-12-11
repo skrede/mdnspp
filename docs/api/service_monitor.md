@@ -83,7 +83,7 @@ Begins receiving mDNS multicast traffic and, depending on the configured [`monit
 - In `ttl_refresh` mode: refreshes cached records proactively, reconfirms an instance whose SRV record expired and asks for the records an instance is missing, but does not issue discovery queries.
 - In `observe` mode: passively accumulates records from overheard multicast traffic only. Nothing is transmitted, so it never reconfirms and sends no follow-up queries.
 
-`async_start` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running monitor is unaffected. These completions are posted by value: they run on the next drain even if the monitor is destroyed meanwhile. Unlike `async_observe` and `async_query`, `async_start` returns nothing.
+`async_start` is one-shot: a second call while the monitor runs completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()`, or after a fatal receive error stopped the monitor, completes it with `std::errc::invalid_argument`, also when the monitor ran before. The running monitor is unaffected. These completions are posted by value: they run on the next drain even if the monitor is destroyed meanwhile. Unlike `async_observe` and `async_query`, `async_start` returns nothing.
 
 ### stop
 

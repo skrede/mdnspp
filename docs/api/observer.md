@@ -84,7 +84,7 @@ Completion semantics:
 - The observation has no natural completion; `on_done` fires when the observation ends: on `stop()` with `std::errc::operation_canceled`, or on a fatal receive error with that error.
 - **Fatal receive error** (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled` reported by the socket): the observer stops as `stop()` would and `on_done` fires once with that error. It is not reported through `on_error`. Whichever of `stop()` and a fatal error comes first decides the code.
 - **Destruction with a pending operation**: the destructor posts `on_done` with `std::errc::operation_canceled` to the executor; it runs on the next drain, never inside the destructor. An executor destroyed without running it destroys `on_done` uninvoked.
-- `async_observe` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running observation is unaffected. These completions are posted by value: they run on the next drain even if the observer is destroyed meanwhile.
+- `async_observe` is one-shot: a second call while the observation runs completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()`, or after a fatal receive error stopped the observer, completes it with `std::errc::invalid_argument`, also when an observation ran before. The running observation is unaffected. These completions are posted by value: they run on the next drain even if the observer is destroyed meanwhile.
 
 ### stop
 

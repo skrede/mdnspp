@@ -129,10 +129,10 @@ protected:
 
     std::error_code start_misuse(bool running) const noexcept
     {
-        if(running)
-            return std::make_error_code(std::errc::operation_in_progress);
         if(m_stopped.load(std::memory_order_acquire))
             return std::make_error_code(std::errc::invalid_argument);
+        if(running)
+            return std::make_error_code(std::errc::operation_in_progress);
         return {};
     }
 

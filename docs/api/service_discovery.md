@@ -117,7 +117,7 @@ The first follow-up of a question goes out after the random delay of RFC 6762 se
 
 ### One operation per instance
 
-The three operations (`async_discover` — including `async_discover_subtype` — `async_browse`, and `async_enumerate_types`) are mutually exclusive: exactly ONE operation per instance lifetime. Starting a second operation (concurrently or after the first) completes the supplied handler with `std::errc::operation_in_progress`; starting after `stop()` completes it with `std::errc::invalid_argument`. The running operation is unaffected, and the buffers behind `results()` and `services()` are never shared between operations. Construct a new instance per operation. Every rejection, an invalid service type or subtype label included, is posted by value: it runs on the next drain even if the discovery is destroyed meanwhile.
+The three operations (`async_discover` — including `async_discover_subtype` — `async_browse`, and `async_enumerate_types`) are mutually exclusive: exactly ONE operation per instance lifetime. Starting a second operation while the first runs or after it completed completes the supplied handler with `std::errc::operation_in_progress`; starting after `stop()`, or after a fatal receive error stopped the discovery, completes it with `std::errc::invalid_argument`, also when an operation ran before. The running operation is unaffected, and the buffers behind `results()` and `services()` are never shared between operations. Construct a new instance per operation. Every rejection, an invalid service type or subtype label included, is posted by value: it runs on the next drain even if the discovery is destroyed meanwhile.
 
 ### async_enumerate_types
 

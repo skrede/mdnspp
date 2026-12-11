@@ -499,7 +499,12 @@ Unit tests cover:
   or announcing) and then `on_done` once with the error, never through
   `on_error`, in either order with `stop()`, not after an oversize-probe stop,
   and only stops a server started without handlers
-  (lifetime_server_fatal_test)
+  (lifetime_server_fatal_test); a querier, observer, monitor or discovery
+  (browse and type enumeration) stopped after its operation ran, and an
+  observer ended by a fatal receive error, reject a new start with
+  `std::errc::invalid_argument`, while a querier whose query completed
+  without a stop rejects one with `std::errc::operation_in_progress`
+  (lifetime_start_after_stop_test)
 - Cross-thread server stop/update races (tests/unit/asio_tsan/:
   asio_tsan_server_test, asio_tsan_updates_test; exercised under
   `-fsanitize=thread` in the CI `sanitize (tsan)` job)

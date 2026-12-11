@@ -91,9 +91,11 @@ These rules apply to every callback and completion handler in the library:
   `asio::use_future` future then reports `std::future_errc::broken_promise`).
   A handler passed to an `async_*` initiating function therefore fires at
   most once, and exactly once while its executor runs.
-- **One-shot misuse.** Starting a second operation on a one-shot peer
-  completes the supplied handler with `std::errc::operation_in_progress`;
-  starting after `stop()` completes it with `std::errc::invalid_argument`.
+- **One-shot misuse.** The stopped state decides first: starting after
+  `stop()` or after a fatal receive error completes the supplied handler with
+  `std::errc::invalid_argument`, even when an operation ran before. Otherwise
+  a second start while the operation runs, or after it completed without a
+  stop, completes it with `std::errc::operation_in_progress`.
   The server completes `on_ready` and then `on_done` with the misuse code.
   The running operation is unaffected. Every peer posts this completion by
   value, so it runs on the next drain even if the peer was destroyed

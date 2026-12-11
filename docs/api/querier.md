@@ -95,7 +95,7 @@ Completion semantics:
 - **Destruction from `on_error`**: an `on_error` that reports a failed multicast query send (sent after the delay) may destroy the querier, which then completes `on_done` with `std::errc::operation_canceled`. An `on_error` invoked during `async_query` itself (a failed unicast query, sent inside the call) must not destroy the querier.
 - **Invalid `name`** (failing name validation: escapes per RFC 1035 §5.1, length limits per RFC 1035 §2.3.4): the handler completes with `mdns_error::invalid_name`; no query is sent.
 
-`async_query` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running query is unaffected. These completions are posted by value: they run on the next drain even if the querier is destroyed meanwhile. Construct a new instance per query.
+`async_query` is one-shot: a second call while the query runs or after it completed completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()`, or after a fatal receive error stopped the querier, completes it with `std::errc::invalid_argument`, also when a query ran before. The running query is unaffected. These completions are posted by value: they run on the next drain even if the querier is destroyed meanwhile. Construct a new instance per query.
 
 #### QM delay behavior
 

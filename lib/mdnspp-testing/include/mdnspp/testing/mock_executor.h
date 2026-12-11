@@ -22,7 +22,7 @@ struct mock_executor
 
     void drain_posted()
     {
-        while (detail::move_only_function<void()> fn = pop())
+        while(detail::move_only_function<void()> fn = pop())
             fn();
     }
 
@@ -30,7 +30,7 @@ private:
     detail::move_only_function<void()> pop()
     {
         std::lock_guard lock{m_mutex};
-        if (m_posted.empty())
+        if(m_posted.empty())
             return {};
         detail::move_only_function<void()> fn = std::move(m_posted.front());
         m_posted.pop_front();

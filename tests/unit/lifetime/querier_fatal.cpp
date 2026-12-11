@@ -141,5 +141,5 @@ TEST_CASE("a fatal receive error without a handler stops the querier", "[lifetim
     CHECK_FALSE(q.async_query("other.local.", dns_type::a, record_into(late)));
     ex.drain_posted();
     CHECK(late.fired);
-    CHECK(late.ec == std::errc::operation_in_progress);
+    CHECK(late.ec == std::errc::invalid_argument);
 }

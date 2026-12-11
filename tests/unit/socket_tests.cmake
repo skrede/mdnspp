@@ -1,6 +1,7 @@
 make_subdir_test(default_conformance_construct_test    default_conformance/construct.cpp)
 make_subdir_test(default_conformance_send_receive_test default_conformance/send_receive.cpp)
 make_subdir_test(default_conformance_lifecycle_test    default_conformance/lifecycle.cpp)
+make_subdir_test(default_restart_after_stop_test       default_conformance/restart_after_stop.cpp)
 make_subdir_test(default_conformance_ipv6_interface_test default_conformance/ipv6_interface.cpp)
 make_test(socket_options_test)
 make_test(socket_options_validation_test)

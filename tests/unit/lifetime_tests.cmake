@@ -9,6 +9,7 @@ make_subdir_test(lifetime_discovery_fatal_test      lifetime/discovery_fatal.cpp
 make_subdir_test(lifetime_server_completion_test    lifetime/server_completion.cpp)
 make_subdir_test(lifetime_server_fatal_test         lifetime/server_fatal.cpp)
 make_subdir_test(lifetime_start_after_stop_test     lifetime/start_after_stop.cpp)
+make_subdir_test(lifetime_start_after_completion_test lifetime/start_after_completion.cpp)
 
 if (TARGET mdnspp::asio)
     make_asio_subdir_test(lifetime_asio_relay_test         lifetime/asio_relay.cpp)

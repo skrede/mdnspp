@@ -192,25 +192,26 @@ completes with:
 - `std::errc::operation_canceled` when `srv.stop()` is called before the
   server becomes live.
 
-`mdnspp::async_run(srv, token)` starts the server and completes on the
-first of the server's *done* event and a *ready* event whose code implies
-the done event can never fire. It completes with `std::error_code{}` after
+`mdnspp::async_run(srv, token)` starts the server and completes on the first
+of the server's *done* event and a *ready* event that reports a rejected
+start or an unencodable name. It completes with `std::error_code{}` after
 `srv.stop()` has run the full teardown (goodbye packets included) and on an
 unresolvable probe conflict, because the teardown runs and the done event
 fires on that path as well &mdash; observe the startup outcome with
 `async_start` (or the core `async_start(on_ready, on_done)` callback API)
-when it is needed. It completes with `mdnspp::mdns_error::invalid_name` on an
-unencodable name (the ready event delivers the reason ahead of the
+when it is needed. It completes with `mdnspp::mdns_error::invalid_name` on
+an unencodable name (the ready event delivers the reason ahead of the
 teardown's done event and wins the exactly-once completion) and on the
-misuse paths, where the done event never fires: `std::errc::invalid_argument`
-after `stop()`, `std::errc::operation_in_progress` on a double start. The
-misuse codes stay standard `std::errc` values. The token always completes: a
-server destroyed while running completes it with
-`std::errc::operation_canceled` on a later `run()` or `poll()` of the
-`io_context`, and an `asio::use_future` future sees
-`std::future_errc::broken_promise` when the `io_context` is destroyed without
-running it. Cancelling a rejected second `async_run` has no effect on the
-running server.
+misuse paths: `std::errc::invalid_argument` after `stop()`,
+`std::errc::operation_in_progress` on a double start. A rejected start
+completes the ready event and then the done event with the same code, so the
+token completes once, from the ready event. The misuse codes stay standard
+`std::errc` values. The token always completes: a server destroyed while
+running completes it with `std::errc::operation_canceled` on a later `run()`
+or `poll()` of the `io_context`, and an `asio::use_future` future sees
+`std::future_errc::broken_promise` when the `io_context` is destroyed
+without running it. Cancelling a rejected second `async_run` has no effect
+on the running server.
 
 ```cpp
 #include <mdnspp/asio.h>

@@ -77,19 +77,47 @@ TEST_CASE("destroying a live server posts its pending on_done", "[lifetime][serv
     CHECK(done.ec == std::errc::operation_canceled);
 }
 
+TEST_CASE("a rejected second start posts on_ready then on_done with operation_in_progress", "[lifetime][server]")
+{
+    completion_rig rig;
+    std::vector<std::string> order;
+    completion first_ready;
+    completion first_done;
+    completion ready;
+    completion done;
+    REQUIRE(rig.server->async_start(record_into(first_ready), record_into(first_done)));
+    CHECK_FALSE(rig.server->async_start(record_order(order, "ready", ready), record_order(order, "done", done)));
+    CHECK(order.empty());
+
+    rig.ex.drain_posted();
+    CHECK(order == std::vector<std::string>{"ready", "done"});
+    CHECK(ready.calls == 1);
+    CHECK(ready.ec == std::errc::operation_in_progress);
+    CHECK(done.calls == 1);
+    CHECK(done.ec == std::errc::operation_in_progress);
+    CHECK(first_ready.calls == 0);
+    CHECK(first_done.calls == 0);
+}
+
 TEST_CASE("a rejected second start completes after the server is destroyed", "[lifetime][server]")
 {
     completion_rig rig;
+    std::vector<std::string> order;
     completion first;
     completion second;
+    completion second_done;
     CHECK(rig.server->async_start(record_into(first)));
-    CHECK_FALSE(rig.server->async_start(record_into(second)));
+    CHECK_FALSE(
+        rig.server->async_start(record_order(order, "ready", second), record_order(order, "done", second_done)));
 
     rig.server.reset();
     rig.ex.drain_posted();
 
+    CHECK(order == std::vector<std::string>{"ready", "done"});
     CHECK(second.calls == 1);
     CHECK(second.ec == std::errc::operation_in_progress);
+    CHECK(second_done.calls == 1);
+    CHECK(second_done.ec == std::errc::operation_in_progress);
     CHECK(first.calls == 1);
     CHECK(first.ec == std::errc::operation_canceled);
 }
@@ -97,15 +125,21 @@ TEST_CASE("a rejected second start completes after the server is destroyed", "[l
 TEST_CASE("a start after stop is rejected and completes after the server is destroyed", "[lifetime][server]")
 {
     completion_rig rig;
+    std::vector<std::string> order;
     completion after_stop;
+    completion after_stop_done;
     rig.server->stop();
-    CHECK_FALSE(rig.server->async_start(record_into(after_stop)));
+    CHECK_FALSE(rig.server->async_start(record_order(order, "ready", after_stop),
+                                        record_order(order, "done", after_stop_done)));
 
     rig.server.reset();
     rig.ex.drain_posted();
 
+    CHECK(order == std::vector<std::string>{"ready", "done"});
     CHECK(after_stop.calls == 1);
     CHECK(after_stop.ec == std::errc::invalid_argument);
+    CHECK(after_stop_done.calls == 1);
+    CHECK(after_stop_done.ec == std::errc::invalid_argument);
 }
 
 TEST_CASE("taking the pending completions finishes the lifecycle before they run", "[lifetime][server]")

@@ -487,9 +487,10 @@ Unit tests cover:
   unrun, and cancelling a rejected browse leaves the running discover running
   (lifetime_discovery_asio_test); a destroyed server posts its pending
   `on_ready` and then `on_done` with `operation_canceled`, a rejected start
-  (overlap, after `stop()`) still completes after destruction, `async_start`
-  reports whether it started, and taking the pending completions finishes the
-  lifecycle before they run (lifetime_server_completion_test); an
+  (overlap, after `stop()`) completes `on_ready` and then `on_done` with the
+  rejection code in one posted completion, also after destruction,
+  `async_start` reports whether it started, and taking the pending completions
+  finishes the lifecycle before they run (lifetime_server_completion_test); an
   `asio::use_future` run completes canceled when the context runs after
   destruction and reports `broken_promise` when the context is destroyed
   unrun, and cancelling a rejected second run or start leaves the first

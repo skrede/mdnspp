@@ -94,6 +94,7 @@ These rules apply to every callback and completion handler in the library:
 - **One-shot misuse.** Starting a second operation on a one-shot peer
   completes the supplied handler with `std::errc::operation_in_progress`;
   starting after `stop()` completes it with `std::errc::invalid_argument`.
+  The server completes `on_ready` and then `on_done` with the misuse code.
   The running operation is unaffected. Every peer posts this completion by
   value, so it runs on the next drain even if the peer was destroyed
   meanwhile; `async_query`, `async_observe`, `async_discover`, `async_browse`

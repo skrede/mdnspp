@@ -34,6 +34,20 @@ public:
         return {};
     }
 
+    static move_only_function<void()> ready_then_done(server_completion_handler ready, server_completion_handler done,
+                                                      std::error_code ec)
+    {
+        if(!ready && !done)
+            return {};
+        return [ready = std::move(ready), done = std::move(done), ec]() mutable
+        {
+            if(ready)
+                ready(ec);
+            if(done)
+                done(ec);
+        };
+    }
+
     void arm(server_completion_handler on_ready, server_completion_handler on_done)
     {
         if(on_ready)
@@ -63,15 +77,7 @@ public:
         auto ready = std::exchange(m_on_ready, nullptr);
         auto done = std::exchange(m_on_completion, nullptr);
         finish();
-        if(!ready && !done)
-            return {};
-        return [ready = std::move(ready), done = std::move(done), ec]() mutable
-        {
-            if(ready)
-                ready(ec);
-            if(done)
-                done(ec);
-        };
+        return ready_then_done(std::move(ready), std::move(done), ec);
     }
 
     // The retirement destroys a server once finished() reads true under this lock, so the notification runs from a

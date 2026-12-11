@@ -54,8 +54,8 @@ struct run_state
         mdnspp::dispatch_completion(std::move(handler), std::move(work), ec);
     }
 
-    // On the misuse paths (double start, start after stop()) on_done never fires, so the token completes here. An
-    // unencodable name reports invalid_name here; the completed flag then drops the on_done that follows.
+    // A rejected start (double start, start after stop()) or an unencodable name completes the token here; on_done
+    // follows with the same code and the completed flag drops it.
     void ready(std::error_code ec)
     {
         if(ec == std::errc::operation_in_progress

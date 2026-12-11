@@ -16,6 +16,7 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/server_engine.h"
 #include "mdnspp/detail/sibling_records.h"
+#include "mdnspp/detail/server_lifecycle.h"
 
 #include <memory>
 #include <cassert>
@@ -106,7 +107,8 @@ public:
     {
         if(auto misuse = this->m_lifecycle.claim_start(this->m_stopped))
         {
-            this->post_completion(std::move(on_ready), misuse);
+            auto rejected = detail::server_lifecycle::ready_then_done(std::move(on_ready), std::move(on_done), misuse);
+            this->post_completion(std::move(rejected));
             return false;
         }
         this->start(std::move(on_ready), std::move(on_done));

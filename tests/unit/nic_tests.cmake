@@ -23,6 +23,8 @@ make_inproc_subdir_test(nic_group_retirement_dispatch_test nic_group/retirement_
 set_tests_properties(nic_group_retirement_test nic_group_retirement_dispatch_test PROPERTIES TIMEOUT 60)
 make_inproc_subdir_test(nic_group_families_test nic_group/families.cpp)
 make_inproc_subdir_test(nic_group_errors_test   nic_group/errors.cpp)
+make_inproc_subdir_test(nic_group_member_fatal_test nic_group/member_fatal.cpp)
+make_inproc_subdir_test(nic_group_member_fatal_slots_test nic_group/member_fatal_slots.cpp)
 make_inproc_subdir_test(nic_group_family_siblings_test nic_group/family_siblings.cpp)
 make_inproc_subdir_test(nic_group_active_query_test nic_group/active_query.cpp)
 make_inproc_subdir_test(nic_group_union_test   nic_group/union.cpp)

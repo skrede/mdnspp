@@ -45,7 +45,7 @@ struct basic_nic_group_options {
 | `on_updated` | `move_only_function<void(const network_interface &, const resolved_service &, update_event, dns_type)>` | `{}` | Fired once per interface when a record change alters an already-resolved service on that interface. Requires `basic_service_monitor` in the `Peers` pack. |
 | `on_lost` | `move_only_function<void(const network_interface &, const resolved_service &, loss_reason)>` | `{}` | Fired once per interface when a service is no longer reachable on that interface. Requires `basic_service_monitor` in the `Peers` pack. |
 | `on_record` | `move_only_function<void(const network_interface &, const endpoint &, const mdns_record_variant &)>` | `{}` | Fired per parsed record of each packet an interface's observer receives; on an interface with both address families, a record announced on both groups fires once per family. Requires `basic_observer` in the `Peers` pack. |
-| `on_error` | `move_only_function<void(const network_interface &, std::error_code, std::string_view)>` | `{}` | Fired on fire-and-forget send failures of any per-NIC instance, stamped with the originating interface. A fatal receive error is not reported here: it stops that per-NIC instance. Per-NIC servers use it only when `server_peer_options::service::on_error` is unset. The group itself reports a per-NIC instance that fails to construct and a factory whose options name the wrong family (see the table below). |
+| `on_error` | `move_only_function<void(const network_interface &, std::error_code, std::string_view)>` | `{}` | Fired on fire-and-forget send failures of any per-NIC instance, stamped with the originating interface. A per-NIC instance whose socket fails is reported here once with the context `"receive"` (see [Receive failures](#receive-failures)). Per-NIC servers use it only when `server_peer_options::service::on_error` is unset. The group itself reports a per-NIC instance that fails to construct and a factory whose options name the wrong family (see the table below). |
 
 The leading `network_interface` parameter identifies the originating interface. The
 `resolved_service` payload does not have `source_interface` populated in callbacks; the
@@ -62,6 +62,18 @@ instances, and the interface's other family is unaffected:
 | `"service_server construction"` | the constructor's error, including `mdns_error::invalid_name` for invalid service names and `mdns_error::invalid_argument` for invalid `service_options` or `mdns_options` | A per-NIC `basic_service_server` failed to construct. |
 | `"observer construction"` | the constructor's error | A per-NIC `basic_observer` failed to construct. |
 | `"socket_options_factory"` | `std::errc::invalid_argument` | `socket_options_factory` returned a `multicast_group` whose address is not an address of the requested family. |
+
+### Receive failures
+
+When a per-NIC instance completes with a fatal receive error (its socket failed), the group
+removes every instance of that interface, both families included, and reports the error
+through `on_error` with the interface and the context `"receive"`. Instances of one interface
+that fail together are reported once. The other interfaces keep running. The interface is
+built again when the NIC monitor reports it again, that is, after it disappears from the
+interface list and returns. A completion with `std::errc::operation_canceled`, which is also
+what stopping a per-NIC instance produces, is not treated as a failure, and neither is any
+completion that arrives after `stop()`, after the group is destroyed or after its interface
+was removed.
 
 **Note:** `nic_group_options` is move-only because the callback fields,
 `interface_filter`, and `socket_options_factory` are `move_only_function` fields.

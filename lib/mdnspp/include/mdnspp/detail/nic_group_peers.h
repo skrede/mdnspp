@@ -3,10 +3,10 @@
 
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/peer_traits.h"
+#include "mdnspp/detail/nic_group_start.h"
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/nic_family_union.h"
 #include "mdnspp/detail/interface_resolve.h"
-#include "mdnspp/detail/nic_group_watches.h"
 #include "mdnspp/detail/nic_family_routing.h"
 #include "mdnspp/detail/advertised_addresses.h"
 #include "mdnspp/detail/nic_group_server_callbacks.h"
@@ -53,10 +53,11 @@ struct family_target
     address_family family;
     const SocketOptions &sock_opts;
     nic_family_unions &unions;
+    const member_fault &fault;
 };
 
-// The forwarding lambdas capture the group options by reference and the interface by value. They live inside the
-// per-NIC instances, which the group destroys before its options, so the captures cannot dangle.
+// The forwarding lambdas capture the group options by reference and run only inside a live per-NIC instance, which the
+// group destroys before its options. The done handler can run later, so it reaches the group only through member_fault.
 template <policy_like P>
 class nic_peer_factory
 {
@@ -171,26 +172,6 @@ private:
             union_for(target.unions, element, m_grp_opts, target.nic).attach(target.family, monitor_state_reader(peer));
     }
 };
-
-template <policy_like P>
-void start_peer(basic_service_monitor<P> &inst, const watch_names &watches)
-{
-    for(const auto &svc_type : watches)
-        inst.watch(svc_type.str());
-    inst.async_start();
-}
-
-template <policy_like P>
-void start_peer(basic_service_server<P> &inst, const watch_names &)
-{
-    inst.async_start();
-}
-
-template <policy_like P>
-void start_peer(basic_observer<P> &inst, const watch_names &)
-{
-    inst.async_observe();
-}
 
 }
 

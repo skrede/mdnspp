@@ -363,6 +363,17 @@ built for that interface and family, and carries on. Nothing is thrown out of `s
 out of the event loop that delivers interface changes. A family that failed is tried again
 when its interface changes.
 
+### Receive errors
+
+A per-NIC instance whose socket reports a fatal receive error completes its operation with
+that error. The group then removes the whole interface (every instance of both families),
+reports the error once through `nic_group_options::on_error` with the interface and the
+context `"receive"`, and keeps every other interface running. The interface is built again
+when the NIC monitor reports it again, after it left the interface list and came back.
+`std::errc::operation_canceled` is what stopping an instance produces, so the group does not
+treat it as a failure; completions that arrive after `stop()`, after destruction or after the
+interface was already removed are ignored.
+
 ### Interface attribution
 
 Each instance's socket is bound to its NIC (the default factory binds by the NIC's
@@ -451,6 +462,8 @@ construct -> watch() -> start() -> [running] -> stop() -> [stopped]
    after `stop()` restarts the group.
    A per-NIC instance that fails to construct is reported through `on_error`, not thrown
    (see [Construction errors](#construction-errors)).
+   An interface whose instance fails to receive is removed, reported through `on_error` and
+   built again when the NIC monitor reports it again (see [Receive errors](#receive-errors)).
 4. Call `stop()` (or let the destructor do it) when done. `stop()` is idempotent.
 
 `start()`, `stop()` and destruction run on the executor thread, or while the executor is not

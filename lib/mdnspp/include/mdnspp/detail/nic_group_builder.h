@@ -4,6 +4,7 @@
 #include "mdnspp/detail/peer_traits.h"
 #include "mdnspp/detail/nic_group_peers.h"
 #include "mdnspp/detail/nic_group_slots.h"
+#include "mdnspp/detail/nic_group_start.h"
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/nic_group_server_callbacks.h"
 
@@ -50,7 +51,7 @@ public:
         constexpr auto peers = std::make_index_sequence<sizeof...(Peers)>{};
         if(!create_instances(instances, target, peers))
             return false;
-        start_instances(instances, watches, peers);
+        start_instances(instances, watches, target.fault, peers);
         return true;
     }
 
@@ -104,17 +105,18 @@ private:
     }
 
     template <std::size_t... Is>
-    static void start_instances(instance_tuple &instances, const watch_names &watches,
+    static void start_instances(instance_tuple &instances, const watch_names &watches, const member_fault &fault,
                                 std::index_sequence<Is...>)
     {
-        (start_peer_instances(std::get<Is>(instances), watches), ...);
+        (start_peer_instances(std::get<Is>(instances), watches, fault), ...);
     }
 
     template <typename Peer>
-    static void start_peer_instances(std::vector<std::unique_ptr<Peer>> &instances, const watch_names &watches)
+    static void start_peer_instances(std::vector<std::unique_ptr<Peer>> &instances, const watch_names &watches,
+                                     const member_fault &fault)
     {
         for(auto &inst : instances)
-            start_peer(*inst, watches);
+            start_peer(*inst, watches, fault);
     }
 
     template <std::size_t I>

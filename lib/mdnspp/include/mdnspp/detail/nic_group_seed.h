@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_NIC_GROUP_SEED_H
 
 #include "mdnspp/detail/nic_group_slots.h"
+#include "mdnspp/detail/nic_group_start.h"
 #include "mdnspp/detail/nic_family_union.h"
 #include "mdnspp/detail/nic_group_family.h"
 #include "mdnspp/detail/nic_group_builder.h"
@@ -23,11 +24,13 @@ class nic_group_seed
 {
 public:
     nic_group_seed(basic_nic_group_options<P> &grp_opts, nic_group_builder<P, Peers...> &builder,
-                   nic_group_slots<P, Peers...> &slots, const nic_group_watches &watches)
+                   nic_group_slots<P, Peers...> &slots, const nic_group_watches &watches,
+                   nic_group_faults<P, Peers...> &faults)
         : m_grp_opts(grp_opts)
         , m_builder(builder)
         , m_slots(slots)
         , m_watches(watches)
+        , m_faults(faults)
     {
     }
 
@@ -40,11 +43,12 @@ public:
 
         m_slots.populate(nic, [&](nic_family_unions &unions)
         {
+            const member_fault fault = m_faults.handler_for(nic, m_slots.token(nic.index));
             bool built = false;
             for(address_family family : address_families)
             {
                 if(has_family(nic, family))
-                    built = add_family(nic, family, unions) || built;
+                    built = add_family(nic, family, unions, fault) || built;
             }
             return built;
         });
@@ -55,8 +59,10 @@ private:
     nic_group_builder<P, Peers...> &m_builder;
     nic_group_slots<P, Peers...> &m_slots;
     const nic_group_watches &m_watches;
+    nic_group_faults<P, Peers...> &m_faults;
 
-    bool add_family(const network_interface &nic, address_family family, nic_family_unions &unions)
+    bool add_family(const network_interface &nic, address_family family, nic_family_unions &unions,
+                    const member_fault &fault)
     {
         const auto sock_opts = socket_options_for(nic, family);
         if(!family_matches(sock_opts, family))
@@ -66,7 +72,7 @@ private:
             return false;
         }
         typename nic_group_slots<P, Peers...>::instance_tuple instances;
-        if(!m_builder.build(instances, {nic, family, sock_opts, unions}, m_watches.names()))
+        if(!m_builder.build(instances, {nic, family, sock_opts, unions, fault}, m_watches.names()))
             return false;
         m_slots.add(nic, family, std::move(instances));
         return true;

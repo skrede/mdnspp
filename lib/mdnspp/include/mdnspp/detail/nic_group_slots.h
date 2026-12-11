@@ -33,6 +33,7 @@ private:
     struct nic_slot
     {
         network_interface nic;
+        std::shared_ptr<bool> token;
         // Declared before families: the monitors' callbacks reference the unions, which must be destroyed last.
         nic_family_unions unions;
         std::array<instance_tuple, address_families.size()> families;
@@ -42,6 +43,12 @@ public:
     bool contains(uint32_t index) const
     {
         return m_slots.contains(index);
+    }
+
+    std::weak_ptr<bool> token(uint32_t index) const
+    {
+        const auto it = m_slots.find(index);
+        return it == m_slots.end() ? std::weak_ptr<bool>{} : it->second.token;
     }
 
     void add(const network_interface &nic, address_family family, instance_tuple instances)
@@ -56,6 +63,7 @@ public:
     {
         auto &slot = m_slots[nic.index];
         slot.nic = nic;
+        slot.token = std::make_shared<bool>(true);
         bool built = false;
         try
         {

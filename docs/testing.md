@@ -357,7 +357,11 @@ Unit tests cover:
   factory gives each family (nic_group_default_options_test), the IPv4 and IPv6 servers of dual-stack NICs going
   live side by side with both addresses (nic_group_family_siblings_test),
   construction failures, factory family mismatches and the group's mdns_options
-  reaching its servers (nic_group_errors_test), a default-policy group on an
+  reaching its servers (nic_group_errors_test), an interface whose monitor, server or observer
+  socket fails removed and reported once with the context "receive" while the other interface
+  keeps running (nic_group_member_fatal_test), several members of one interface failing
+  together reported once, the interface built again when the NIC monitor lists it again, and
+  no report after stop or destruction (nic_group_member_fatal_slots_test), a default-policy group on an
   IPv6-only loopback (nic_group_default_ipv6_test), a group started after a
   server went live finding it by querying on the test clock
   (nic_group_active_query_test), services united across families and NICs

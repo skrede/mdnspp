@@ -14,6 +14,7 @@
 #include "mdnspp/detail/peer_traits.h"
 #include "mdnspp/detail/nic_group_seed.h"
 #include "mdnspp/detail/nic_group_slots.h"
+#include "mdnspp/detail/nic_group_start.h"
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/nic_group_builder.h"
 #include "mdnspp/detail/nic_group_collect.h"
@@ -50,7 +51,8 @@ public:
         , m_stopped(true)
         , m_siblings(std::make_shared<detail::sibling_records>())
         , m_builder(ex, m_grp_opts, m_siblings, std::move(peer_opts)...)
-        , m_seed(m_grp_opts, m_builder, m_slots, m_watches)
+        , m_faults(m_mutex, m_executor, m_alive, m_slots, m_grp_opts)
+        , m_seed(m_grp_opts, m_builder, m_slots, m_watches, m_faults)
     {
     }
 
@@ -130,12 +132,13 @@ private:
     basic_nic_group_options<P> m_grp_opts;
     basic_nic_monitor<P> m_monitor;
     std::atomic<bool> m_stopped;
+    mutable std::mutex m_mutex;
     std::shared_ptr<detail::sibling_records> m_siblings;
     detail::nic_group_builder<P, Peers...> m_builder;
     detail::nic_group_slots<P, Peers...> m_slots;
     detail::nic_group_watches m_watches;
+    detail::nic_group_faults<P, Peers...> m_faults;
     detail::nic_group_seed<P, Peers...> m_seed;
-    mutable std::mutex m_mutex;
 
     void watch_nic_changes(std::weak_ptr<bool> weak)
     {

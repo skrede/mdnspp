@@ -448,7 +448,16 @@ Unit tests cover:
   200 rounds, completes each operation once (lifetime_asio_relay_threads_test,
   also run under `-fsanitize=thread`); a started querier and server destroyed
   on the main thread after the run thread joined (default policy,
-  lifetime_join_destroy_test)
+  lifetime_join_destroy_test); a destroyed querier posts its pending
+  completion with the collected records, and a rejected query's completion
+  still runs after the querier is destroyed (lifetime_querier_completion_test);
+  a fatal receive error completes the query once with the error and the
+  records in arrival order, whether it comes before or after `stop()`, and
+  ends its waits (lifetime_querier_fatal_test); an `asio::use_future` query
+  completes canceled when the context runs after destruction and reports
+  `broken_promise` when the context is destroyed unrun, and cancelling a
+  rejected second query leaves the first running
+  (lifetime_querier_asio_test)
 - Cross-thread server stop/update races (tests/unit/asio_tsan/:
   asio_tsan_server_test, asio_tsan_updates_test; exercised under
   `-fsanitize=thread` in the CI `sanitize (tsan)` job)
@@ -463,8 +472,8 @@ default_poll_errors_test, default_reentrant_poll_test,
 default_nested_receive_test, wakeup_fd_test, default_context_construct_test,
 recv_ancillary_bounds_test and recv_ancillary_destination_test are not built
 on Windows, and recv_ancillary_windows_test is built on Windows only; the
-`asio_*` targets, lifetime_asio_relay_test, lifetime_asio_relay_threads_test
-and receive_contract_asio_test require
+`asio_*` targets, lifetime_asio_relay_test, lifetime_asio_relay_threads_test,
+lifetime_querier_asio_test and receive_contract_asio_test require
 `MDNSPP_ENABLE_ASIO_POLICY=ON`; the encrypt targets other than
 encrypt_policy_trait_test, and receive_contract_encrypted_test, require
 `MDNSPP_ENABLE_ENCRYPT=ON`.

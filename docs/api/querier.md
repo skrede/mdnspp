@@ -74,9 +74,11 @@ Same as the throwing constructor, but sets `ec` instead of throwing on failure. 
 ### async_query
 
 ```cpp
-void async_query(std::string_view name, dns_type qtype, completion_handler on_done,
+bool async_query(std::string_view name, dns_type qtype, completion_handler on_done,
                  response_mode mode = response_mode::multicast);
 ```
+
+Returns `true` when the query starts and `false` when it is rejected (a second call, a call after `stop()` or an invalid `name`); a rejected query still completes `on_done`, as described below. The asio adapter binds the handler's cancellation slot only to a query that started, so cancelling a rejected query has no effect on the running one.
 
 Sends a DNS query for `name` with record type `qtype` to the mDNS multicast group (`224.0.0.251:5353`), then listens for responses. Only records carried in response packets (QR=1) are collected: records in query packets are known-answer lists or probe proposals, not answers (RFC 6762 sections 7.1 and 8.2). When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query, requesting a direct unicast response.
 
@@ -86,13 +88,14 @@ Completion semantics:
 - **Natural completion** (silence timeout elapsed): `on_done` fires with `std::error_code{}` and the accumulated results.
 - **Deadline** (`max_duration` elapsed since the query started, even though relevant responses keep restarting the silence wait): `on_done` fires with `std::error_code{}` and the accumulated results, so a host that keeps answering cannot keep the query open. Silence, the deadline and `stop()` complete the query once; whichever comes first wins.
 - **`stop()` before natural completion**: `on_done` fires with `std::errc::operation_canceled` and the results accumulated so far.
-- **Destruction with a pending operation**: `on_done` is invoked with `std::errc::operation_canceled` before teardown — never silently dropped.
+- **Fatal receive error** (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled` reported by the socket): the querier stops as `stop()` would and `on_done` fires once with that error and the records collected so far, in arrival order. It is not reported through `on_error`. Whichever of `stop()` and a fatal error comes first decides the code.
+- **Destruction with a pending operation**: the destructor posts `on_done` with `std::errc::operation_canceled` and the records collected so far to the executor; it runs on the next drain, never inside the destructor. An executor destroyed without running it destroys `on_done` uninvoked.
 - **Destruction from the completion handler**: `on_done` may destroy the querier. Work the backend has already queued for it (a silence, receive or delayed-send completion, which an asio backend still runs with success after the timer or socket was cancelled) then finds the object gone and does nothing.
 - **Destruction from `on_record`**: `on_record` may destroy the querier. The remaining records of that packet are neither reported nor collected, nothing further is received, and `on_done` fires with `std::errc::operation_canceled`.
 - **Destruction from `on_error`**: an `on_error` that reports a failed multicast query send (sent after the delay) may destroy the querier, which then completes `on_done` with `std::errc::operation_canceled`. An `on_error` invoked during `async_query` itself (a failed unicast query, sent inside the call) must not destroy the querier.
 - **Invalid `name`** (failing name validation: escapes per RFC 1035 §5.1, length limits per RFC 1035 §2.3.4): the handler completes with `mdns_error::invalid_name`; no query is sent.
 
-`async_query` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running query is unaffected. Construct a new instance per query.
+`async_query` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running query is unaffected. These completions are posted by value: they run on the next drain even if the querier is destroyed meanwhile. Construct a new instance per query.
 
 #### QM delay behavior
 
@@ -116,7 +119,7 @@ Idempotent; posts teardown to the executor. Cancels the delay timer and stops th
 
 ### Error reporting
 
-Fire-and-forget send failures and fatal receive errors are reported through the `query_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site (e.g. `"query send"`, `"receive"`). Without a handler, these errors are silently ignored.
+Fire-and-forget send failures are reported through the `query_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site (`"query send"`). Without a handler, these errors are silently ignored. A fatal receive error ends the query and arrives in `on_done` instead (see above).
 
 ### results
 

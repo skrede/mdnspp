@@ -52,6 +52,7 @@ SCENARIO("destruction with a pending query completes the handler with operation_
             basic_querier<mock_policy> q{ex, query_options{.silence_timeout = 500ms}};
             q.async_query("myhost.local.", dns_type::a, record_into(done));
         }
+        ex.drain_posted();
 
         THEN("the completion handler fired with operation_canceled")
         {

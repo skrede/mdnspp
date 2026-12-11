@@ -89,13 +89,9 @@ protected:
             {
                 return on_packet(meta, data);
             },
-            [this]() { fire_completion(); },
-            [this](std::error_code ec)
-            {
-                if(m_on_error)
-                    m_on_error(ec, "receive");
-            });
-        m_deadline.start(m_max_duration, [this]() { fire_completion(); });
+            [this]() { fire_completion({}); },
+            [this](std::error_code ec) { this->fail(ec, [this](std::error_code e) { fire_completion(e); }); });
+        m_deadline.start(m_max_duration, [this]() { fire_completion({}); });
 
         if(mode == response_mode::unicast)
             start_unicast_query();
@@ -147,13 +143,13 @@ private:
                                       this->m_alive);
     }
 
-    void fire_completion()
+    void fire_completion(std::error_code ec)
     {
         this->m_loop->stop();
         m_sender.timer().cancel();
         m_deadline.cancel();
         if(auto h = std::exchange(m_on_completion, nullptr); h)
-            h(std::error_code{}, m_results);
+            h(ec, m_results);
     }
 
     void start_unicast_query()

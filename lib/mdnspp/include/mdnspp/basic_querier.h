@@ -53,11 +53,8 @@ public:
     {
         this->m_relay->detach();
         this->m_alive.reset();
-        stop();
-        // The posted stop() teardown is dropped by the expired alive guard; complete a still-pending handler with
-        // operation_canceled instead of silently dropping it.
-        if(auto h = std::exchange(this->m_on_completion, nullptr); h)
-            h(std::make_error_code(std::errc::operation_canceled), std::move(this->m_results));
+        this->post_completion(std::exchange(this->m_on_completion, nullptr),
+                              std::make_error_code(std::errc::operation_canceled), std::move(this->m_results));
     }
 
     explicit basic_querier(executor_type ex, query_options opts = {}, policy_socket_options_t<P> sock_opts = {},
@@ -79,22 +76,17 @@ public:
 
     timer_type &deadline_timer_for_test() noexcept { return this->m_deadline.timer(); }
 
-    void async_query(std::string_view name, dns_type qtype, completion_handler on_done,
+    bool async_query(std::string_view name, dns_type qtype, completion_handler on_done,
                      response_mode mode = response_mode::multicast)
     {
-        auto misuse = this->query_misuse(name);
-        if(misuse)
+        if(const std::error_code misuse = this->query_misuse(name))
         {
-            if(on_done)
-                this->post_guarded([h = std::move(on_done), misuse]() mutable
-                {
-                    h(misuse, std::vector<mdns_record_variant>{});
-                });
-            return;
+            this->post_completion(std::move(on_done), misuse, std::vector<mdns_record_variant>{});
+            return false;
         }
-        if(on_done)
-            this->m_on_completion = std::move(on_done);
+        this->m_on_completion = std::move(on_done);
         this->do_query(std::string(name), qtype, mode);
+        return true;
     }
 
     const std::vector<mdns_record_variant> &results() const noexcept

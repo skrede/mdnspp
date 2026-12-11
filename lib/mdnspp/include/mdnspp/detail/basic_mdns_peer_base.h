@@ -106,6 +106,27 @@ protected:
         });
     }
 
+    // Captures nothing of the peer, so the completion still runs after the peer is destroyed; an executor destroyed
+    // before running it destroys the handler uninvoked.
+    template <typename Handler, typename... Args>
+    void post_completion(Handler handler, Args... args)
+    {
+        if(!handler)
+            return;
+        P::post(m_executor, [h = std::move(handler), ...a = std::move(args)]() mutable
+        {
+            h(std::move(a)...);
+        });
+    }
+
+    template <typename F>
+    void fail(std::error_code ec, F &&finish)
+    {
+        if(m_stopped.exchange(true, std::memory_order_acq_rel))
+            return;
+        std::forward<F>(finish)(ec);
+    }
+
     std::error_code start_misuse(bool running) const noexcept
     {
         if(running)

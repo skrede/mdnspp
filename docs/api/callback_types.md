@@ -84,12 +84,20 @@ These rules apply to every callback and completion handler in the library:
   handlers with `std::errc::operation_canceled` (the querier and discovery
   variants additionally deliver the partial results accumulated so far; the
   monitor's `on_done` completes with `std::error_code{}` on `stop()`, which
-  is its natural completion). A handler passed to an `async_*` initiating
-  function therefore always fires exactly once.
+  is its natural completion). A destroyed querier posts its pending
+  completion to the executor: it runs on the next drain, never inside the
+  destructor, or is destroyed uninvoked together with an executor that never
+  runs it (an `asio::use_future` future then reports
+  `std::future_errc::broken_promise`). The other peers complete it inside
+  their destructor. A handler passed to an `async_*` initiating function
+  therefore fires at most once, and exactly once while its executor runs.
 - **One-shot misuse.** Starting a second operation on a one-shot peer
   completes the supplied handler with `std::errc::operation_in_progress`;
   starting after `stop()` completes it with `std::errc::invalid_argument`.
-  The running operation is unaffected. See [Errors](errors.md).
+  The running operation is unaffected. The querier posts this completion by
+  value, so it runs on the next drain even if the querier was destroyed
+  meanwhile, and `async_query` returns `false` for a rejected query. See
+  [Errors](errors.md).
 - **Blocking.** Do not block inside callbacks: the executor thread also
   drives socket receives and timers for every peer sharing it.
 
@@ -113,9 +121,10 @@ mdnspp::query_options opts{
 ### error_handler
 
 Invoked on fire-and-forget send failures (e.g. multicast announce errors)
-and fatal receive errors. The error code describes the failure; the string
-view provides context identifying the failure site (e.g. `"probe send"`,
-`"receive"`). `on_error` is a field of the per-peer options structs:
+and, for the observer, discovery, monitor and server, fatal receive errors.
+A querier delivers a fatal receive error to its pending completion instead.
+The error code describes the failure; the string view provides context
+identifying the failure site (e.g. `"probe send"`, `"receive"`). `on_error` is a field of the per-peer options structs:
 `service_options`, `monitor_options`, `query_options`, and
 `observer_options`.
 

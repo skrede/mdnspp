@@ -78,7 +78,8 @@ The library uses generic `std::errc` values for lifecycle conditions and
 | Condition | Error code | Where |
 |-----------|------------|-------|
 | Natural completion | `std::error_code{}` (falsy) | Querier/discovery at the silence timeout; server `on_ready` when live; server and monitor `on_done` after teardown (stopping is their natural completion). |
-| Cancelled by `stop()` or destruction | `std::errc::operation_canceled` | Observer `on_done`; querier/discovery handlers (with the partial results accumulated so far); server `on_ready` when stopped before live. Pending handlers are never silently dropped. |
+| Cancelled by `stop()` or destruction | `std::errc::operation_canceled` | Observer `on_done`; querier/discovery handlers (with the partial results accumulated so far); server `on_ready` when stopped before live. Pending handlers are never silently dropped while the executor runs; a destroyed querier posts its completion, which an executor destroyed undrained destroys uninvoked. |
+| Fatal receive error | the socket's code (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled`) | Querier handler, with the records collected so far; the querier is stopped. The other peers report it through `on_error` with the context `"receive"`. |
 | One-shot misuse: second start while running | `std::errc::operation_in_progress` | Every `async_*` initiating function; the running operation is unaffected. |
 | One-shot misuse: start after `stop()` | `std::errc::invalid_argument` | Every `async_*` initiating function. |
 | Invalid `mdns_options` or query durations at construction | `mdns_error::invalid_argument` (equal to the condition `std::errc::invalid_argument`) | Thrown as `std::system_error` from the throwing constructors; set on `ec` in the non-throwing overloads. Covers every `mdns_options` rule (see [mdns_options](mdns_options.md#validation)) and the `query_options` `silence_timeout` and `max_duration` limits. |
@@ -98,11 +99,11 @@ The library uses generic `std::errc` values for lifecycle conditions and
    a non-throwing overload with a trailing `std::error_code &ec` (ASIO
    convention).
 2. **Completion handlers.** Lifecycle outcomes (success, cancellation,
-   misuse, probe conflict) arrive in the handler passed to the `async_*`
-   initiating function, on the executor.
-3. **`on_error` options fields.** Fire-and-forget send failures and fatal
-   receive errors — failures that occur while an operation is running but do
-   not terminate it — are reported through the `error_handler on_error{}`
+   misuse, probe conflict, and a querier's fatal receive error) arrive in the
+   handler passed to the `async_*` initiating function, on the executor.
+3. **`on_error` options fields.** Fire-and-forget send failures and, for the
+   peers other than the querier, fatal receive errors are reported through
+   the `error_handler on_error{}`
    field of `service_options`, `monitor_options`, `query_options`, and
    `observer_options`. The handler receives the error code and a context
    string identifying the failure site. Without a handler these errors are

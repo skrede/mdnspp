@@ -1,7 +1,10 @@
-make_subdir_test(lifetime_mock_executor_post_test lifetime/mock_executor_post.cpp)
-make_subdir_test(lifetime_join_destroy_test       lifetime/join_destroy.cpp)
+make_subdir_test(lifetime_mock_executor_post_test   lifetime/mock_executor_post.cpp)
+make_subdir_test(lifetime_join_destroy_test         lifetime/join_destroy.cpp)
+make_subdir_test(lifetime_querier_completion_test   lifetime/querier_completion.cpp)
+make_subdir_test(lifetime_querier_fatal_test        lifetime/querier_fatal.cpp)
 
 if (TARGET mdnspp::asio)
     make_asio_subdir_test(lifetime_asio_relay_test         lifetime/asio_relay.cpp)
     make_asio_subdir_test(lifetime_asio_relay_threads_test lifetime/asio_relay_threads.cpp)
+    make_asio_subdir_test(lifetime_querier_asio_test       lifetime/querier_asio.cpp)
 endif ()

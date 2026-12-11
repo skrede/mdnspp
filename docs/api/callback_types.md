@@ -23,7 +23,7 @@ namespace mdnspp {
 /// Callback invoked per record as results arrive during a query or observation.
 using record_callback = move_only_function<void(const endpoint &, const mdns_record_variant &)>;
 
-/// Error handler invoked on fire-and-forget send failures and fatal receive errors.
+/// Error handler invoked on fire-and-forget send failures and other errors that do not end the operation.
 using error_handler = move_only_function<void(std::error_code, std::string_view)>;
 
 /// Completion handler for basic_querier.
@@ -122,11 +122,11 @@ mdnspp::query_options opts{
 ### error_handler
 
 Invoked on fire-and-forget send failures (e.g. multicast announce errors)
-and, for the server, fatal receive errors. The querier, observer, discovery
-and monitor deliver a fatal receive error to their pending completion
-instead; the observer does not call its `on_error`.
+and other errors that do not end the operation. Every peer delivers a fatal
+receive error to its pending completion instead; the observer does not call
+its `on_error`.
 The error code describes the failure; the string view provides context
-identifying the failure site (e.g. `"probe send"`, `"receive"`). `on_error` is a field of the per-peer options structs:
+identifying the failure site (e.g. `"probe send"`, `"goodbye send"`). `on_error` is a field of the per-peer options structs:
 `service_options`, `monitor_options`, `query_options`, and
 `observer_options`.
 

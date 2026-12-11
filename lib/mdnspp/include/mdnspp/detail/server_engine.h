@@ -97,18 +97,18 @@ protected:
                 return true;
             },
             [] {},
-            [this](std::error_code ec) { m_ctx.report_error(ec, "receive"); });
+            [this](std::error_code ec) { this->fail(ec, [this](std::error_code e) { shut_down(e); }); });
         m_prober.start_probing();
         this->m_loop->start();
     }
 
-    void shut_down()
+    void shut_down(std::error_code ec)
     {
         m_multicast.send_goodbye();
         if(m_ctx.pa_state.state == server_state::probing || m_ctx.pa_state.state == server_state::announcing)
-            m_lifecycle.complete_ready(std::make_error_code(std::errc::operation_canceled));
+            m_lifecycle.complete_ready(ec ? ec : std::make_error_code(std::errc::operation_canceled));
         teardown();
-        m_lifecycle.complete_done(std::error_code{});
+        m_lifecycle.complete_done(ec);
     }
 
     void update(service_info info)

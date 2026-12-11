@@ -249,14 +249,20 @@ time when a peer appears silent.
    one-shot misuse, `mdns_error::invalid_name` for names failing RFC 1035
    §5.1 validation, and `mdns_error::probe_conflict` for a server whose
    probing fails permanently (delivered to `on_ready`; `on_done` still fires
-   after teardown).
-3. **`on_error` options fields.** Fire-and-forget send failures and fatal
-   receive errors do not fail the operation; they are reported through the
-   `on_error` field of `service_options`, `monitor_options`, `query_options`,
-   and `observer_options` (`void(std::error_code, std::string_view)`, the
-   string naming the failure site, e.g. `"probe send"`, `"receive"`).
+   after teardown). A fatal receive error (`std::errc::bad_file_descriptor`
+   or `std::errc::operation_canceled` reported by the socket) stops the peer
+   and completes its pending operation with that error, for every peer: the
+   querier and discovery handlers with the payload collected so far, the
+   observer's and the monitor's `on_done`, and the server's `on_ready` (while
+   probing or announcing) and then `on_done`.
+3. **`on_error` options fields.** Failures that do not end the operation,
+   such as fire-and-forget send failures, are reported through the
+   `on_error` field of `service_options`, `monitor_options` and
+   `query_options` (`void(std::error_code, std::string_view)`, the string
+   naming the failure site, e.g. `"probe send"`, `"goodbye send"`). A fatal
+   receive error is never reported there.
    **Without a handler these errors are silently ignored** — set `on_error`
-   in any deployment where you need to observe send/receive failures.
+   in any deployment where you need to observe send failures.
 4. **Error codes.** Library-specific conditions use the `mdns_error` enum
    (`<mdnspp/mdns_error.h>`, category `"mdns"`); portable conditions use
    `std::errc`. Compare with `ec == mdnspp::mdns_error::probe_conflict`

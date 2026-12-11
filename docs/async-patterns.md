@@ -35,11 +35,11 @@ The ASIO umbrella header pulls in all adapters and the policy:
 | Adapter | Completes | Signature |
 |---------|-----------|-----------|
 | `mdnspp::async_observe(obs, token)` | on `stop()` (`std::errc::operation_canceled`), or on a fatal receive error with that error | `void(std::error_code)` |
-| `mdnspp::async_query(q, name, qtype, token, mode)` | at the silence timeout, or on `stop()` | `void(std::error_code, std::vector<mdns_record_variant>)` |
+| `mdnspp::async_query(q, name, qtype, token, mode)` | at the silence timeout, on `stop()`, or on a fatal receive error with that error and the records so far | `void(std::error_code, std::vector<mdns_record_variant>)` |
 | `mdnspp::async_discover(sd, service_type, token, mode)` | at the silence timeout, on `stop()`, or on a fatal receive error with that error and the records so far | `void(std::error_code, std::vector<mdns_record_variant>)` |
 | `mdnspp::async_browse(sd, service_type, token, mode)` | at the silence timeout, on `stop()`, or on a fatal receive error with that error and the services so far | `void(std::error_code, std::vector<resolved_service>)` |
-| `mdnspp::async_start(srv, token)` | when the server is **ready** (probed and announced), or on startup failure | `void(std::error_code)` |
-| `mdnspp::async_run(srv, token)` | after `stop()` has run the full **teardown** (run-until-stopped) | `void(std::error_code)` |
+| `mdnspp::async_start(srv, token)` | when the server is **ready** (probed and announced), or on startup failure, a fatal receive error included | `void(std::error_code)` |
+| `mdnspp::async_run(srv, token)` | after `stop()` has run the full **teardown** (run-until-stopped), or after a fatal receive error with that error | `void(std::error_code)` |
 
 `mode` is `mdnspp::response_mode` and defaults to
 `mdnspp::response_mode::multicast`.

@@ -118,7 +118,7 @@ public:
     {
         base::stop([this]()
         {
-            this->shut_down();
+            this->shut_down(std::error_code{});
         });
     }
 

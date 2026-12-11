@@ -8,7 +8,7 @@
 
 ## What
 
-`on_error` receives errors from operations that have no completion handler of their own: probe, announcement, response, and goodbye sends, fatal receive-loop errors, and the interface lookups that resolve `auto_address`. An invalid address is not among them: address text is converted by `make_ip_address`, which reports the failure to its caller before a `service_info` holds the address.
+`on_error` receives errors from operations that have no completion handler of their own: probe, announcement, response, and goodbye sends, and the interface lookups that resolve `auto_address`. An invalid address is not among them: address text is converted by `make_ip_address`, which reports the failure to its caller before a `service_info` holds the address.
 
 Signature:
 
@@ -17,9 +17,11 @@ void on_error(
     std::error_code  ec,       // the failure
     std::string_view context   // the failure site, e.g. "probe send",
                                // "announcement send", "response send",
-                               // "goodbye send", "receive"
+                               // "goodbye send"
 );
 ```
+
+A fatal receive error is not reported here: it stops the server and completes `on_ready` (while probing or announcing) and then `on_done` with that error (see [async_start](../service_server.md#async_start)).
 
 The same `error_handler` shape appears on the consumer side as `monitor_options::on_error`, `query_options::on_error`, and `observer_options::on_error`.
 

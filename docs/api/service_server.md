@@ -124,8 +124,9 @@ Begins the probe -> announce -> live sequence and returns immediately. Returns `
 
 Completion semantics:
 
-- `on_ready` fires once with the startup outcome: `std::error_code{}` when the server reaches the live state; `mdns_error::probe_conflict` when conflict resolution fails permanently (the `on_conflict` callback returned `std::nullopt` or was not set); `mdns_error::invalid_name` when the service names cannot be encoded; `mdns_error::probe_too_large` when the probe grew past `max_probe_payload` (8952 bytes of DNS payload by default) after construction (addresses resolved at start, a group rename, or a name returned by `on_conflict`), in which case the probe is not sent; `std::errc::operation_canceled` when `stop()` is called before the server is live. An `update_service_info()` while announcing starts the round over, so `on_ready` follows the last announcement of that fresh round. A server that was already live and is stopped because its re-probe grew past the limit reports `mdns_error::probe_too_large` through `on_error` with the context `"probe send"` instead, since `on_ready` has already fired; `on_done` follows as on every stop.
-- `on_done` ALWAYS fires with `std::error_code{}` after teardown completes — both on `stop()` and on the permanent-probe-failure path. A program waiting for `on_done` therefore never hangs after a conflict dead-end.
+- `on_ready` fires once with the startup outcome: `std::error_code{}` when the server reaches the live state; `mdns_error::probe_conflict` when conflict resolution fails permanently (the `on_conflict` callback returned `std::nullopt` or was not set); `mdns_error::invalid_name` when the service names cannot be encoded; `mdns_error::probe_too_large` when the probe grew past `max_probe_payload` (8952 bytes of DNS payload by default) after construction (addresses resolved at start, a group rename, or a name returned by `on_conflict`), in which case the probe is not sent; `std::errc::operation_canceled` when `stop()` is called before the server is live; the socket's code when a fatal receive error stops the server before it is live (see below). An `update_service_info()` while announcing starts the round over, so `on_ready` follows the last announcement of that fresh round. A server that was already live and is stopped because its re-probe grew past the limit reports `mdns_error::probe_too_large` through `on_error` with the context `"probe send"` instead, since `on_ready` has already fired; `on_done` follows as on every stop.
+- `on_done` ALWAYS fires after teardown completes: with `std::error_code{}` on `stop()` and on the permanent-probe-failure path, with the socket's code after a fatal receive error. A program waiting for `on_done` therefore never hangs after a conflict dead-end or a dead socket.
+- **Fatal receive error** (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled` reported by the socket): the server stops as `stop()` would (the goodbye for the announced records is attempted, pending answers are dropped, timers cancelled, the receive loop stopped), then `on_ready` (while probing or announcing) and `on_done` fire once each with that error. It is not reported through `on_error`; a goodbye the dead socket cannot send is reported there with `"goodbye send"` and does not change the completion code. Whichever of `stop()`, a fatal error and an oversize-probe stop comes first decides the codes. Without handlers the error only stops the server.
 - **Destruction with pending handlers**: the destructor posts `on_ready` (when not yet completed) and then `on_done` with `std::errc::operation_canceled` to the executor; they run on the next drain, never inside the destructor. An executor destroyed without running them destroys them uninvoked. A destroyed server sends no goodbye.
 
 `async_start` is one-shot: a second call completes `on_ready` with `std::errc::operation_in_progress`; a call after `stop()` completes `on_ready` with `std::errc::invalid_argument`. Misuse is detected through atomic flags only, so a misusing call is safe from any thread. The misuse completion is posted to the executor by value, never invoked inline on the caller thread: it runs on the next drain even if the server is destroyed meanwhile. The running sequence is unaffected.
@@ -209,7 +210,7 @@ mdnspp::service_options opts{
 };
 ```
 
-The handler receives the error code and a context string identifying the failure site. Without a handler, send errors are silently ignored.
+The handler receives the error code and a context string identifying the failure site. Without a handler, send errors are silently ignored. A fatal receive error is not reported here; it completes `on_ready` and `on_done` (see [async_start](#async_start)).
 
 | Context | Failure |
 |---------|---------|
@@ -218,8 +219,7 @@ The handler receives the error code and a context string identifying the failure
 | `"response send"` | sending a multicast or QU unicast answer, or announcement records the rate limit held and sent later |
 | `"legacy unicast response"` | answering a legacy unicast query (RFC 6762 section 6.7) |
 | `"record too large to send"` | a record that cannot fit a packet of at most 9000 bytes including the IP and UDP headers; the record is left out (`std::errc::message_size`), once per response |
-| `"goodbye send"` | sending the goodbye on `stop()` |
-| `"receive"` | the receive loop |
+| `"goodbye send"` | sending the goodbye on `stop()` or after a fatal receive error |
 | `"interface enumeration"` | enumerating interfaces to resolve the families `auto_address` asks for; the addresses stay unresolved |
 | `"egress interface lookup"` | opening, connecting or reading the local address of the throwaway socket that finds the interface an unbound server sends on, for example `network_unreachable` on a host with no route to the group; the addresses stay unresolved |
 
@@ -250,7 +250,7 @@ The server progresses through five states:
 | **probing** | Sending probe queries (3 probes at 250 ms intervals) for the instance name and hostname. Incoming responses and simultaneous probes are checked for conflicts (§8.1, §8.2.1). | `stop()` here fires `on_ready` with `operation_canceled`; the first probing sends no goodbye, while re-probing (after a live conflict or a renaming update) a goodbye withdraws the last announcement. |
 | **announcing** | Sending the unsolicited announcement burst (`announce_count` packets; the waits start at `announce_interval` and grow by `announce_growth_factor`, doubling by default, after each one). An update starts the round over. | Answering matching queries, unless `respond_while_announcing` is `false`; `stop()` here fires `on_ready` with `operation_canceled`; a goodbye is sent. |
 | **live** | Responding to matching queries; post-probe conflict monitoring active (§9): a conflicting response re-enters probing under the same names. | `on_ready` has fired with `std::error_code{}`. |
-| **stopped** | `stop()` called or conflict resolution failed permanently. | `on_done` has fired with `std::error_code{}` after teardown. |
+| **stopped** | `stop()` called, conflict resolution failed permanently, or a fatal receive error. | `on_done` has fired after teardown, with `std::error_code{}` or the fatal receive error. |
 
 ```
 idle -> probing -> announcing -> live -> stopped

@@ -484,7 +484,12 @@ Unit tests cover:
   `asio::use_future` run completes canceled when the context runs after
   destruction and reports `broken_promise` when the context is destroyed
   unrun, and cancelling a rejected second run or start leaves the first
-  running (lifetime_server_asio_test)
+  running (lifetime_server_asio_test); a fatal receive error stops the server
+  as `stop()` would, goodbye included, and completes `on_ready` (while probing
+  or announcing) and then `on_done` once with the error, never through
+  `on_error`, in either order with `stop()`, not after an oversize-probe stop,
+  and only stops a server started without handlers
+  (lifetime_server_fatal_test)
 - Cross-thread server stop/update races (tests/unit/asio_tsan/:
   asio_tsan_server_test, asio_tsan_updates_test; exercised under
   `-fsanitize=thread` in the CI `sanitize (tsan)` job)

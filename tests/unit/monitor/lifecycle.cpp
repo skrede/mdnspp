@@ -168,8 +168,10 @@ TEST_CASE("basic_service_monitor: destruction completes a pending handler with o
             received_ec = ec;
         });
         ex.drain_posted();
-    } // destroyed without draining a stop()
+    }
+    CHECK_FALSE(callback_fired);
 
+    ex.drain_posted();
     REQUIRE(callback_fired);
     CHECK(received_ec == std::errc::operation_canceled);
 }

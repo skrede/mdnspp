@@ -77,11 +77,13 @@ void async_start(monitor_completion_handler on_done = {});
 Begins receiving mDNS multicast traffic and, depending on the configured [`monitor_mode`](monitor_options.md#monitor_mode), issues automatic discovery queries for watched service types. Only records carried in response packets (QR=1) feed the cache; known-answer lists and probe proposals in query packets are ignored.
 
 - The `on_done` handler fires once with `std::error_code{}` when `stop()` is called — stopping is the monitor's natural completion. May be empty.
+- **Fatal receive error** (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled` reported by the socket): the monitor stops as `stop()` would (timers cancelled, receive loop stopped) and `on_done` fires once with that error. It is not reported through `on_error`. Whichever of `stop()` and a fatal error comes first decides the code. `services()` keeps the snapshot it held when the error arrived.
+- **Destruction with a pending operation**: the destructor posts `on_done` with `std::errc::operation_canceled` to the executor; it runs on the next drain, never inside the destructor. An executor destroyed without running it destroys `on_done` uninvoked.
 - In `discover` mode: issues per-type PTR queries, each watch on its own exponential-backoff schedule per RFC 6762 §5.2 (a fire point for one watch never triggers a premature query for another), and schedules TTL refresh queries at 80/85/90/95% of each record's wire TTL (`mdns_options::ttl_refresh_thresholds`). Reconfirms an instance whose SRV record expired and asks for the records an instance is missing (see [Follow-up queries](#follow-up-queries)).
 - In `ttl_refresh` mode: refreshes cached records proactively, reconfirms an instance whose SRV record expired and asks for the records an instance is missing, but does not issue discovery queries.
 - In `observe` mode: passively accumulates records from overheard multicast traffic only. Nothing is transmitted, so it never reconfirms and sends no follow-up queries.
 
-`async_start` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running monitor is unaffected.
+`async_start` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running monitor is unaffected. These completions are posted by value: they run on the next drain even if the monitor is destroyed meanwhile. Unlike `async_observe` and `async_query`, `async_start` returns nothing.
 
 ### stop
 
@@ -89,7 +91,7 @@ Begins receiving mDNS multicast traffic and, depending on the configured [`monit
 void stop();
 ```
 
-Idempotent. Cancels all timers and the receive loop. Fires `on_done` with `std::error_code{}`. The destructor calls `stop()` automatically for RAII safety; a handler still pending at destruction is completed with `std::errc::operation_canceled` rather than dropped.
+Idempotent. Cancels all timers and the receive loop. Fires `on_done` with `std::error_code{}`. Destroying the monitor stops it too and posts a still-pending handler with `std::errc::operation_canceled` rather than dropping it (see above).
 
 **Thread-safety:** May be called from any thread. Internally posts teardown to the executor thread via a weak-pointer guard.
 
@@ -206,7 +208,7 @@ Hooks for deterministic unit tests (with `mdnspp::testing::test_clock` and `mock
 
 ### Error reporting
 
-Fire-and-forget send failures and fatal receive errors are reported through the `monitor_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site: `"receive"` (receive loop), `"query send"` (a PTR query, an instance query, whether explicit or a TTL refresh, a follow-up query, or one of their known-answer continuation packets). Without a handler, these errors are silently ignored.
+Fire-and-forget send failures are reported through the `monitor_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site: `"query send"` (a PTR query, an instance query, whether explicit or a TTL refresh, a follow-up query, or one of their known-answer continuation packets). Without a handler, these errors are silently ignored. A fatal receive error ends the monitor and arrives in `on_done` instead (see [async_start](#async_start)).
 
 ## Expiry and reconfirm
 
@@ -286,9 +288,9 @@ construct -> watch() -> async_start() -> [running] -> stop() -> [stopped]
 3. Call `async_start()` to begin the receive loop and automatic query scheduling.
 4. Call `stop()` (or let the destructor do it) when done.
 
-Destruction calls `stop()` for RAII safety.
+Destruction stops the monitor for RAII safety and posts a pending `on_done` with `std::errc::operation_canceled`.
 
-Any monitor callback may destroy the monitor, for example through `nic_group::stop()`: `on_found`, `on_updated`, `on_lost` and `on_error` of the `monitor_options`, and `on_expired`, `on_evicted` and `on_cache_flush` of the `cache_options`. The monitor does not touch itself after such a callback returns: the rest of that event batch is not delivered, the rest of the packet being cached is not cached, and no further packet of that send goes out. A destroying `on_error` ends the failed send's whole sequence, including the remaining packets of a split known-answer query.
+Any monitor callback may destroy the monitor, for example through `nic_group::stop()`: `on_found`, `on_updated`, `on_lost` and `on_error` of the `monitor_options`, and `on_expired`, `on_evicted` and `on_cache_flush` of the `cache_options`. The monitor does not touch itself after such a callback returns: the rest of that event batch is not delivered, the rest of the packet being cached is not cached, and no further packet of that send goes out. A destroying `on_error` ends the failed send's whole sequence, including the remaining packets of a split known-answer query. The `on_done` handler may destroy the monitor as well, including when a fatal receive error completes it.
 
 ## Supporting Types
 

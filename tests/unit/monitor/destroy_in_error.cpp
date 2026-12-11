@@ -153,17 +153,24 @@ TEST_CASE("a failed continuation send whose on_error destroys the monitor ends t
     CHECK(!h.mon);
 }
 
-TEST_CASE("a fatal receive error whose on_error destroys the monitor returns cleanly", "[monitor][destroy][error]")
+TEST_CASE("a fatal receive error whose completion destroys the monitor returns cleanly", "[monitor][destroy][error]")
 {
     std::vector<std::string> contexts;
+    std::error_code done;
     destroyable_monitor h;
     h.create(destroying_on_error(h, contexts, mdnspp::monitor_mode::observe));
     h.watch(http);
-    h.start();
+    h.mon->async_start([&h, &done](std::error_code ec)
+    {
+        done = ec;
+        h.mon.reset();
+    });
+    h.ex.drain_posted();
 
     h.mon->socket().inject_error(std::make_error_code(std::errc::operation_canceled));
     h.ex.drain_posted();
 
-    CHECK(contexts == std::vector<std::string>{"receive"});
+    CHECK(done == std::errc::operation_canceled);
+    CHECK(contexts.empty());
     CHECK(!h.mon);
 }

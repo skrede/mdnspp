@@ -45,18 +45,14 @@ public:
     {
         this->m_relay->detach();
         this->m_alive.reset();
-        stop();
-        // The posted stop() teardown is dropped by the expired alive guard;
-        // complete a still-pending handler instead of silently dropping it.
-        if(auto h = std::exchange(m_on_completion, nullptr); h)
-            h(std::make_error_code(std::errc::operation_canceled));
+        this->post_completion(std::exchange(m_on_completion, nullptr),
+                              std::make_error_code(std::errc::operation_canceled));
     }
 
     explicit basic_observer(executor_type ex, observer_options opts = {},
                             policy_socket_options_t<P> sock_opts = {},
                             mdns_options mdns_opts = {})
         : base(ex, std::move(sock_opts), std::move(mdns_opts))
-        , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
     {
         detail::throw_on_error(detail::validate_mdns_options(this->m_mdns_opts));
@@ -67,7 +63,6 @@ public:
                    policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
                    std::error_code &ec)
         : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
-        , m_on_error(std::move(opts.on_error))
         , m_on_record(std::move(opts.on_record))
     {
         if(!ec)
@@ -75,34 +70,23 @@ public:
         this->m_relay->attach([this] { stop(); });
     }
 
-    void async_observe(completion_handler on_done = {})
+    bool async_observe(completion_handler on_done = {})
     {
-        if(auto misuse = this->start_misuse(static_cast<bool>(this->m_loop)))
+        if(const std::error_code misuse = this->start_misuse(static_cast<bool>(this->m_loop)))
         {
-            if(on_done)
-                this->post_guarded([h = std::move(on_done), misuse]() mutable
-                {
-                    h(misuse);
-                });
-            return;
+            this->post_completion(std::move(on_done), misuse);
+            return false;
         }
-        if(on_done)
-            m_on_completion = std::move(on_done);
+        m_on_completion = std::move(on_done);
         do_observe();
+        return true;
     }
 
     // Stops the loop without destroying it: stop() may run inside the loop's own callback chain,
     // which the destructor is never reached from.
     void stop()
     {
-        base::stop([this]()
-        {
-            if(this->m_loop)
-                this->m_loop->stop();
-
-            if(auto h = std::exchange(m_on_completion, nullptr); h)
-                h(std::make_error_code(std::errc::operation_canceled));
-        });
+        base::stop([this]() { finish(std::make_error_code(std::errc::operation_canceled)); });
     }
 
 private:
@@ -116,13 +100,17 @@ private:
                 return true;
             },
             []() {},
-            [this](std::error_code ec)
-            {
-                if(m_on_error)
-                    m_on_error(ec, "receive");
-            });
+            [this](std::error_code ec) { this->fail(ec, [this](std::error_code e) { finish(e); }); });
 
         this->m_loop->start();
+    }
+
+    void finish(std::error_code ec)
+    {
+        if(this->m_loop)
+            this->m_loop->stop();
+        if(auto h = std::exchange(m_on_completion, nullptr); h)
+            h(ec);
     }
 
     void on_packet(const endpoint &sender, std::span<std::byte> data)
@@ -140,7 +128,6 @@ private:
             });
     }
 
-    error_handler m_on_error;
     record_callback m_on_record;
     completion_handler m_on_completion;
 };

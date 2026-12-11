@@ -42,6 +42,7 @@ SCENARIO("destruction with a pending observation completes the handler with oper
             basic_observer<mock_policy> obs{ex, ignore_records()};
             obs.async_observe(record_into(done));
         }
+        ex.drain_posted();
 
         THEN("the completion handler fired with operation_canceled")
         {

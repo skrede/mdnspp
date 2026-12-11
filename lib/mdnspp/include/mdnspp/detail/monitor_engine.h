@@ -80,25 +80,18 @@ protected:
                 return m_receiver.handle_packet(meta.sender, data);
             },
             [] {},
-            [this](std::error_code ec)
-            {
-                if(m_opts.on_error)
-                    m_opts.on_error(ec, "receive");
-            });
+            [this](std::error_code ec) { this->fail(ec, [this](std::error_code e) { teardown(e); }); });
         this->m_loop->start();
         m_querier.arm();
     }
 
-    void teardown()
+    void teardown(std::error_code ec)
     {
         m_querier.cancel();
         if(this->m_loop)
             this->m_loop->stop();
-        if(m_on_done)
-        {
-            auto cb = std::exchange(m_on_done, {});
-            cb(std::error_code{});
-        }
+        if(auto cb = std::exchange(m_on_done, {}); cb)
+            cb(ec);
     }
 
     void do_watch(std::string svc_type)

@@ -41,7 +41,7 @@ struct observer_options
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `on_record` | `record_callback` | `{}` (none) | Called once per parsed DNS record with the sender endpoint and record variant. |
-| `on_error` | `error_handler` | `{}` (none) | Called on fatal receive errors with the error code and a context string (e.g. `"receive"`). |
+| `on_error` | `error_handler` | `{}` (none) | Kept for compatibility; the observer does not call it. A fatal receive error completes the `async_observe` handler instead. |
 
 ### on_record
 
@@ -66,9 +66,9 @@ mdnspp::observer_options opts{
 
 ### on_error
 
-Called when the receive loop encounters a fatal error. The error code
-describes the failure; the string view names the failure site. Without a
-handler, these errors are silently ignored.
+Kept for compatibility; the observer does not call it. The observer sends
+nothing, and a fatal receive error ends the observation and completes the
+`async_observe` handler with that error (see [observer](observer.md)).
 
 **Default:** None.
 

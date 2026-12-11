@@ -71,22 +71,14 @@ public:
     {
         this->m_relay->detach();
         this->m_alive.reset();
-        stop();
-        // The posted stop() teardown is dropped by the expired alive guard;
-        // complete a still-pending handler instead of silently dropping it.
-        if(auto cb = std::exchange(this->m_on_done, {}); cb)
-            cb(std::make_error_code(std::errc::operation_canceled));
+        this->post_completion(std::exchange(this->m_on_done, {}), std::make_error_code(std::errc::operation_canceled));
     }
 
     void async_start(monitor_completion_handler on_done = {})
     {
-        if(auto misuse = this->start_misuse(static_cast<bool>(this->m_loop)))
+        if(const std::error_code misuse = this->start_misuse(static_cast<bool>(this->m_loop)))
         {
-            if(on_done)
-                this->post_guarded([h = std::move(on_done), misuse]() mutable
-                {
-                    h(misuse);
-                });
+            this->post_completion(std::move(on_done), misuse);
             return;
         }
         this->m_on_done = std::move(on_done);
@@ -95,10 +87,7 @@ public:
 
     void stop()
     {
-        base::stop([this]()
-        {
-            this->teardown();
-        });
+        base::stop([this]() { this->teardown({}); });
     }
 
     std::vector<resolved_service> services() const

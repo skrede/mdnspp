@@ -16,12 +16,15 @@ struct observe_initiation : peer_initiation<basic_observer<P>>
     void operator()(Handler handler) const
     {
         basic_observer<P> &obs = this->peer;
-        bind_cancellation(asio::get_associated_cancellation_slot(handler), obs.cancellation_relay());
+        asio::cancellation_slot slot = asio::get_associated_cancellation_slot(handler);
+        std::shared_ptr<stop_relay> relay = obs.cancellation_relay();
         auto work = asio::make_work_guard(handler);
-        obs.async_observe([h = std::move(handler), w = std::move(work)](std::error_code ec) mutable
+        auto complete = [h = std::move(handler), w = std::move(work)](std::error_code ec) mutable
         {
             mdnspp::dispatch_completion(std::move(h), std::move(w), ec);
-        });
+        };
+        if(obs.async_observe(std::move(complete)))
+            bind_cancellation(slot, std::move(relay));
     }
 };
 

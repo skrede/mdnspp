@@ -72,15 +72,19 @@ Same as the throwing constructor, but sets `ec` instead of throwing on failure. 
 ### async_observe
 
 ```cpp
-void async_observe(completion_handler on_done = {});
+bool async_observe(completion_handler on_done = {});
 ```
 
 Arms the internal receive loop and returns immediately. Incoming multicast packets are parsed and each record delivered to the `record_callback`.
 
+Returns `true` when the observation starts and `false` when it is rejected (a second call or a call after `stop()`); a rejected call still completes `on_done`, as described below. The asio adapter binds the handler's cancellation slot only to an observation that started, so cancelling a rejected call has no effect on the running one.
+
 Completion semantics:
 
-- The observation has no natural completion; `on_done` fires only when the observation ends — on `stop()` or destruction — with `std::errc::operation_canceled`.
-- `async_observe` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running observation is unaffected.
+- The observation has no natural completion; `on_done` fires when the observation ends: on `stop()` with `std::errc::operation_canceled`, or on a fatal receive error with that error.
+- **Fatal receive error** (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled` reported by the socket): the observer stops as `stop()` would and `on_done` fires once with that error. It is not reported through `on_error`. Whichever of `stop()` and a fatal error comes first decides the code.
+- **Destruction with a pending operation**: the destructor posts `on_done` with `std::errc::operation_canceled` to the executor; it runs on the next drain, never inside the destructor. An executor destroyed without running it destroys `on_done` uninvoked.
+- `async_observe` is one-shot: a second call completes the supplied handler with `std::errc::operation_in_progress`; a call after `stop()` completes it with `std::errc::invalid_argument`. The running observation is unaffected. These completions are posted by value: they run on the next drain even if the observer is destroyed meanwhile.
 
 ### stop
 
@@ -88,11 +92,11 @@ Completion semantics:
 void stop();
 ```
 
-Idempotent and callable from any thread (including from within the `record_callback`). Posts the teardown to the executor; the pending `on_done` fires with `std::errc::operation_canceled`. The destructor calls `stop()` automatically and completes a still-pending handler rather than dropping it. `stop()` only flags the stop and posts the teardown, so it is safe inside a callback; destroying the observer from inside its own callbacks is not.
+Idempotent and callable from any thread (including from within the `record_callback`). Posts the teardown to the executor; the pending `on_done` fires with `std::errc::operation_canceled`. Destroying the observer stops it too and posts a still-pending handler rather than dropping it (see above). `stop()` only flags the stop and posts the teardown, so it is safe inside a callback; destroying the observer from inside its own callbacks is not.
 
 ### Error reporting
 
-Fatal receive errors are reported through the `observer_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site (e.g. `"receive"`). Without a handler, these errors are silently ignored.
+A fatal receive error ends the observation and arrives in `on_done` (see above); without a handler it only stops the observer. The observer sends nothing, so it has no other failure to report: `observer_options::on_error` is kept for compatibility, but the observer does not call it.
 
 ### Accessors
 

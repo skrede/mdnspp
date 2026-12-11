@@ -457,7 +457,15 @@ Unit tests cover:
   completes canceled when the context runs after destruction and reports
   `broken_promise` when the context is destroyed unrun, and cancelling a
   rejected second query leaves the first running
-  (lifetime_querier_asio_test)
+  (lifetime_querier_asio_test); a destroyed observer posts its pending
+  completion, a rejected observe's completion still runs after the observer
+  is destroyed, and a fatal receive error completes the observation once
+  with the error, never through `on_error` (lifetime_observer_completion_test);
+  the same for the monitor's `on_done`, whose fatal receive error also
+  cancels the query scheduler (lifetime_monitor_completion_test); an
+  `asio::use_future` observation reports `broken_promise` when the context is
+  destroyed unrun, and cancelling a rejected second observe leaves the first
+  running (lifetime_observer_asio_test)
 - Cross-thread server stop/update races (tests/unit/asio_tsan/:
   asio_tsan_server_test, asio_tsan_updates_test; exercised under
   `-fsanitize=thread` in the CI `sanitize (tsan)` job)
@@ -473,7 +481,8 @@ default_nested_receive_test, wakeup_fd_test, default_context_construct_test,
 recv_ancillary_bounds_test and recv_ancillary_destination_test are not built
 on Windows, and recv_ancillary_windows_test is built on Windows only; the
 `asio_*` targets, lifetime_asio_relay_test, lifetime_asio_relay_threads_test,
-lifetime_querier_asio_test and receive_contract_asio_test require
+lifetime_querier_asio_test, lifetime_observer_asio_test and
+receive_contract_asio_test require
 `MDNSPP_ENABLE_ASIO_POLICY=ON`; the encrypt targets other than
 encrypt_policy_trait_test, and receive_contract_encrypted_test, require
 `MDNSPP_ENABLE_ENCRYPT=ON`.

@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_ASIO_ASIO_SOCKET_H
 #define HPP_GUARD_MDNSPP_ASIO_ASIO_SOCKET_H
 
+#include "mdnspp/asio/detail/asio_error.h"
 #include "mdnspp/asio/detail/asio_socket_setup.h"
 
 #include "mdnspp/policy.h"
@@ -109,6 +110,12 @@ public:
         m_token = std::make_shared<char>();
     }
 
+    void cancel_receive_for_test()
+    {
+        std::error_code ec;
+        m_socket.cancel(ec);
+    }
+
     asio::ip::udp::socket::native_handle_type native_handle() { return m_socket.native_handle(); }
 
     uint32_t interface_index() const noexcept { return m_interface_index; }
@@ -142,7 +149,7 @@ private:
     {
         if(ec)
         {
-            handler(ec, mdnspp::recv_metadata{}, std::span<std::byte>{});
+            handler(detail::from_asio(ec), mdnspp::recv_metadata{}, std::span<std::byte>{});
             return;
         }
         const detail::datagram_result result = read_datagram();

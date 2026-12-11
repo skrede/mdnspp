@@ -91,6 +91,12 @@ The library uses generic `std::errc` values for lifecycle conditions and
 | Permanent probe conflict | `mdns_error::probe_conflict` | Server `on_ready`; `on_done` then fires with `std::error_code{}` after teardown. |
 | Probe of the service does not fit in one packet | `mdns_error::probe_too_large` | Server constructors (thrown or set on `ec`); `update_service_info()` refused through `on_error` (`"update_service_info"`); server `on_ready` when the probe grows past the limit while starting, or `on_error` (`"probe send"`) when the server was already live; `on_done` then fires with `std::error_code{}` after teardown. |
 
+The asio socket's receive errors and the asio timer's ended waits are standard
+codes as well: asio's abort arrives as `std::errc::operation_canceled`, a bad
+descriptor as `std::errc::bad_file_descriptor`, and any other asio system error
+as a `std::system_category()` code with the native error value. Compare them
+with `std::errc`, not with `asio::error` enumerators.
+
 ## Where errors surface
 
 1. **Constructors.** Socket construction failures and invalid options

@@ -73,9 +73,9 @@ move_only_function<void(std::error_code, const recv_metadata &, std::span<std::b
 On error the metadata is empty and the data span is empty. `timer_like`
 requires `expires_after`, `async_wait`, and `cancel`; `expires_after()` on a
 pending wait, `cancel()` and destroying the timer complete that wait once with
-an error equal to `operation_canceled` (asio: `operation_aborted`), posted
-through the executor, never inline and never dropped; every wait handler tests
-the error first. The contract is stated in full in
+an error equal to `operation_canceled`, posted through the executor (the asio
+timer translates asio's abort to the generic `operation_canceled` code), never
+inline and never dropped; every wait handler tests the error first. The contract is stated in full in
 [Custom Policies](custom-policies.md#timer_like-concept). All handlers fire
 on the policy executor; the library never locks around handler invocation
 and relies on executor serialization.

@@ -1,6 +1,8 @@
 #ifndef HPP_GUARD_MDNSPP_ASIO_ASIO_TIMER_H
 #define HPP_GUARD_MDNSPP_ASIO_ASIO_TIMER_H
 
+#include "mdnspp/asio/detail/asio_error.h"
+
 #include "mdnspp/policy.h"
 
 #include "mdnspp/detail/compat.h"
@@ -32,7 +34,10 @@ public:
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
     {
-        m_timer.async_wait(std::move(handler));
+        m_timer.async_wait([handler = std::move(handler)](std::error_code ec) mutable
+        {
+            handler(detail::from_asio(ec));
+        });
     }
 
     void cancel()

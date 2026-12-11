@@ -156,6 +156,13 @@ socket must honor:
   handler invocation and relies on executor serialization.
 - `close()` and `async_receive()` are confined to the executor; no cross-thread
   `close()` guarantee is made.
+- A receive error equal to `std::errc::operation_canceled` or
+  `std::errc::bad_file_descriptor` is fatal: the peer stops and completes with
+  it. Every other receive error is transient and the loop re-arms. A custom
+  socket therefore reports codes that compare with `std::errc`; the asio socket
+  translates asio's codes (its abort to `operation_canceled`, a bad descriptor
+  to `bad_file_descriptor`, other system errors to `std::system_category()`
+  codes with the native value).
 
 The library calls only the `std::error_code&` overload of `send` and reports its
 failures through the peers' `on_error` handlers. The default, asio and encrypted
@@ -183,9 +190,10 @@ never inline (before `expires_after` or `cancel` returns) and never dropped.
 Destroying a timer with a pending wait posts the same completion; an executor
 destroyed before it runs that work destroys the handler uninvoked. A timer
 never completes an ended wait with success. Every shipped timer (default, asio,
-inproc and mock) posts the aborted completion through its executor
-(`asio_timer` as `asio::error::operation_aborted`, which compares equal to
-`std::errc::operation_canceled`), and a custom timer must do the same.
+inproc and mock) posts the aborted completion through its executor with the
+generic code `std::make_error_code(std::errc::operation_canceled)`; `asio_timer`
+translates asio's abort to that code, whatever asio release it is built with.
+A custom timer must post a code equal to `std::errc::operation_canceled`.
 
 Because the completion runs later, its handler may re-arm or destroy the timer,
 and it may run after the wait's owner re-armed the timer or was destroyed.

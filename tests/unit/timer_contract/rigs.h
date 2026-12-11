@@ -30,7 +30,7 @@ inline constexpr std::chrono::milliseconds long_wait{1000};
 
 inline bool once_aborted(const completions &seen)
 {
-    return seen.size() == 1 && seen.front() == std::errc::operation_canceled;
+    return seen.size() == 1 && seen.front() == std::make_error_code(std::errc::operation_canceled);
 }
 
 inline bool once_succeeded(const completions &seen)

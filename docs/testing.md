@@ -444,8 +444,11 @@ Unit tests cover:
   response delay pending is not touched by the delay timer's completion
   (timer_contract_server_delay_destroy_test)
 - asio backend: IPv6 interface binding (asio_ipv6_interface_test), peer
-  destruction with a pending receive (asio_peer_destroy_test), and completion
-  tokens (tests/unit/asio_token/: asio_token_*_test)
+  destruction with a pending receive (asio_peer_destroy_test), completion
+  tokens (tests/unit/asio_token/: asio_token_*_test), and the translation of
+  asio's receive and timer codes to standard codes, with an asio-aborted
+  receive completing the socket handler, an observer and a querier with
+  `operation_canceled` (asio_receive_fatal_test)
 - Peer lifetime (tests/unit/lifetime/): an asio cancellation emitted after the
   querier, observer, discovery (discover and browse) or server (start and run)
   was destroyed does nothing, one emitted before stops the peer, and a signal
@@ -545,6 +548,8 @@ performance claims, and they carry no absolute value.
 - `service_discovery::browse_reads_for_test()` counts the records the browse's
   span lookup examines (a record added, the records a find returns, one for a
   keyed question) and the instances its address changes re-plan.
+- `asio_socket::cancel_receive_for_test()` cancels the socket's pending receive
+  without closing it, so asio delivers its abort to the live receive handler.
 
 Every `*_for_test` accessor of the monitor, the discovery and the querier reads
 state the executor's thread writes: the counters, the timers, the follow-up,

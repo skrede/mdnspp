@@ -77,7 +77,7 @@ The library uses generic `std::errc` values for lifecycle conditions and
 
 | Condition | Error code | Where |
 |-----------|------------|-------|
-| Natural completion | `std::error_code{}` (falsy) | Querier/discovery at the silence timeout; server `on_ready` when live; server and monitor `on_done` after teardown (stopping is their natural completion). |
+| Natural completion | `std::error_code{}` (falsy) | Querier/discovery at the silence timeout; server `on_ready` when live; server and monitor `on_done` after `stop()` (completion with `std::error_code{}` once teardown has run: a stop, not a natural completion). |
 | Cancelled by `stop()` or destruction | `std::errc::operation_canceled` | Observer `on_done`; monitor `on_done` on destruction; querier/discovery handlers (with the partial results accumulated so far); server `on_ready` when stopped before live, and server `on_ready` (when pending) and `on_done` on destruction. Pending handlers are never silently dropped while the executor runs; a destroyed peer posts its completion, which an executor destroyed undrained destroys uninvoked. |
 | Fatal receive error | the socket's code (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled`) | Every peer, never through `on_error`: querier and discovery handlers, with the payload collected so far (records, aggregated services or types); observer and monitor `on_done`; server `on_ready` (while probing or announcing) and then `on_done`, after the goodbye a `stop()` would send. The peer is stopped. |
 | One-shot misuse: second start while running or after natural completion | `std::errc::operation_in_progress` | Every `async_*` initiating function; the running operation is unaffected. |
@@ -91,11 +91,20 @@ The library uses generic `std::errc` values for lifecycle conditions and
 | Permanent probe conflict | `mdns_error::probe_conflict` | Server `on_ready`; `on_done` then fires with `std::error_code{}` after teardown. |
 | Probe of the service does not fit in one packet | `mdns_error::probe_too_large` | Server constructors (thrown or set on `ec`); `update_service_info()` refused through `on_error` (`"update_service_info"`); server `on_ready` when the probe grows past the limit while starting, or `on_error` (`"probe send"`) when the server was already live; `on_done` then fires with `std::error_code{}` after teardown. |
 
-The asio socket's receive errors and the asio timer's ended waits are standard
-codes as well: asio's abort arrives as `std::errc::operation_canceled`, a bad
-descriptor as `std::errc::bad_file_descriptor`, and any other asio system error
-as a `std::system_category()` code with the native error value. Compare them
-with `std::errc`, not with `asio::error` enumerators.
+The asio socket's receive, send and construction errors and the asio timer's
+ended waits are standard codes as well: asio's abort arrives as
+`std::errc::operation_canceled`, a bad descriptor (a send after `close()`) as
+`std::errc::bad_file_descriptor` in `std::generic_category()`, and any other
+asio system error as a `std::system_category()` code with the native error
+value. The throwing send and the throwing constructors throw the same codes
+inside `std::system_error`. Compare them with `std::errc`, not with
+`asio::error` enumerators.
+
+A peer's socket must never be closed outside the library: not the native
+handle of an `asio_socket` or a `default_socket`, and not the inner socket of
+the encrypted socket. A close under a pending receive may never be reported
+(on Linux with epoll the pending wait does not complete), so the peer never
+completes its operation. Call `stop()`, or destroy the peer, to end it.
 
 ## Where errors surface
 

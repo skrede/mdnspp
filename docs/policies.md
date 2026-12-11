@@ -63,7 +63,11 @@ concept policy_like = requires
 ```
 
 `socket_like` requires `async_receive`, both `send` overloads (throwing and
-`std::error_code&`), and `close`. The `async_receive` handler is invoked with
+`std::error_code&`), and `close`. A peer owns its socket: never close it from
+outside the library (the native handle of `asio_socket` or `default_socket`,
+or the inner socket of the encrypted socket). A close under a pending receive
+may never be reported on Linux with epoll, so the peer never completes; call
+`stop()`, or destroy the peer, instead. The `async_receive` handler is invoked with
 the error code first (asio convention):
 
 ```cpp

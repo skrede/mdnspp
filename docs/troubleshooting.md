@@ -229,6 +229,16 @@ service is reachable only between attempts. Find the sender with a packet captur
 network where members are known, the encrypted policy with `accept_cleartext` left `false` drops records from
 unauthenticated senders before they reach the conflict check.
 
+## A peer never completes after its socket was closed
+
+A peer whose socket was closed from outside the library never completes its
+pending operation and its handler never runs. The socket is the library's: the
+native handle of `asio_socket` or `default_socket`, and the inner socket of the
+encrypted socket, must never be closed by application code. A close under a
+pending receive is not reported on Linux with epoll, so no error reaches the
+peer. End the operation with `stop()`, or destroy the peer, which posts the
+pending completion with `std::errc::operation_canceled`.
+
 ## Where errors surface
 
 mdnspp reports errors through four channels; knowing which one fires saves

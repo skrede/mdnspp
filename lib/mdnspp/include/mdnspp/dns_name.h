@@ -108,7 +108,10 @@ public:
     {
         return std::lexicographical_compare_three_way(
             m_name.begin(), m_name.end(), other.m_name.begin(), other.m_name.end(),
-            [](char a, char b) { return ascii_fold(a) <=> ascii_fold(b); });
+            [](char a, char b)
+            {
+                return static_cast<uint8_t>(ascii_fold(a)) <=> static_cast<uint8_t>(ascii_fold(b));
+            });
     }
 
 private:

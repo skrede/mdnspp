@@ -449,6 +449,11 @@ Unit tests cover:
   asio's receive and timer codes to standard codes, with an asio-aborted
   receive completing the socket handler, an observer and a querier with
   `operation_canceled` (asio_receive_fatal_test)
+- asio socket send and construction errors: a send after `close()` reports
+  `bad_file_descriptor` in the generic category, a send to an IPv6 destination
+  from an IPv4 socket and a construction on a port held by another socket
+  report system category codes (`address_in_use` for the construction), and
+  the throwing overloads throw the same codes (asio_socket_errors_test)
 - Peer lifetime (tests/unit/lifetime/): an asio cancellation emitted after the
   querier, observer, discovery (discover and browse) or server (start and run)
   was destroyed does nothing, one emitted before stops the peer, and a signal

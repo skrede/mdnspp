@@ -73,6 +73,23 @@ void check_unordered_map_lookup()
     }
 }
 
+void check_lexicographic_order()
+{
+    GIVEN("two distinct names in lexicographic order")
+    {
+        dns_name a("a.local.");
+        dns_name b("b.local.");
+        THEN("a < b")
+        {
+            REQUIRE(a < b);
+        }
+        THEN("b > a")
+        {
+            REQUIRE(b > a);
+        }
+    }
+}
+
 }
 
 SCENARIO("dns_name equality is ASCII-case-insensitive (RFC 6762 section 16)", "[dns_name][comparison]")
@@ -103,19 +120,7 @@ SCENARIO("dns_name equality is ASCII-case-insensitive (RFC 6762 section 16)", "[
 
 SCENARIO("dns_name supports three-way comparison via operator<=>", "[dns_name][comparison]")
 {
-    GIVEN("two distinct names in lexicographic order")
-    {
-        dns_name a("a.local.");
-        dns_name b("b.local.");
-        THEN("a < b")
-        {
-            REQUIRE(a < b);
-        }
-        THEN("b > a")
-        {
-            REQUIRE(b > a);
-        }
-    }
+    check_lexicographic_order();
 
     GIVEN("two equal names")
     {
@@ -124,6 +129,16 @@ SCENARIO("dns_name supports three-way comparison via operator<=>", "[dns_name][c
         THEN("a <=> b is equivalent")
         {
             REQUIRE((a <=> b) == std::weak_ordering::equivalent);
+        }
+    }
+
+    GIVEN("a name with an octet above 0x7F and a name with an ASCII letter in that position")
+    {
+        dns_name high("\xc3\xa9.local.");
+        dns_name ascii("z.local.");
+        THEN("the name with the high octet orders after the ASCII one as an unsigned value")
+        {
+            REQUIRE((high <=> ascii) == std::weak_ordering::greater);
         }
     }
 }
@@ -173,12 +188,11 @@ SCENARIO("dns_name streams its normalized value via operator<<", "[dns_name][ope
 
     GIVEN("a default-constructed (empty) dns_name")
     {
-        dns_name n;
         WHEN("streamed to an ostream")
         {
             THEN("the output is an empty string")
             {
-                REQUIRE(stream_str(n).empty());
+                REQUIRE(stream_str(dns_name{}).empty());
             }
         }
     }

@@ -96,6 +96,8 @@ public:
         if(ec)
             return;
         m_socket.send_to(asio::buffer(data.data(), data.size()), ep, 0, ec);
+        if(ec)
+            ec = detail::from_asio(ec);
     }
 
     // Invalidates the token so a completion asio already queued is dropped.
@@ -139,6 +141,8 @@ private:
     void configure(const socket_options &opts, std::error_code &ec)
     {
         m_interface_index = detail::configure(m_socket, opts, ec);
+        if(ec)
+            ec = detail::from_asio(ec);
 #ifdef _WIN32
         if(!ec)
             m_fn_wsarecvmsg = detail::load_wsarecvmsg(m_socket.native_handle());

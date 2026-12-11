@@ -83,11 +83,11 @@ These rules apply to every callback and completion handler in the library:
 - **No silent drops.** `stop()` and destruction complete pending completion
   handlers with `std::errc::operation_canceled` (the querier and discovery
   variants additionally deliver the partial results accumulated so far; the
-  monitor's `on_done` completes with `std::error_code{}` on `stop()`, which
-  is its natural completion). A destroyed peer posts its pending completion
-  to the executor (the server posts `on_ready`, when still pending, and then
-  `on_done`): it runs on the next drain, never inside the destructor, or is
-  destroyed uninvoked together with an executor that never runs it (an
+  monitor's `on_done` completes with `std::error_code{}` after `stop()`, a
+  stop rather than a natural completion). A destroyed peer posts its pending
+  completion to the executor (the server posts `on_ready`, when still pending,
+  and then `on_done`): it runs on the next drain, never inside the destructor,
+  or is destroyed uninvoked together with an executor that never runs it (an
   `asio::use_future` future then reports `std::future_errc::broken_promise`).
   A handler passed to an `async_*` initiating function therefore fires at
   most once, and exactly once while its executor runs.

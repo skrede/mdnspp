@@ -62,6 +62,7 @@ TEST_CASE("mock_timer cancel delivers operation_canceled", "[concept][conformanc
     timer.async_wait([&](std::error_code ec) { received = ec; });
     timer.cancel();
     REQUIRE_FALSE(timer.has_pending());
+    ex.drain_posted();
     REQUIRE(received == std::make_error_code(std::errc::operation_canceled));
     REQUIRE(timer.cancel_count() == 1);
 }
@@ -75,6 +76,7 @@ TEST_CASE("mock_timer expires_after delivers operation_canceled", "[concept][con
     REQUIRE(timer.has_pending());
     timer.expires_after(std::chrono::milliseconds{100});
     REQUIRE_FALSE(timer.has_pending());
+    ex.drain_posted();
     REQUIRE(received == std::make_error_code(std::errc::operation_canceled));
     REQUIRE(timer.cancel_count() == 1);
 }

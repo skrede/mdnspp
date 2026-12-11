@@ -1,6 +1,8 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_NIC_GROUP_RETIREMENT_H
 #define HPP_GUARD_MDNSPP_DETAIL_NIC_GROUP_RETIREMENT_H
 
+#include "mdnspp/detail/compat.h"
+
 #include "mdnspp/policy.h"
 #include "mdnspp/basic_service_server.h"
 
@@ -53,14 +55,14 @@ public:
     void retire(server_ptr server)
     {
         server->stop();
-        finish_notice notice{std::weak_ptr<bool>(m_alive), server->m_executor, *this};
+        move_only_function<void()> notify = finish_notice{std::weak_ptr<bool>(m_alive), server->m_executor, *this};
         {
             std::lock_guard lock(m_mutex);
             m_servers.push_back(std::move(server));
-            if(m_servers.back()->m_lifecycle.when_finished(notice))
+            if(m_servers.back()->m_lifecycle.when_finished(notify))
                 return;
         }
-        notice();
+        notify();
     }
 
 private:

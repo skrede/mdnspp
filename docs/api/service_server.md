@@ -113,10 +113,10 @@ The sibling constructor above, reporting through `ec` like the non-throwing cons
 ### async_start
 
 ```cpp
-void async_start(completion_handler on_ready = {}, completion_handler on_done = {});
+bool async_start(completion_handler on_ready = {}, completion_handler on_done = {});
 ```
 
-Begins the probe -> announce -> live sequence and returns immediately.
+Begins the probe -> announce -> live sequence and returns immediately. Returns `true` when the server starts and `false` when the call is rejected (a second call or a call after `stop()`); a rejected call still completes `on_ready`, as described below. The asio adapters (`async_start`, `async_run`) bind the handler's cancellation slot only to a call that started, so cancelling a rejected call has no effect on the running server.
 
 - **Probing:** sends 3 probe queries at 250 ms intervals (with a random 0--250 ms initial delay per RFC 6762 section 8.1), probing both the service instance name and the hostname. If a conflicting response is detected, `service_options::on_conflict` is called with the contested name and whether it is the instance or the hostname.
 - **Announcing:** sends `announce_count` unsolicited announcements; the wait after the first is `announce_interval` and each later wait grows by `announce_growth_factor` (doubling by default, RFC 6762 section 8.3), so four announcements with the defaults go out at 0 s, 1 s, 3 s and 7 s. Probing has verified the names, so the server answers queries while it announces, the same way as once it is live, unless `service_options::respond_while_announcing` is `false` (RFC 6762 section 8.3 does not say whether a responder answers while announcing). An `update_service_info()` while announcing sends the new records at once and starts the round over.
@@ -126,8 +126,9 @@ Completion semantics:
 
 - `on_ready` fires once with the startup outcome: `std::error_code{}` when the server reaches the live state; `mdns_error::probe_conflict` when conflict resolution fails permanently (the `on_conflict` callback returned `std::nullopt` or was not set); `mdns_error::invalid_name` when the service names cannot be encoded; `mdns_error::probe_too_large` when the probe grew past `max_probe_payload` (8952 bytes of DNS payload by default) after construction (addresses resolved at start, a group rename, or a name returned by `on_conflict`), in which case the probe is not sent; `std::errc::operation_canceled` when `stop()` is called before the server is live. An `update_service_info()` while announcing starts the round over, so `on_ready` follows the last announcement of that fresh round. A server that was already live and is stopped because its re-probe grew past the limit reports `mdns_error::probe_too_large` through `on_error` with the context `"probe send"` instead, since `on_ready` has already fired; `on_done` follows as on every stop.
 - `on_done` ALWAYS fires with `std::error_code{}` after teardown completes — both on `stop()` and on the permanent-probe-failure path. A program waiting for `on_done` therefore never hangs after a conflict dead-end.
+- **Destruction with pending handlers**: the destructor posts `on_ready` (when not yet completed) and then `on_done` with `std::errc::operation_canceled` to the executor; they run on the next drain, never inside the destructor. An executor destroyed without running them destroys them uninvoked. A destroyed server sends no goodbye.
 
-`async_start` is one-shot: a second call completes `on_ready` with `std::errc::operation_in_progress`; a call after `stop()` completes `on_ready` with `std::errc::invalid_argument`. Misuse is detected through atomic flags only, so a misusing call is safe from any thread. The misuse completion is posted to the executor, never invoked inline on the caller thread. The running sequence is unaffected.
+`async_start` is one-shot: a second call completes `on_ready` with `std::errc::operation_in_progress`; a call after `stop()` completes `on_ready` with `std::errc::invalid_argument`. Misuse is detected through atomic flags only, so a misusing call is safe from any thread. The misuse completion is posted to the executor by value, never invoked inline on the caller thread: it runs on the next drain even if the server is destroyed meanwhile. The running sequence is unaffected.
 
 ### stop
 
@@ -135,7 +136,7 @@ Completion semantics:
 void stop();
 ```
 
-Idempotent and callable from any thread. Posts the teardown to the executor, so all state mutations -- including building the goodbye packet (when `service_options::send_goodbye` is `true`) and sending it -- happen on the executor thread. The goodbye is built from the records of the server's last announcement and sends them at TTL 0 (RFC 6762 section 10.1); a server stopped during its first probing sends none, and a server re-probing after a live conflict or a renaming update withdraws the records it announced before. Consequently a goodbye goes out only if the executor runs after `stop()`. If the server is still probing or announcing, `on_ready` fires with `std::errc::operation_canceled`; `on_done` then fires with `std::error_code{}` after teardown. The destructor calls `stop()` automatically for RAII safety and completes still-pending handlers with `std::errc::operation_canceled` rather than dropping them.
+Idempotent and callable from any thread. Posts the teardown to the executor, so all state mutations -- including building the goodbye packet (when `service_options::send_goodbye` is `true`) and sending it -- happen on the executor thread. The goodbye is built from the records of the server's last announcement and sends them at TTL 0 (RFC 6762 section 10.1); a server stopped during its first probing sends none, and a server re-probing after a live conflict or a renaming update withdraws the records it announced before. Consequently a goodbye goes out only if the executor runs after `stop()`. If the server is still probing or announcing, `on_ready` fires with `std::errc::operation_canceled`; `on_done` then fires with `std::error_code{}` after teardown. The destructor does not run the teardown; it posts still-pending handlers with `std::errc::operation_canceled` rather than dropping them (see `async_start`).
 
 ### update_service_info
 
@@ -266,7 +267,7 @@ A conflict during probing invokes `service_options::on_conflict`. A conflict see
 
 - All callbacks (`on_ready`, `on_done`, `on_conflict`, `on_query`, `on_tc_continuation`, `on_error`) fire on the executor.
 - A callback may call `stop()`; it must NOT destroy the server from within itself.
-- `stop()` and destruction complete a pending `on_ready` with `std::errc::operation_canceled` (when not yet live) and always complete `on_done` — pending handlers are never silently dropped.
+- `stop()` and destruction complete a pending `on_ready` with `std::errc::operation_canceled` (when not yet live) and always complete `on_done` — pending handlers are never silently dropped. Destruction posts them through the executor, so they run after the destructor returned.
 
 ## Supporting Types
 

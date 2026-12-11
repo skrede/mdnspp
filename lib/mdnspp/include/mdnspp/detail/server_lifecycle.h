@@ -54,14 +54,24 @@ public:
     {
         if(auto h = std::exchange(m_on_completion, nullptr); h)
             h(ec);
-        move_only_function<void()> notify;
+        finish();
+    }
+
+    // Finishes at once, so a retirement waiting on this lifecycle proceeds before the returned completions run.
+    move_only_function<void()> take_pending(std::error_code ec)
+    {
+        auto ready = std::exchange(m_on_ready, nullptr);
+        auto done = std::exchange(m_on_completion, nullptr);
+        finish();
+        if(!ready && !done)
+            return {};
+        return [ready = std::move(ready), done = std::move(done), ec]() mutable
         {
-            std::lock_guard lock(m_mutex);
-            notify = std::exchange(m_finished_cb, nullptr);
-            m_finished = true;
-        }
-        if(notify)
-            notify();
+            if(ready)
+                ready(ec);
+            if(done)
+                done(ec);
+        };
     }
 
     // The retirement destroys a server once finished() reads true under this lock, so the notification runs from a
@@ -72,20 +82,15 @@ public:
         return m_finished;
     }
 
-    // Refuses the notification once finished, so a caller holding a lock runs it after releasing that lock.
-    bool when_finished(move_only_function<void()> notify)
+    // Moves from the notification only when it stores it: once finished the caller keeps it and, if it holds a lock,
+    // runs it after releasing that lock.
+    bool when_finished(move_only_function<void()> &notify)
     {
         std::lock_guard lock(m_mutex);
         if(m_finished)
             return false;
         m_finished_cb = std::move(notify);
         return true;
-    }
-
-    void cancel()
-    {
-        complete_ready(std::make_error_code(std::errc::operation_canceled));
-        complete_done(std::make_error_code(std::errc::operation_canceled));
     }
 
 private:
@@ -95,6 +100,18 @@ private:
     mutable std::mutex m_mutex;
     std::atomic<bool> m_started;
     bool m_finished;
+
+    void finish()
+    {
+        move_only_function<void()> notify;
+        {
+            std::lock_guard lock(m_mutex);
+            notify = std::exchange(m_finished_cb, nullptr);
+            m_finished = true;
+        }
+        if(notify)
+            notify();
+    }
 };
 
 }

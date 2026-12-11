@@ -21,12 +21,15 @@ struct start_initiation : peer_initiation<basic_service_server<P>>
     void operator()(Handler handler) const
     {
         basic_service_server<P> &srv = this->peer;
-        bind_cancellation(asio::get_associated_cancellation_slot(handler), srv.cancellation_relay());
+        asio::cancellation_slot slot = asio::get_associated_cancellation_slot(handler);
+        std::shared_ptr<stop_relay> relay = srv.cancellation_relay();
         auto work = asio::make_work_guard(handler);
-        srv.async_start([h = std::move(handler), w = std::move(work)](std::error_code ec) mutable
+        auto complete = [h = std::move(handler), w = std::move(work)](std::error_code ec) mutable
         {
             mdnspp::dispatch_completion(std::move(h), std::move(w), ec);
-        });
+        };
+        if(srv.async_start(std::move(complete)))
+            bind_cancellation(slot, std::move(relay));
     }
 };
 
@@ -69,19 +72,14 @@ struct run_initiation : peer_initiation<basic_service_server<P>>
     void operator()(Handler handler) const
     {
         basic_service_server<P> &srv = this->peer;
-        bind_cancellation(asio::get_associated_cancellation_slot(handler), srv.cancellation_relay());
+        asio::cancellation_slot slot = asio::get_associated_cancellation_slot(handler);
+        std::shared_ptr<stop_relay> relay = srv.cancellation_relay();
         auto work = asio::make_work_guard(handler);
         auto state = std::make_shared<run_state<Handler, decltype(work)>>(
             std::move(handler), std::move(work));
-        srv.async_start(
-            [state](std::error_code ec)
-            {
-                state->ready(ec);
-            },
-            [state](std::error_code ec)
-            {
-                state->complete(ec);
-            });
+        if(srv.async_start([state](std::error_code ec) { state->ready(ec); },
+                           [state](std::error_code ec) { state->complete(ec); }))
+            bind_cancellation(slot, std::move(relay));
     }
 };
 

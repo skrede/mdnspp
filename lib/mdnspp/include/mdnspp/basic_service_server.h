@@ -56,8 +56,7 @@ public:
     basic_service_server &operator=(basic_service_server &&) = delete;
 
     // The membership leaves before the guard resets: leaving waits for an in-flight rename handler, so none can copy
-    // the alive guard afterwards. The teardown stop() posts is dropped by the expired guard, so pending handlers
-    // complete here.
+    // the alive guard afterwards.
     ~basic_service_server()
     {
         this->m_relay->detach();
@@ -65,8 +64,7 @@ public:
         this->m_alive.reset();
         if(this->m_loop)
             this->m_loop->stop();
-        stop();
-        this->m_lifecycle.cancel();
+        this->post_completion(this->m_lifecycle.take_pending(std::make_error_code(std::errc::operation_canceled)));
     }
 
     explicit basic_service_server(executor_type ex, service_info info,
@@ -104,18 +102,15 @@ public:
         this->m_relay->attach([this] { stop(); });
     }
 
-    void async_start(completion_handler on_ready = {}, completion_handler on_done = {})
+    bool async_start(completion_handler on_ready = {}, completion_handler on_done = {})
     {
         if(auto misuse = this->m_lifecycle.claim_start(this->m_stopped))
         {
-            if(on_ready)
-                this->post_guarded([h = std::move(on_ready), misuse]() mutable
-                {
-                    h(misuse);
-                });
-            return;
+            this->post_completion(std::move(on_ready), misuse);
+            return false;
         }
         this->start(std::move(on_ready), std::move(on_done));
+        return true;
     }
 
     // service_info is written on the executor (updates, conflict renames), so the goodbye is built there.

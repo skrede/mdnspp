@@ -20,22 +20,34 @@ void destroy_after_stop(mock_executor &ex, completion &ready, completion &done)
     ex.drain_posted();
 }
 
+void posted_sections(const completion &ready, const completion &done)
+{
+    THEN("nothing completes inside the destructor")
+    {
+        REQUIRE(ready.calls == 0);
+        REQUIRE(done.calls == 0);
+    }
+}
+
 void canceled_once_sections(mock_executor &ex, const completion &ready, const completion &done)
 {
-    THEN("on_ready fired exactly once with operation_canceled")
+    THEN("on_ready fires exactly once with operation_canceled on the next drain")
     {
+        ex.drain_posted();
         REQUIRE(ready.calls == 1);
         REQUIRE(ready.ec == std::errc::operation_canceled);
     }
 
-    THEN("on_done fired exactly once with operation_canceled")
+    THEN("on_done fires exactly once with operation_canceled on the next drain")
     {
+        ex.drain_posted();
         REQUIRE(done.calls == 1);
         REQUIRE(done.ec == std::errc::operation_canceled);
     }
 
-    THEN("draining the dropped teardown does not complete them again")
+    THEN("a second drain does not complete them again")
     {
+        ex.drain_posted();
         REQUIRE_NOTHROW(ex.drain_posted());
         REQUIRE(ready.calls == 1);
         REQUIRE(done.calls == 1);
@@ -67,6 +79,7 @@ SCENARIO("destruction completes pending handlers exactly once with operation_can
         WHEN("a server is destroyed while async_start is still pending")
         {
             destroy_while_pending(ex, ready, done);
+            posted_sections(ready, done);
             canceled_once_sections(ex, ready, done);
         }
 

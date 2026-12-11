@@ -90,12 +90,13 @@ TEST_CASE("a lifecycle notifies once it finished, after its completion handler r
     int32_t notified = 0;
     bool notified_in_handler = true;
     bool finished_in_notice = false;
-    lifecycle.arm({}, [&](std::error_code) { notified_in_handler = notified > 0; });
-    lifecycle.when_finished([&]
+    move_only_function<void()> notify = [&]
     {
         ++notified;
         finished_in_notice = lifecycle.finished();
-    });
+    };
+    lifecycle.arm({}, [&](std::error_code) { notified_in_handler = notified > 0; });
+    lifecycle.when_finished(notify);
 
     lifecycle.complete_done({});
     lifecycle.complete_done({});
@@ -109,9 +110,10 @@ TEST_CASE("a lifecycle that already finished refuses a notification", "[nic_grou
 {
     detail::server_lifecycle lifecycle;
     int32_t notified = 0;
+    move_only_function<void()> notify = [&] { ++notified; };
     lifecycle.complete_done({});
 
-    const bool stored = lifecycle.when_finished([&] { ++notified; });
+    const bool stored = lifecycle.when_finished(notify);
 
     CHECK_FALSE(stored);
     CHECK(notified == 0);
@@ -124,9 +126,38 @@ TEST_CASE("a notification registered while the lifecycle completes on another th
     {
         detail::server_lifecycle lifecycle;
         int32_t notified = 0;
+        move_only_function<void()> notify = [&notified] { ++notified; };
         std::thread completer{[&lifecycle] { lifecycle.complete_done({}); }};
-        const bool stored = lifecycle.when_finished([&notified] { ++notified; });
+        const bool stored = lifecycle.when_finished(notify);
         completer.join();
         CHECK(notified == (stored ? 1 : 0));
     }
+}
+
+TEST_CASE("a refused notification stays with the caller", "[nic_group][retirement]")
+{
+    detail::server_lifecycle lifecycle;
+    int32_t notified = 0;
+    move_only_function<void()> notify = [&notified] { ++notified; };
+    lifecycle.complete_done({});
+
+    REQUIRE_FALSE(lifecycle.when_finished(notify));
+    REQUIRE(notify);
+    notify();
+
+    CHECK(notified == 1);
+}
+
+TEST_CASE("a stored notification runs once when the lifecycle finishes", "[nic_group][retirement]")
+{
+    detail::server_lifecycle lifecycle;
+    int32_t notified = 0;
+    move_only_function<void()> notify = [&notified] { ++notified; };
+
+    REQUIRE(lifecycle.when_finished(notify));
+    CHECK(notified == 0);
+    lifecycle.complete_done({});
+    lifecycle.complete_done({});
+
+    CHECK(notified == 1);
 }

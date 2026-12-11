@@ -76,11 +76,11 @@ non-copyable, non-movable, and one-shot: construct a peer, run exactly one
 asynchronous operation on it, and construct a new peer for the next
 operation. A peer must outlive its operation; destroying a peer with a
 pending handler completes that handler with
-`std::errc::operation_canceled`. A destroyed querier, observer or discovery
-posts that completion to its `io_context`, so it runs on a later `run()` or `poll()`;
-destroying the `io_context` without running it destroys the handler
-uninvoked, and an `asio::use_future` future then throws `std::future_error`
-with `std::future_errc::broken_promise`.
+`std::errc::operation_canceled`. A destroyed peer posts that completion to
+its `io_context`, so it runs on a later `run()` or `poll()`; destroying the
+`io_context` without running it destroys the handler uninvoked, and an
+`asio::use_future` future then throws `std::future_error` with
+`std::future_errc::broken_promise`.
 
 Consequently `async_start` and `async_run` are alternatives, not a
 sequence: both call the server's `async_start()` internally, and a server
@@ -171,9 +171,10 @@ effect: the slot is cleared before the completion handler is invoked. One
 that arrives after the peer was destroyed has no effect either, even when the
 completion is still queued: the slot reaches the peer only through a relay
 that the peer's destructor detaches first. `async_query`, `async_observe`,
-`async_discover` and `async_browse` bind the slot only when the peer accepted
-the operation, so cancelling a rejected second query, observation, discovery
-or browse has no effect on the running one.
+`async_discover`, `async_browse`, `async_start` and `async_run` bind the slot
+only when the peer accepted the operation, so cancelling a rejected second
+query, observation, discovery, browse, start or run has no effect on the
+running one.
 
 ## Server startup: async_start versus async_run
 
@@ -203,7 +204,13 @@ unencodable name (the ready event delivers the reason ahead of the
 teardown's done event and wins the exactly-once completion) and on the
 misuse paths, where the done event never fires: `std::errc::invalid_argument`
 after `stop()`, `std::errc::operation_in_progress` on a double start. The
-misuse codes stay standard `std::errc` values.
+misuse codes stay standard `std::errc` values. The token always completes: a
+server destroyed while running completes it with
+`std::errc::operation_canceled` on a later `run()` or `poll()` of the
+`io_context`, and an `asio::use_future` future sees
+`std::future_errc::broken_promise` when the `io_context` is destroyed without
+running it. Cancelling a rejected second `async_run` has no effect on the
+running server.
 
 ```cpp
 #include <mdnspp/asio.h>
@@ -297,8 +304,8 @@ Pass `asio::use_future` to get a `std::future` back. The future throws
 `std::system_error` if the operation completes with a non-zero
 `std::error_code`, and `std::future_error` with
 `std::future_errc::broken_promise` if the completion was posted but the
-`io_context` was destroyed before running it (a querier, observer or
-discovery destroyed with its operation pending).
+`io_context` was destroyed before running it (a peer destroyed with its
+operation pending).
 
 ```cpp
 #include <mdnspp/asio.h>

@@ -60,7 +60,7 @@ struct completion_log
 };
 
 // A ThreadSanitizer build fails the run on any data race; the completion logs are what a case checks in every build.
-// They are declared before the server, whose destructor completes still-pending handlers into them.
+// They are declared before the server, whose destructor posts still-pending handlers that write into them.
 struct tsan_fixture
 {
     asio::io_context io;

@@ -49,8 +49,7 @@ struct grouped_server
 
 }
 
-TEST_CASE("a grouped server leaves the sibling registry before its destructor completes its handlers",
-          "[nic_group][teardown]")
+TEST_CASE("a grouped server leaves the sibling registry before its posted handlers run", "[nic_group][teardown]")
 {
     group_fixture f;
     grouped_server grouped{f};
@@ -67,6 +66,8 @@ TEST_CASE("a grouped server leaves the sibling registry before its destructor co
     REQUIRE(grouped.registry->owns(grouped.probe, srv));
 
     grouped.server.reset();
+    CHECK(calls == 0);
+    f.executor.drain();
 
     CHECK(calls == 1);
     CHECK(reported == std::errc::operation_canceled);

@@ -84,20 +84,20 @@ These rules apply to every callback and completion handler in the library:
   handlers with `std::errc::operation_canceled` (the querier and discovery
   variants additionally deliver the partial results accumulated so far; the
   monitor's `on_done` completes with `std::error_code{}` on `stop()`, which
-  is its natural completion). A destroyed querier, observer, discovery or
-  monitor posts its pending completion to the executor: it runs on the next
-  drain, never inside the destructor, or is destroyed uninvoked together with
-  an executor that never runs it (an `asio::use_future` future then reports
-  `std::future_errc::broken_promise`). The server completes it inside its
-  destructor. A handler passed to an `async_*` initiating function
-  therefore fires at most once, and exactly once while its executor runs.
+  is its natural completion). A destroyed peer posts its pending completion
+  to the executor (the server posts `on_ready`, when still pending, and then
+  `on_done`): it runs on the next drain, never inside the destructor, or is
+  destroyed uninvoked together with an executor that never runs it (an
+  `asio::use_future` future then reports `std::future_errc::broken_promise`).
+  A handler passed to an `async_*` initiating function therefore fires at
+  most once, and exactly once while its executor runs.
 - **One-shot misuse.** Starting a second operation on a one-shot peer
   completes the supplied handler with `std::errc::operation_in_progress`;
   starting after `stop()` completes it with `std::errc::invalid_argument`.
-  The running operation is unaffected. The querier, observer, discovery and
-  monitor post this completion by value, so it runs on the next drain even if
-  the peer was destroyed meanwhile; `async_query`, `async_observe`,
-  `async_discover` and `async_browse` return `false` for a rejected call. See
+  The running operation is unaffected. Every peer posts this completion by
+  value, so it runs on the next drain even if the peer was destroyed
+  meanwhile; `async_query`, `async_observe`, `async_discover`, `async_browse`
+  and the server's `async_start` return `false` for a rejected call. See
   [Errors](errors.md).
 - **Blocking.** Do not block inside callbacks: the executor thread also
   drives socket receives and timers for every peer sharing it.

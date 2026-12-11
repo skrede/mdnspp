@@ -53,11 +53,7 @@ public:
     {
         this->m_relay->detach();
         this->m_alive.reset();
-        stop();
-        // The posted stop() teardown is dropped by the expired alive guard;
-        // complete a still-pending handler with operation_canceled instead of
-        // silently dropping it.
-        this->complete_pending(std::make_error_code(std::errc::operation_canceled));
+        this->post_completion(this->take_pending(std::make_error_code(std::errc::operation_canceled)));
     }
 
     explicit basic_service_discovery(executor_type ex,
@@ -88,23 +84,25 @@ public:
 
     std::size_t browse_reads_for_test() const noexcept { return this->m_browse.reads(); }
 
-    void async_discover(std::string_view service_type, completion_handler on_done,
+    bool async_discover(std::string_view service_type, completion_handler on_done,
                         response_mode mode = response_mode::multicast)
     {
         if(this->template reject<mdns_record_variant>(this->query_misuse(service_type), on_done))
-            return;
+            return false;
         this->m_operation.start_discover(std::move(on_done));
         this->do_query(std::string(service_type), mode);
+        return true;
     }
 
-    void async_browse(std::string_view service_type,
+    bool async_browse(std::string_view service_type,
                       browse_handler on_done,
                       response_mode mode = response_mode::multicast)
     {
         if(this->template reject<resolved_service>(this->query_misuse(service_type), on_done))
-            return;
+            return false;
         this->m_operation.start_browse(std::move(on_done));
         this->do_browse(std::string(service_type), mode);
+        return true;
     }
 
     void async_enumerate_types(enumerate_handler on_done,
@@ -146,7 +144,8 @@ public:
             this->m_deadline.cancel();
             if(this->m_loop)
                 this->m_loop->stop();
-            this->complete_pending(std::make_error_code(std::errc::operation_canceled));
+            if(auto done = this->take_pending(std::make_error_code(std::errc::operation_canceled)); done)
+                done();
         });
     }
 };

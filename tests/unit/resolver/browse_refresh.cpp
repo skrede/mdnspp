@@ -151,6 +151,8 @@ TEST_CASE("destroying the discovery during a browse completes the handler with t
     ex.drain_posted();
 
     sd.reset();
+    CHECK_FALSE(ec);
+    ex.drain_posted();
 
     CHECK(ec == std::errc::operation_canceled);
     REQUIRE(services.size() == 1);

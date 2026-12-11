@@ -82,6 +82,8 @@ SCENARIO("destruction with a pending discover completes the handler with operati
             basic_service_discovery<mock_policy> sd{ex, query_options{.silence_timeout = 500ms}};
             sd.async_discover("_http._tcp.local.", record_into(done));
         }
+        CHECK_FALSE(done.fired);
+        ex.drain_posted();
 
         THEN("the completion handler fired with operation_canceled")
         {

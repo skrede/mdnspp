@@ -4,10 +4,13 @@ make_subdir_test(lifetime_querier_completion_test   lifetime/querier_completion.
 make_subdir_test(lifetime_querier_fatal_test        lifetime/querier_fatal.cpp)
 make_subdir_test(lifetime_observer_completion_test  lifetime/observer_completion.cpp)
 make_subdir_test(lifetime_monitor_completion_test   lifetime/monitor_completion.cpp)
+make_subdir_test(lifetime_discovery_completion_test lifetime/discovery_completion.cpp)
+make_subdir_test(lifetime_discovery_fatal_test      lifetime/discovery_fatal.cpp)
 
 if (TARGET mdnspp::asio)
     make_asio_subdir_test(lifetime_asio_relay_test         lifetime/asio_relay.cpp)
     make_asio_subdir_test(lifetime_asio_relay_threads_test lifetime/asio_relay_threads.cpp)
     make_asio_subdir_test(lifetime_querier_asio_test       lifetime/querier_asio.cpp)
     make_asio_subdir_test(lifetime_observer_asio_test      lifetime/observer_asio.cpp)
+    make_asio_subdir_test(lifetime_discovery_asio_test     lifetime/discovery_asio.cpp)
 endif ()

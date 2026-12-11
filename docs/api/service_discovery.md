@@ -74,9 +74,11 @@ Same as the throwing constructor, but sets `ec` instead of throwing on failure. 
 ### async_discover
 
 ```cpp
-void async_discover(std::string_view service_type, completion_handler on_done,
+bool async_discover(std::string_view service_type, completion_handler on_done,
                     response_mode mode = response_mode::multicast);
 ```
+
+Returns `true` when the discovery starts and `false` when it is rejected (an invalid `service_type`, a second operation, or a call after `stop()`); a rejected call still completes `on_done`, as described under One operation per instance. The asio adapter binds the handler's cancellation slot only to an operation that started, so cancelling a rejected call has no effect on the running one.
 
 Sends a PTR query for `service_type` to the mDNS multicast group and collects **raw DNS records** until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. The `on_done` handler receives all accumulated records (PTR, SRV, A, AAAA, TXT) as a flat vector. The query carries no known answers: a one-shot discovery starts with an empty result buffer, so its Answer section is always empty. Only records carried in response packets (QR=1) are collected — known-answer lists and probe proposals in query packets are ignored. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query; multicast (QM) queries are delayed by a random 20–120 ms interval per section 5.2. A discovery keeps at most 1024 records from one sender address (the address without the port) and at most 4096 in total, counting every record of a relevant packet, duplicates included; both are library choices equal to the record cache's default `max_entries_per_origin` and `max_entries`. A record past either bound is not collected, is not reported through `on_record` and does not restart the silence wait, which a packet that collects nothing leaves running. Senders that vary their source address are limited only by the total, as for the cache.
 
@@ -87,10 +89,12 @@ Use this when you need access to individual DNS records. To get fully-resolved s
 ### async_browse
 
 ```cpp
-void async_browse(std::string_view service_type,
+bool async_browse(std::string_view service_type,
                   browse_handler on_done,
                   response_mode mode = response_mode::multicast);
 ```
+
+Returns `true` when the browse starts and `false` when it is rejected, with the same rules and the same asio slot binding as `async_discover`.
 
 Higher-level alternative to `async_discover`. Sends the same PTR query, but internally calls [`aggregate()`](resolved_service.md) on the collected records at the silence timeout, delivering fully-resolved [`resolved_service`](resolved_service.md) values with hostname, port, addresses, and TXT entries already correlated by the rules of `aggregate()`: a goodbye (TTL 0) seen during the browse removes its instance, and the services are sorted by instance name. When `mode` is `response_mode::unicast`, the QU bit (RFC 6762 section 5.4) is set in the outgoing query. Invalid service types, including the empty name and the root name, are rejected up front with `mdns_error::invalid_name`.
 
@@ -113,7 +117,7 @@ The first follow-up of a question goes out after the random delay of RFC 6762 se
 
 ### One operation per instance
 
-The three operations (`async_discover` — including `async_discover_subtype` — `async_browse`, and `async_enumerate_types`) are mutually exclusive: exactly ONE operation per instance lifetime. Starting a second operation (concurrently or after the first) completes the supplied handler with `std::errc::operation_in_progress`; starting after `stop()` completes it with `std::errc::invalid_argument`. The running operation is unaffected, and the buffers behind `results()` and `services()` are never shared between operations. Construct a new instance per operation.
+The three operations (`async_discover` — including `async_discover_subtype` — `async_browse`, and `async_enumerate_types`) are mutually exclusive: exactly ONE operation per instance lifetime. Starting a second operation (concurrently or after the first) completes the supplied handler with `std::errc::operation_in_progress`; starting after `stop()` completes it with `std::errc::invalid_argument`. The running operation is unaffected, and the buffers behind `results()` and `services()` are never shared between operations. Construct a new instance per operation. Every rejection, an invalid service type or subtype label included, is posted by value: it runs on the next drain even if the discovery is destroyed meanwhile.
 
 ### async_enumerate_types
 
@@ -124,7 +128,7 @@ void async_enumerate_types(enumerate_handler on_done,
 
 DNS-SD service type enumeration (RFC 6763 section 9). Queries `_services._dns-sd._udp.local.` and collects PTR responses until the silence timeout expires or `max_duration` has passed since the start, whichever comes first. Each PTR response is parsed into a [`service_type_info`](#service_type_info) value. The `on_done` handler receives the complete list of discovered service types. At most 1024 types from one sender address and 4096 in total are listed (library choices equal to the record cache's default caps); a type past either bound, one that is not a well-formed service type (see [`make_service_type`](#make_service_type)), or one in the subtype form (section 9 defines the answer as the two-label service name plus the domain) is not listed and does not restart the silence wait. Service types that differ only in ASCII case are one type and are listed once, with the spelling received first (DNS names compare without regard to ASCII case, RFC 6762 section 16).
 
-Subject to the same one-operation-per-instance rule as `async_discover` and `async_browse`.
+Subject to the same one-operation-per-instance rule as `async_discover` and `async_browse`. It returns nothing: a rejected call is reported only through `on_done`.
 
 ```cpp
 mdnspp::context ctx;
@@ -153,7 +157,7 @@ void async_discover_subtype(std::string_view service_type,
                             response_mode mode = response_mode::multicast);
 ```
 
-Subtype-filtered discovery (RFC 6763 section 7.1). Constructs the subtype query name `_subtype._sub._service._tcp.local.` and delegates to `async_discover`. The `on_done` handler receives raw DNS records matching the subtype. An invalid, empty or root `service_type` completes the handler with `mdns_error::invalid_name` and sends no query, as does a `subtype_label` that is not exactly one label in presentation form (a dot that belongs to the subtype is written `\.`, as in `service_type_info::subtype`) or that makes the query name longer than 255 octets.
+Subtype-filtered discovery (RFC 6763 section 7.1). Constructs the subtype query name `_subtype._sub._service._tcp.local.` and delegates to `async_discover`. The `on_done` handler receives raw DNS records matching the subtype. An invalid, empty or root `service_type` completes the handler with `mdns_error::invalid_name` and sends no query, as does a `subtype_label` that is not exactly one label in presentation form (a dot that belongs to the subtype is written `\.`, as in `service_type_info::subtype`) or that makes the query name longer than 255 octets. It returns nothing, although the `async_discover` it delegates to returns whether the discovery started.
 
 ```cpp
 mdnspp::context ctx;
@@ -172,11 +176,15 @@ ctx.run();
 
 ### Completion
 
-When the silence timeout elapses, or `max_duration` has passed since the operation started (whichever comes first; this holds for `async_discover`, `async_discover_subtype`, `async_browse` and `async_enumerate_types` alike), the receive loop and the pending first-query delay are stopped and the handler completes once with a default-constructed (success) `std::error_code`. Silence, the deadline and `stop()` share one completion: whichever comes first completes the operation, and the others find nothing pending. A host that keeps sending relevant records can therefore no longer keep an operation open past `max_duration`.
+When the silence timeout elapses, or `max_duration` has passed since the operation started (whichever comes first; this holds for `async_discover`, `async_discover_subtype`, `async_browse` and `async_enumerate_types` alike), the receive loop and the pending first-query delay are stopped and the handler completes once with a default-constructed (success) `std::error_code`. Silence, the deadline, `stop()` and a fatal receive error share one completion: whichever comes first completes the operation, and the others find nothing pending. A host that keeps sending relevant records can therefore no longer keep an operation open past `max_duration`.
+
+**Fatal receive error** (`std::errc::bad_file_descriptor` or `std::errc::operation_canceled` reported by the socket): the discovery stops as at the silence timeout and the handler completes once with that error and the payload collected so far: the records in arrival order for `async_discover`, the services aggregated as at a natural completion for `async_browse`, the types in arrival order for `async_enumerate_types`. A fatal error before any answer completes with the error and an empty payload. It is not reported through `on_error`.
+
+**Destruction with a pending operation**: the destructor posts the handler with `std::errc::operation_canceled` and the payload collected so far (for `async_browse`, the services aggregated at destruction) to the executor; it runs on the next drain, never inside the destructor, and holds no reference to the discovery. An executor destroyed without running it destroys the handler uninvoked (`asio::use_future` then reports `std::future_errc::broken_promise`).
 
 The completion handler may destroy the `service_discovery`. Work the backend has already queued for it (a silence, receive or delayed-send completion, which an asio backend still runs with success after the timer or socket was cancelled) then finds the object gone and does nothing.
 
-`on_record` may destroy the `service_discovery` during `async_discover`, `async_discover_subtype` and `async_browse`: nothing further is reported, and the destructor completes the pending operation with `std::errc::operation_canceled`. During `async_discover` and `async_discover_subtype` the remaining records of that packet are neither reported nor collected. During `async_browse` they are not reported either, but the browse has already admitted the records of the packet it keeps (see Admission) when `on_record` runs, so the services its canceled completion lists are derived from every record it admitted from that packet, including records `on_record` never saw. During `async_browse`, an `on_error` that reports a failed follow-up send may also destroy the discovery: no further follow-up is sent, nothing is re-armed, and the operation completes with `operation_canceled`. An `on_error` that calls `stop()` there instead ends the send the same way: no further packet of that follow-up batch is sent and `on_error` is not called for it again. A callback invoked during `async_discover`, `async_discover_subtype`, `async_browse` or `async_enumerate_types` itself (`on_error` for a failed unicast query, which is sent inside the call) must not destroy the discovery. No destroy claim is made for any other `on_error` context.
+`on_record` may destroy the `service_discovery` during `async_discover`, `async_discover_subtype` and `async_browse`: nothing further is reported, and the destructor posts the pending operation's completion with `std::errc::operation_canceled`. During `async_discover` and `async_discover_subtype` the remaining records of that packet are neither reported nor collected. During `async_browse` they are not reported either, but the browse has already admitted the records of the packet it keeps (see Admission) when `on_record` runs, so the services its canceled completion lists are derived from every record it admitted from that packet, including records `on_record` never saw. During `async_browse`, an `on_error` that reports a failed follow-up send may also destroy the discovery: no further follow-up is sent, nothing is re-armed, and the operation completes with `operation_canceled`. An `on_error` that calls `stop()` there instead ends the send the same way: no further packet of that follow-up batch is sent and `on_error` is not called for it again. A callback invoked during `async_discover`, `async_discover_subtype`, `async_browse` or `async_enumerate_types` itself (`on_error` for a failed unicast query, which is sent inside the call) must not destroy the discovery. No destroy claim is made for any other `on_error` context.
 
 ### stop
 
@@ -184,11 +192,11 @@ The completion handler may destroy the `service_discovery`. Work the backend has
 void stop();
 ```
 
-Idempotent; posts teardown to the executor. The pending completion handler fires with `std::errc::operation_canceled` and the partial results accumulated so far. If `async_browse` was used, the services of the browsed type are derived from the records the browse holds before invoking the handler. If `async_enumerate_types` was used, the enumerated types collected so far are delivered. Destruction with a pending operation likewise completes the handler with `operation_canceled` before teardown — pending handlers are never silently dropped.
+Idempotent; posts teardown to the executor. The pending completion handler fires with `std::errc::operation_canceled` and the partial results accumulated so far. If `async_browse` was used, the services of the browsed type are derived from the records the browse holds before invoking the handler. If `async_enumerate_types` was used, the enumerated types collected so far are delivered. Destruction with a pending operation posts the handler with `operation_canceled` instead (see Completion) — pending handlers are never silently dropped.
 
 ### Error reporting
 
-Fire-and-forget send failures and fatal receive errors are reported through the `query_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site (`"query send"`, `"enumerate send"`, `"follow-up send"`, `"receive"`). Without a handler, these errors are silently ignored.
+Fire-and-forget send failures are reported through the `query_options::on_error` field (`error_handler`, `void(std::error_code, std::string_view)`). The context string identifies the failure site (`"query send"`, `"enumerate send"`, `"follow-up send"`). Without a handler, these errors are silently ignored. A fatal receive error is not reported there: it completes the pending operation (see Completion).
 
 ### results
 

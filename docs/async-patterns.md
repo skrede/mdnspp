@@ -36,8 +36,8 @@ The ASIO umbrella header pulls in all adapters and the policy:
 |---------|-----------|-----------|
 | `mdnspp::async_observe(obs, token)` | on `stop()` (`std::errc::operation_canceled`), or on a fatal receive error with that error | `void(std::error_code)` |
 | `mdnspp::async_query(q, name, qtype, token, mode)` | at the silence timeout, or on `stop()` | `void(std::error_code, std::vector<mdns_record_variant>)` |
-| `mdnspp::async_discover(sd, service_type, token, mode)` | at the silence timeout, or on `stop()` | `void(std::error_code, std::vector<mdns_record_variant>)` |
-| `mdnspp::async_browse(sd, service_type, token, mode)` | at the silence timeout, or on `stop()` | `void(std::error_code, std::vector<resolved_service>)` |
+| `mdnspp::async_discover(sd, service_type, token, mode)` | at the silence timeout, on `stop()`, or on a fatal receive error with that error and the records so far | `void(std::error_code, std::vector<mdns_record_variant>)` |
+| `mdnspp::async_browse(sd, service_type, token, mode)` | at the silence timeout, on `stop()`, or on a fatal receive error with that error and the services so far | `void(std::error_code, std::vector<resolved_service>)` |
 | `mdnspp::async_start(srv, token)` | when the server is **ready** (probed and announced), or on startup failure | `void(std::error_code)` |
 | `mdnspp::async_run(srv, token)` | after `stop()` has run the full **teardown** (run-until-stopped) | `void(std::error_code)` |
 
@@ -76,8 +76,8 @@ non-copyable, non-movable, and one-shot: construct a peer, run exactly one
 asynchronous operation on it, and construct a new peer for the next
 operation. A peer must outlive its operation; destroying a peer with a
 pending handler completes that handler with
-`std::errc::operation_canceled`. A destroyed querier or observer posts that
-completion to its `io_context`, so it runs on a later `run()` or `poll()`;
+`std::errc::operation_canceled`. A destroyed querier, observer or discovery
+posts that completion to its `io_context`, so it runs on a later `run()` or `poll()`;
 destroying the `io_context` without running it destroys the handler
 uninvoked, and an `asio::use_future` future then throws `std::future_error`
 with `std::future_errc::broken_promise`.
@@ -170,10 +170,10 @@ A cancellation that arrives after the operation has completed has no
 effect: the slot is cleared before the completion handler is invoked. One
 that arrives after the peer was destroyed has no effect either, even when the
 completion is still queued: the slot reaches the peer only through a relay
-that the peer's destructor detaches first. `async_query` and
-`async_observe` bind the slot only when the peer accepted the operation, so
-cancelling a rejected second query or observation has no effect on the
-running one.
+that the peer's destructor detaches first. `async_query`, `async_observe`,
+`async_discover` and `async_browse` bind the slot only when the peer accepted
+the operation, so cancelling a rejected second query, observation, discovery
+or browse has no effect on the running one.
 
 ## Server startup: async_start versus async_run
 
@@ -297,8 +297,8 @@ Pass `asio::use_future` to get a `std::future` back. The future throws
 `std::system_error` if the operation completes with a non-zero
 `std::error_code`, and `std::future_error` with
 `std::future_errc::broken_promise` if the completion was posted but the
-`io_context` was destroyed before running it (a querier or observer
-destroyed with its operation pending).
+`io_context` was destroyed before running it (a querier, observer or
+discovery destroyed with its operation pending).
 
 ```cpp
 #include <mdnspp/asio.h>

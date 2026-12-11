@@ -16,15 +16,16 @@ struct discover_initiation : peer_initiation<basic_service_discovery<P>>
     void operator()(Handler handler, std::string svc_type, response_mode mode) const
     {
         basic_service_discovery<P> &sd = this->peer;
-        bind_cancellation(asio::get_associated_cancellation_slot(handler), sd.cancellation_relay());
+        asio::cancellation_slot slot = asio::get_associated_cancellation_slot(handler);
+        std::shared_ptr<stop_relay> relay = sd.cancellation_relay();
         auto work = asio::make_work_guard(handler);
-        sd.async_discover(std::move(svc_type),
-                          [h = std::move(handler), w = std::move(work)](
-                          std::error_code ec, std::vector<mdns_record_variant> results) mutable
-                          {
-                              mdnspp::dispatch_completion(std::move(h), std::move(w), ec, std::move(results));
-                          },
-                          mode);
+        auto complete = [h = std::move(handler), w = std::move(work)](std::error_code ec,
+                                                                     std::vector<mdns_record_variant> results) mutable
+        {
+            mdnspp::dispatch_completion(std::move(h), std::move(w), ec, std::move(results));
+        };
+        if(sd.async_discover(std::move(svc_type), std::move(complete), mode))
+            bind_cancellation(slot, std::move(relay));
     }
 };
 
@@ -35,15 +36,16 @@ struct browse_initiation : peer_initiation<basic_service_discovery<P>>
     void operator()(Handler handler, std::string svc_type, response_mode mode) const
     {
         basic_service_discovery<P> &sd = this->peer;
-        bind_cancellation(asio::get_associated_cancellation_slot(handler), sd.cancellation_relay());
+        asio::cancellation_slot slot = asio::get_associated_cancellation_slot(handler);
+        std::shared_ptr<stop_relay> relay = sd.cancellation_relay();
         auto work = asio::make_work_guard(handler);
-        sd.async_browse(std::move(svc_type),
-                        [h = std::move(handler), w = std::move(work)](
-                        std::error_code ec, std::vector<resolved_service> services) mutable
-                        {
-                            mdnspp::dispatch_completion(std::move(h), std::move(w), ec, std::move(services));
-                        },
-                        mode);
+        auto complete = [h = std::move(handler), w = std::move(work)](std::error_code ec,
+                                                                     std::vector<resolved_service> services) mutable
+        {
+            mdnspp::dispatch_completion(std::move(h), std::move(w), ec, std::move(services));
+        };
+        if(sd.async_browse(std::move(svc_type), std::move(complete), mode))
+            bind_cancellation(slot, std::move(relay));
     }
 };
 

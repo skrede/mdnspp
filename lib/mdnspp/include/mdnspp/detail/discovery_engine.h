@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_DISCOVERY_ENGINE_H
 #define HPP_GUARD_MDNSPP_DETAIL_DISCOVERY_ENGINE_H
 
+#include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/recv_loop.h"
 #include "mdnspp/detail/browse_session.h"
 #include "mdnspp/detail/query_deadline.h"
@@ -82,11 +83,7 @@ protected:
     {
         if(!misuse)
             return false;
-        if(on_done)
-            this->post_guarded([h = std::move(on_done), misuse]() mutable
-            {
-                h(misuse, std::vector<Result>{});
-            });
+        this->post_completion(std::move(on_done), misuse, std::vector<Result>{});
         return true;
     }
 
@@ -120,9 +117,9 @@ protected:
         });
     }
 
-    void complete_pending(std::error_code ec)
+    move_only_function<void()> take_pending(std::error_code ec)
     {
-        m_operation.complete_pending(ec, [this]() { return m_browse.services(); });
+        return m_operation.take_pending(ec, [this]() { return m_browse.services(); });
     }
 
     std::chrono::milliseconds m_silence_timeout;
@@ -147,23 +144,19 @@ private:
         this->make_receive_loop(
             m_silence_timeout,
             std::move(on_packet),
-            [this]() { complete_operation(); },
-            [this](std::error_code ec)
-            {
-                if(m_on_error)
-                    m_on_error(ec, "receive");
-            });
+            [this]() { complete_operation({}); },
+            [this](std::error_code ec) { this->fail(ec, [this](std::error_code e) { complete_operation(e); }); });
         this->m_loop->start();
-        m_deadline.start(m_max_duration, [this]() { complete_operation(); });
+        m_deadline.start(m_max_duration, [this]() { complete_operation({}); });
     }
 
-    void complete_operation()
+    void complete_operation(std::error_code ec)
     {
         this->m_loop->stop();
         m_sender.timer().cancel();
         m_browse.cancel();
         m_deadline.cancel();
-        m_operation.complete_naturally([this]() { return m_browse.services(); });
+        m_operation.complete(ec, [this]() { return m_browse.services(); });
     }
 
     void send_ptr_query(std::string svc_type, response_mode mode)

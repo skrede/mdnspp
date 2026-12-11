@@ -465,7 +465,18 @@ Unit tests cover:
   cancels the query scheduler (lifetime_monitor_completion_test); an
   `asio::use_future` observation reports `broken_promise` when the context is
   destroyed unrun, and cancelling a rejected second observe leaves the first
-  running (lifetime_observer_asio_test)
+  running (lifetime_observer_asio_test); a destroyed discovery posts its
+  pending discover, browse or enumeration with the records, services or types
+  collected so far, and every rejected call (overlap, after `stop()`, invalid
+  service type or subtype label) still completes after destruction
+  (lifetime_discovery_completion_test); a fatal receive error completes a
+  discover, browse or enumeration once with the error and the payload in
+  arrival or aggregation order, also before any answer and in either order
+  with `stop()`, and ends its waits (lifetime_discovery_fatal_test); an
+  `asio::use_future` browse completes canceled when the context runs after
+  destruction and reports `broken_promise` when the context is destroyed
+  unrun, and cancelling a rejected browse leaves the running discover running
+  (lifetime_discovery_asio_test)
 - Cross-thread server stop/update races (tests/unit/asio_tsan/:
   asio_tsan_server_test, asio_tsan_updates_test; exercised under
   `-fsanitize=thread` in the CI `sanitize (tsan)` job)
@@ -481,8 +492,8 @@ default_nested_receive_test, wakeup_fd_test, default_context_construct_test,
 recv_ancillary_bounds_test and recv_ancillary_destination_test are not built
 on Windows, and recv_ancillary_windows_test is built on Windows only; the
 `asio_*` targets, lifetime_asio_relay_test, lifetime_asio_relay_threads_test,
-lifetime_querier_asio_test, lifetime_observer_asio_test and
-receive_contract_asio_test require
+lifetime_querier_asio_test, lifetime_observer_asio_test,
+lifetime_discovery_asio_test and receive_contract_asio_test require
 `MDNSPP_ENABLE_ASIO_POLICY=ON`; the encrypt targets other than
 encrypt_policy_trait_test, and receive_contract_encrypted_test, require
 `MDNSPP_ENABLE_ENCRYPT=ON`.

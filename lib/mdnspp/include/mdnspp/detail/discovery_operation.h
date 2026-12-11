@@ -71,53 +71,34 @@ public:
     const std::vector<resolved_service> &services() const noexcept { return m_services; }
     type_collector &types() noexcept { return m_types; }
 
-    // Browse aggregates even when no handler is pending, unlike complete_pending.
+    // Browse aggregates even when no handler is pending, unlike take_pending.
     template <typename BrowseServices>
-    void complete_naturally(BrowseServices &&browse_services)
+    void complete(std::error_code ec, BrowseServices &&browse_services)
     {
-        switch(m_op)
-        {
-        case op_kind::discover:
-            if(auto h = std::exchange(m_on_completion, nullptr); h)
-                h(std::error_code{}, m_results);
-            break;
-        case op_kind::browse:
+        if(auto done = take_pending(ec, browse_services); done)
+            done();
+        else if(m_op == op_kind::browse)
             m_services = browse_services();
-            if(auto h = std::exchange(m_on_browse_completion, nullptr); h)
-                h(std::error_code{}, m_services);
-            break;
-        case op_kind::enumerate:
-            if(auto h = std::exchange(m_on_enumerate_completion, nullptr); h)
-                h(std::error_code{}, m_types.types());
-            break;
-        case op_kind::none:
-            break;
-        }
     }
 
     template <typename BrowseServices>
-    void complete_pending(std::error_code ec, BrowseServices &&browse_services)
+    move_only_function<void()> take_pending(std::error_code ec, BrowseServices &&browse_services)
     {
         switch(m_op)
         {
         case op_kind::discover:
-            if(auto h = std::exchange(m_on_completion, nullptr); h)
-                h(ec, m_results);
-            break;
+            return bind_pending(std::exchange(m_on_completion, nullptr), ec, m_results);
         case op_kind::browse:
-            if(auto h = std::exchange(m_on_browse_completion, nullptr); h)
-            {
-                m_services = browse_services();
-                h(ec, m_services);
-            }
-            break;
+            if(!m_on_browse_completion)
+                return {};
+            m_services = browse_services();
+            return bind_pending(std::exchange(m_on_browse_completion, nullptr), ec, m_services);
         case op_kind::enumerate:
-            if(auto h = std::exchange(m_on_enumerate_completion, nullptr); h)
-                h(ec, m_types.types());
-            break;
+            return bind_pending(std::exchange(m_on_enumerate_completion, nullptr), ec, m_types.types());
         case op_kind::none:
             break;
         }
+        return {};
     }
 
 private:
@@ -129,6 +110,14 @@ private:
     origin_quota m_quota;
     std::vector<resolved_service> m_services;
     type_collector m_types;
+
+    template <typename Handler, typename Payload>
+    static move_only_function<void()> bind_pending(Handler handler, std::error_code ec, Payload payload)
+    {
+        if(!handler)
+            return {};
+        return [h = std::move(handler), ec, p = std::move(payload)]() mutable { h(ec, std::move(p)); };
+    }
 };
 
 }

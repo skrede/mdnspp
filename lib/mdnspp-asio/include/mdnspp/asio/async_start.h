@@ -21,7 +21,7 @@ struct start_initiation : peer_initiation<basic_service_server<P>>
     void operator()(Handler handler) const
     {
         basic_service_server<P> &srv = this->peer;
-        bind_cancellation(srv, handler);
+        bind_cancellation(asio::get_associated_cancellation_slot(handler), srv.cancellation_relay());
         auto work = asio::make_work_guard(handler);
         srv.async_start([h = std::move(handler), w = std::move(work)](std::error_code ec) mutable
         {
@@ -69,7 +69,7 @@ struct run_initiation : peer_initiation<basic_service_server<P>>
     void operator()(Handler handler) const
     {
         basic_service_server<P> &srv = this->peer;
-        bind_cancellation(srv, handler);
+        bind_cancellation(asio::get_associated_cancellation_slot(handler), srv.cancellation_relay());
         auto work = asio::make_work_guard(handler);
         auto state = std::make_shared<run_state<Handler, decltype(work)>>(
             std::move(handler), std::move(work));

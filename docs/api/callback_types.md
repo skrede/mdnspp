@@ -70,9 +70,16 @@ These rules apply to every callback and completion handler in the library:
   while holding an internal lock; serialization is provided by the executor.
 - **Re-entrancy.** A callback may call `stop()` on its own peer; `stop()` is
   idempotent and posts the teardown rather than running it inline.
-- **Lifetime.** A peer must NOT be destroyed from within one of its own
-  callbacks. Destroy peers from outside the callback chain (e.g. after
-  `run()` returns, or from the completion handler of a different peer).
+- **Lifetime.** Destroy a peer on its executor's thread, or after the
+  executor has stopped and its run thread has joined. Destroying a peer from
+  another thread while its executor runs is unsupported. A peer must NOT be
+  destroyed from within one of its own callbacks: destroy it from outside the
+  callback chain (e.g. after `run()` returns, or from the completion handler
+  of a different peer).
+- **Cancellation after destruction.** An asio cancellation emitted after its
+  peer has been destroyed has no effect. One emitted from another thread while
+  the peer's destructor runs either stops the peer before destruction
+  proceeds or does nothing.
 - **No silent drops.** `stop()` and destruction complete pending completion
   handlers with `std::errc::operation_canceled` (the querier and discovery
   variants additionally deliver the partial results accumulated so far; the

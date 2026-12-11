@@ -3,13 +3,17 @@
 
 #ifdef MDNSPP_ENABLE_ASIO_POLICY
 
+#include "mdnspp/detail/stop_relay.h"
+
 #include <asio/dispatch.hpp>
 #include <asio/bind_allocator.hpp>
 #include <asio/cancellation_type.hpp>
+#include <asio/cancellation_signal.hpp>
 #include <asio/recycling_allocator.hpp>
 #include <asio/associated_allocator.hpp>
 #include <asio/associated_cancellation_slot.hpp>
 
+#include <memory>
 #include <utility>
 
 namespace mdnspp {
@@ -31,13 +35,11 @@ void dispatch_completion(Handler handler, WorkGuard work, Args &&... args)
 
 namespace detail {
 
-// A cancellation may be emitted from any executor: every peer's stop() is idempotent and callable from any thread.
-template <typename Peer, typename Handler>
-void bind_cancellation(Peer &peer, Handler &handler)
+// The slot holds only the relay, which a peer detaches first when destroyed; stop() is idempotent from any thread.
+inline void bind_cancellation(asio::cancellation_slot slot, std::shared_ptr<stop_relay> relay)
 {
-    auto slot = asio::get_associated_cancellation_slot(handler);
     if(slot.is_connected())
-        slot.assign([&peer](asio::cancellation_type_t) { peer.stop(); });
+        slot.assign([relay = std::move(relay)](asio::cancellation_type_t) { relay->request(); });
 }
 
 // asio::cancel_after builds its timer on the initiation's executor, which serializes that timer with the

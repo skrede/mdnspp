@@ -16,7 +16,7 @@ struct discover_initiation : peer_initiation<basic_service_discovery<P>>
     void operator()(Handler handler, std::string svc_type, response_mode mode) const
     {
         basic_service_discovery<P> &sd = this->peer;
-        bind_cancellation(sd, handler);
+        bind_cancellation(asio::get_associated_cancellation_slot(handler), sd.cancellation_relay());
         auto work = asio::make_work_guard(handler);
         sd.async_discover(std::move(svc_type),
                           [h = std::move(handler), w = std::move(work)](
@@ -35,7 +35,7 @@ struct browse_initiation : peer_initiation<basic_service_discovery<P>>
     void operator()(Handler handler, std::string svc_type, response_mode mode) const
     {
         basic_service_discovery<P> &sd = this->peer;
-        bind_cancellation(sd, handler);
+        bind_cancellation(asio::get_associated_cancellation_slot(handler), sd.cancellation_relay());
         auto work = asio::make_work_guard(handler);
         sd.async_browse(std::move(svc_type),
                         [h = std::move(handler), w = std::move(work)](

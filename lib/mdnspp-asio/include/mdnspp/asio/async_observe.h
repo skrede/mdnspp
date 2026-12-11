@@ -16,7 +16,7 @@ struct observe_initiation : peer_initiation<basic_observer<P>>
     void operator()(Handler handler) const
     {
         basic_observer<P> &obs = this->peer;
-        bind_cancellation(obs, handler);
+        bind_cancellation(asio::get_associated_cancellation_slot(handler), obs.cancellation_relay());
         auto work = asio::make_work_guard(handler);
         obs.async_observe([h = std::move(handler), w = std::move(work)](std::error_code ec) mutable
         {

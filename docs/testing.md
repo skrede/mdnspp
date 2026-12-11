@@ -440,6 +440,15 @@ Unit tests cover:
 - asio backend: IPv6 interface binding (asio_ipv6_interface_test), peer
   destruction with a pending receive (asio_peer_destroy_test), and completion
   tokens (tests/unit/asio_token/: asio_token_*_test)
+- Peer lifetime (tests/unit/lifetime/): an asio cancellation emitted after the
+  querier, observer, discovery (discover and browse) or server (start and run)
+  was destroyed does nothing, one emitted before stops the peer, and a signal
+  never bound to the operation leaves it running (lifetime_asio_relay_test);
+  a thread emitting while the main thread destroys a querier or an observer,
+  200 rounds, completes each operation once (lifetime_asio_relay_threads_test,
+  also run under `-fsanitize=thread`); a started querier and server destroyed
+  on the main thread after the run thread joined (default policy,
+  lifetime_join_destroy_test)
 - Cross-thread server stop/update races (tests/unit/asio_tsan/:
   asio_tsan_server_test, asio_tsan_updates_test; exercised under
   `-fsanitize=thread` in the CI `sanitize (tsan)` job)
@@ -454,7 +463,8 @@ default_poll_errors_test, default_reentrant_poll_test,
 default_nested_receive_test, wakeup_fd_test, default_context_construct_test,
 recv_ancillary_bounds_test and recv_ancillary_destination_test are not built
 on Windows, and recv_ancillary_windows_test is built on Windows only; the
-`asio_*` targets and receive_contract_asio_test require
+`asio_*` targets, lifetime_asio_relay_test, lifetime_asio_relay_threads_test
+and receive_contract_asio_test require
 `MDNSPP_ENABLE_ASIO_POLICY=ON`; the encrypt targets other than
 encrypt_policy_trait_test, and receive_contract_encrypted_test, require
 `MDNSPP_ENABLE_ENCRYPT=ON`.

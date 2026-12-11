@@ -79,8 +79,9 @@ concept timer_like = requires(T &t, std::chrono::milliseconds dur, move_only_fun
     { t.cancel() } -> std::same_as<void>;
 };
 
-// Not expressible in the concept: P::post must be callable from any thread, and the work it posts runs on the
-// executor, serialized with the socket and timer handlers.
+// Not expressible in the concept: P::post is callable from any thread and must queue, never run the work inline; the
+// work runs on the executor, serialized with the socket and timer handlers. A peer is destroyed on the executor
+// thread, or after the executor stopped and its run thread joined.
 template <typename P>
 concept policy_like = requires
     {

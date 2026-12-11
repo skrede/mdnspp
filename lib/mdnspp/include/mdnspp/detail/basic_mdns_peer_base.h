@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_BASIC_MDNS_PEER_BASE_H
 
 #include "mdnspp/detail/recv_loop.h"
+#include "mdnspp/detail/stop_relay.h"
 #include "mdnspp/detail/packet_gate.h"
 #include "mdnspp/detail/mdns_options_validation.h"
 
@@ -58,6 +59,7 @@ protected:
         , m_timer(ex)
         , m_stopped(false)
         , m_mdns_opts(std::move(mdns_opts))
+        , m_relay(std::make_shared<stop_relay>())
     {
     }
 
@@ -70,6 +72,7 @@ protected:
         , m_timer(ex)
         , m_stopped(false)
         , m_mdns_opts(std::move(mdns_opts))
+        , m_relay(std::make_shared<stop_relay>())
     {
     }
 
@@ -133,6 +136,7 @@ protected:
     const timer_type &timer() const noexcept { return m_timer; }
     timer_type &timer() noexcept { return m_timer; }
     const mdns_options &mdns_opts() const noexcept { return m_mdns_opts; }
+    const std::shared_ptr<stop_relay> &cancellation_relay() const noexcept { return m_relay; }
     detail::qu_history<policy_clock_t<P>> &qu_history() noexcept { return m_gate.history(); }
 
     std::shared_ptr<bool> m_alive{std::make_shared<bool>(true)};
@@ -144,6 +148,7 @@ protected:
     std::unique_ptr<recv_loop<P>> m_loop;
     std::atomic<bool> m_stopped;
     mdns_options m_mdns_opts;
+    std::shared_ptr<stop_relay> m_relay;
 };
 
 }

@@ -163,7 +163,10 @@ auto winner = co_await (mdnspp::async_observe(obs, asio::use_awaitable)
 ```
 
 A cancellation that arrives after the operation has completed has no
-effect: the slot is cleared before the completion handler is invoked.
+effect: the slot is cleared before the completion handler is invoked. One
+that arrives after the peer was destroyed has no effect either, even when the
+completion is still queued: the slot reaches the peer only through a relay
+that the peer's destructor detaches first.
 
 ## Server startup: async_start versus async_run
 

@@ -45,6 +45,7 @@ public:
     using typename base::socket_type;
     using typename base::timer_type;
     using base::socket;
+    using base::cancellation_relay;
 
     using query_callback = move_only_function<void(const endpoint &sender, dns_type type, response_mode mode)>;
     using completion_handler = mdnspp::server_completion_handler;
@@ -54,10 +55,12 @@ public:
     basic_service_server(basic_service_server &&) = delete;
     basic_service_server &operator=(basic_service_server &&) = delete;
 
-    // The membership leaves first: leaving waits for an in-flight rename handler, so none can copy the alive guard
-    // afterwards. The teardown stop() posts is dropped by the expired guard, so pending handlers complete here.
+    // The membership leaves before the guard resets: leaving waits for an in-flight rename handler, so none can copy
+    // the alive guard afterwards. The teardown stop() posts is dropped by the expired guard, so pending handlers
+    // complete here.
     ~basic_service_server()
     {
+        this->m_relay->detach();
         this->m_ctx.siblings.withdraw();
         this->m_alive.reset();
         if(this->m_loop)
@@ -81,6 +84,7 @@ public:
         : base(ex, std::move(info), std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(siblings),
                element)
     {
+        this->m_relay->attach([this] { stop(); });
     }
 
     basic_service_server(executor_type ex, service_info info,
@@ -97,6 +101,7 @@ public:
         : base(ex, std::move(info), std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(siblings),
                element, ec)
     {
+        this->m_relay->attach([this] { stop(); });
     }
 
     void async_start(completion_handler on_ready = {}, completion_handler on_done = {})

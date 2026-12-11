@@ -29,6 +29,7 @@ public:
     using typename base::timer_type;
     using base::socket;
     using base::timer;
+    using base::cancellation_relay;
 
     using record_callback = mdnspp::record_callback;
     using completion_handler = mdnspp::observer_completion_handler;
@@ -42,6 +43,7 @@ public:
 
     ~basic_observer()
     {
+        this->m_relay->detach();
         this->m_alive.reset();
         stop();
         // The posted stop() teardown is dropped by the expired alive guard;
@@ -58,6 +60,7 @@ public:
         , m_on_record(std::move(opts.on_record))
     {
         detail::throw_on_error(detail::validate_mdns_options(this->m_mdns_opts));
+        this->m_relay->attach([this] { stop(); });
     }
 
     basic_observer(executor_type ex, observer_options opts,
@@ -69,6 +72,7 @@ public:
     {
         if(!ec)
             ec = detail::validate_mdns_options(this->m_mdns_opts);
+        this->m_relay->attach([this] { stop(); });
     }
 
     void async_observe(completion_handler on_done = {})

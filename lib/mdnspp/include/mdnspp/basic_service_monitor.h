@@ -35,6 +35,7 @@ public:
     using typename base::socket_type;
     using typename base::timer_type;
     using base::socket;
+    using base::cancellation_relay;
     using base::watch;
     using base::unwatch;
     using base::query_service_type;
@@ -52,6 +53,7 @@ public:
                                    cache_options copts = {})
         : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(copts))
     {
+        this->m_relay->attach([this] { stop(); });
     }
 
     basic_service_monitor(executor_type ex,
@@ -62,10 +64,12 @@ public:
                           std::error_code &ec)
         : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(copts), ec)
     {
+        this->m_relay->attach([this] { stop(); });
     }
 
     ~basic_service_monitor()
     {
+        this->m_relay->detach();
         this->m_alive.reset();
         stop();
         // The posted stop() teardown is dropped by the expired alive guard;

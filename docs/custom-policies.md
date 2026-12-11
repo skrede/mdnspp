@@ -300,6 +300,10 @@ shipped default, asio, inproc and mock executors all meet this, and the default
 context's `restart()` keeps work queued before it for the next `run()` or
 `poll_one()`.
 
+A peer requests its own `stop()` under a lock that its destructor also takes,
+and `stop()` posts. A `post()` that runs the function inline, and so lets the
+posted work destroy the peer from inside that call, deadlocks.
+
 Internally, every `post()` call goes through a `std::weak_ptr<bool>` guard. If
 the `basic_*` object has been destroyed before the posted work executes, the
 guard check fails silently and the work is discarded.

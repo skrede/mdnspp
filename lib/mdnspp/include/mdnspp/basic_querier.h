@@ -37,6 +37,7 @@ public:
     using typename base::timer_type;
     using base::socket;
     using base::timer;
+    using base::cancellation_relay;
 
     using record_callback = mdnspp::record_callback;
     using completion_handler = mdnspp::querier_completion_handler;
@@ -50,6 +51,7 @@ public:
 
     ~basic_querier()
     {
+        this->m_relay->detach();
         this->m_alive.reset();
         stop();
         // The posted stop() teardown is dropped by the expired alive guard; complete a still-pending handler with
@@ -62,12 +64,14 @@ public:
                            mdns_options mdns_opts = {})
         : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts))
     {
+        this->m_relay->attach([this] { stop(); });
     }
 
     basic_querier(executor_type ex, query_options opts, policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
                   std::error_code &ec)
         : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), ec)
     {
+        this->m_relay->attach([this] { stop(); });
     }
 
     const timer_type &delay_timer() const noexcept { return this->m_sender.timer(); }

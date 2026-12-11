@@ -445,11 +445,17 @@ construct -> watch() -> start() -> [running] -> stop() -> [stopped]
    per-NIC `monitor_options` or `observer_options` element carries callbacks.
 2. Optionally call `watch()` before `start()` — the watch set is accumulated and applied
    to every monitor instance created when `start()` is called.
-3. Call `start()` to begin NIC monitoring and create initial per-NIC instances.
-   `start()` on a running group is a no-op; `start()` after `stop()` restarts the group.
+3. Call `start()` to begin NIC monitoring. The initial per-NIC instances are built when the
+   executor runs the work `start()` queues, not inside `start()`; a group stopped or
+   destroyed before then builds none. `start()` on a running group is a no-op; `start()`
+   after `stop()` restarts the group.
    A per-NIC instance that fails to construct is reported through `on_error`, not thrown
    (see [Construction errors](#construction-errors)).
 4. Call `stop()` (or let the destructor do it) when done. `stop()` is idempotent.
+
+`start()`, `stop()` and destruction run on the executor thread, or while the executor is not
+running; the same holds for `nic_monitor`. Calling them from another thread while the
+executor runs is not supported.
 
 `watch()` and `unwatch()` are thread-safe and may be called from any thread after
 construction. They are forwarded to all current and future per-interface monitor instances.

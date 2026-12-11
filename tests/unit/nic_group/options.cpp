@@ -163,6 +163,7 @@ TEST_CASE("nic_group forwards every service option to the per-NIC servers", "[ni
     group_sniffer sniffer{f.executor, ipv4_group};
     server_group grp{f.executor, f.make_grp_opts(), tuned_server(queries)};
     grp.start();
+    f.executor.drain();
     f.advance_to_live();
     f.advance(1000ms);
     f.advance(1000ms);

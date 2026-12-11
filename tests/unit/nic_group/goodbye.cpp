@@ -126,6 +126,7 @@ TEST_CASE("nic_group sends the goodbye of only the removed NIC", "[nic_group][go
     goodbye_listener listener{f.executor};
     server_group grp{f.executor, f.make_grp_opts(), auto_server()};
     grp.start();
+    f.executor.drain();
     f.advance_to_live();
 
     f.nics->pop_back();
@@ -164,9 +165,9 @@ TEST_CASE("nic_group reports a goodbye send failure on a removed NIC and keeps r
     };
     basic_nic_group<failing_policy, basic_service_server> grp{f.executor, std::move(opts), auto_server()};
     grp.start();
+    f.executor.drain();
     f.advance_to_live();
     REQUIRE(errors.empty());
-
     {
         test_support::failure_injection guard{false, true};
         f.nics->pop_back();

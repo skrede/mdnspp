@@ -71,6 +71,7 @@ TEST_CASE("a default-policy nic_group starts on an IPv6-only interface", "[nic_g
     mdnspp::nic_group<mdnspp::basic_service_monitor> grp{ctx, single_nic_options(*loopback, errors, families),
                                                          std::move(monitors)};
     REQUIRE_NOTHROW(grp.start());
+    REQUIRE_NOTHROW(ctx.poll_one());
     CHECK(errors.empty());
     CHECK(families == std::vector{mdnspp::address_family::ipv6});
     grp.stop();

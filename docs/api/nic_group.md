@@ -156,12 +156,14 @@ or `observer_options` element carries callbacks (see the callback contract above
 void start();
 ```
 
-Begins NIC monitoring and creates per-NIC instances for all currently-active interfaces.
-Subsequent interface additions and removals are handled automatically; instances created
+Begins NIC monitoring and queues the creation of per-NIC instances for all currently-active
+interfaces: the instances, and the sockets they register with the executor's context, are
+built when the executor runs that work, not inside `start()`. A group stopped or destroyed
+before then builds none. Subsequent interface additions and removals are handled automatically; instances created
 for interfaces appearing at runtime are wired to the same group-level callbacks.
 
-`start()` does not throw when an instance fails to construct, here or when an interface
-appears later: the group reports the failure through `nic_group_options::on_error`
+Nothing is thrown when an instance fails to construct, in the work `start()` queues or when
+an interface appears later: the group reports the failure through `nic_group_options::on_error`
 (context `"service_monitor construction"`, `"service_server construction"` or
 `"observer construction"`) and builds no instances for that interface and family. A
 factory result whose `multicast_group` is not of the requested family is reported as
@@ -173,7 +175,8 @@ Calling `start()` on a running group is a no-op (instances are not duplicated). 
 `watch()` calls made before `start()` are accumulated and applied to every
 `basic_service_monitor` instance created.
 
-**Thread-safety:** May be called from any thread.
+**Thread-safety:** Call on the executor thread, or while the executor is not running.
+Destroying the group follows the same rule.
 
 #### stop
 
@@ -191,7 +194,8 @@ sent is reported through `nic_group_options::on_error` (context `"goodbye send"`
 teardown completes. A group destroyed before the executor has run the teardowns drops the
 goodbyes still queued, as a standalone server destroyed right after `stop()` does.
 
-**Thread-safety:** May be called from any thread.
+**Thread-safety:** Call on the executor thread, or while the executor is not running, as
+`start()` and the destructor.
 
 #### services
 
@@ -312,7 +316,10 @@ timer-based polling if unavailable. A custom `nic_monitor_options::enumerator` f
 the polling path. On Linux the netlink socket is drained by a 100 ms timer, so change
 detection has a latency floor of 100 ms. A drain ends at the first `ENOBUFS` (the kernel
 dropped notifications) and re-enumerates the interfaces.
-May be called from any thread.
+Calling `start()` on a running monitor is a no-op: it opens no second backend and does not
+add a second poll. `start()` after `stop()` starts a fresh backend.
+Call on the executor thread, or while the executor is not running; destroying the monitor
+follows the same rule.
 
 #### stop
 
@@ -321,7 +328,9 @@ void stop();
 ```
 
 Stops monitoring. Idempotent. Cancels timers and platform-native handles. Callbacks already
-posted to the executor but not yet run are dropped. May be called from any thread.
+posted to the executor but not yet run are dropped. On macOS, `stop()` waits until the
+system path monitor has finished its last update. Call on the executor thread, or while the
+executor is not running.
 
 #### current
 

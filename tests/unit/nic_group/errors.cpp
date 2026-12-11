@@ -60,6 +60,7 @@ std::vector<reported_error> start_failing(group_fixture &f, PeerOptions peer_opt
     Group grp{f.executor, failing_options(f, errors), std::move(peer_opts)};
     test_support::failure_injection guard{true, false};
     CHECK_NOTHROW(grp.start());
+    CHECK_NOTHROW(f.executor.drain());
     grp.stop();
     return errors;
 }
@@ -75,6 +76,7 @@ TEST_CASE("nic_group reports a server construction failure per NIC and stays usa
     {
         test_support::failure_injection guard{true, false};
         REQUIRE_NOTHROW(grp.start());
+        REQUIRE_NOTHROW(f.executor.drain());
     }
     CHECK(errors == construction_errors("service_server"));
 
@@ -134,7 +136,8 @@ TEST_CASE("nic_group stops the families already built when a later family throws
     };
     monitor_group grp{f.executor, std::move(grp_opts), one_monitor()};
     grp.watch("_test._tcp.local.");
-    CHECK_THROWS_AS(grp.start(), std::runtime_error);
+    CHECK_NOTHROW(grp.start());
+    CHECK_THROWS_AS(f.executor.drain(), std::runtime_error);
 
     group_sender sender{f.executor, ipv4_group};
     sender.send({.ipv4 = "192.0.2.10"});

@@ -76,7 +76,8 @@ public:
 
     void start()
     {
-        m_stopped.store(false, std::memory_order_release);
+        if(!m_stopped.exchange(false, std::memory_order_acq_rel))
+            return;
 
         if(m_opts.enumerator || !start_native_backend())
             schedule_poll();
@@ -118,6 +119,8 @@ private:
 #endif
 #ifdef __APPLE__
     void *m_path_monitor{nullptr}; // nw_path_monitor_t, opaque until the backend unit
+    void *m_path_queue{nullptr}; // dispatch_queue_t
+    void *m_path_cancelled{nullptr}; // dispatch_semaphore_t, signalled by the cancel handler
 #endif
 #ifdef _WIN32
     void *m_change_handle{nullptr}; // HANDLE, opaque until the backend unit

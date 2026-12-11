@@ -1,5 +1,9 @@
 #include "recv_loop/helpers.h"
 
+#include "mdnspp/testing/test_clock.h"
+
+#include <cstdint>
+
 using namespace mdnspp::test_support;
 
 TEST_CASE("recv_loop delivers injected packets")
@@ -22,9 +26,18 @@ TEST_CASE("recv_loop silence callback fires on timer fire")
 
 TEST_CASE("recv_loop resets silence timer on each packet")
 {
+    mdnspp::testing::scoped_test_clock clock;
     loop_rig rig;
-    rig.sock.enqueue(make_packet(4));
-    rig.sock.enqueue(make_packet(4));
     rig.loop.start();
-    REQUIRE(rig.timer.cancel_count() >= 2);
+    for(int32_t i = 0; i < 2; ++i)
+    {
+        mdnspp::testing::test_clock::advance(SILENCE_TIMEOUT / 2);
+        rig.sock.inject_receive(mdnspp::endpoint{}, make_packet(4));
+    }
+    rig.timer.fire();
+    REQUIRE(rig.silences == 0);
+    REQUIRE(rig.timer.last_duration() == SILENCE_TIMEOUT);
+    mdnspp::testing::test_clock::advance(SILENCE_TIMEOUT);
+    rig.timer.fire();
+    REQUIRE(rig.silences == 1);
 }

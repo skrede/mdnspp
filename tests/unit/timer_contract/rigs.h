@@ -1,17 +1,19 @@
 #ifndef HPP_GUARD_MDNSPP_TIMER_CONTRACT_RIGS_H
 #define HPP_GUARD_MDNSPP_TIMER_CONTRACT_RIGS_H
 
+#ifdef MDNSPP_HAS_ASIO
+#include "timer_contract/asio_rig.h"
+#endif
+
 #include "mdnspp/inproc/inproc_bus.h"
 #include "mdnspp/inproc/inproc_timer.h"
 #include "mdnspp/inproc/inproc_executor.h"
 
+#include "mdnspp/testing/mock_timer.h"
 #include "mdnspp/testing/test_clock.h"
+#include "mdnspp/testing/mock_executor.h"
 
 #include "mdnspp/default/default_timer.h"
-
-#ifdef MDNSPP_HAS_ASIO
-#include "mdnspp/asio/asio_timer.h"
-#endif
 
 #include <chrono>
 #include <memory>
@@ -86,33 +88,27 @@ struct inproc_rig
     std::unique_ptr<mdnspp::inproc::inproc_timer<mdnspp::testing::test_clock>> timer;
 };
 
-#ifdef MDNSPP_HAS_ASIO
-struct asio_rig
+struct mock_rig
 {
-    asio_rig()
-        : io()
-        , timer(std::make_unique<mdnspp::asio_timer>(io))
+    mock_rig()
+        : ex()
+        , timer(std::make_unique<mdnspp::testing::mock_timer>(ex))
     {
     }
 
-    void drain()
-    {
-        io.restart();
-        io.poll();
-    }
+    void drain() { ex.drain_posted(); }
 
-    void fire()
-    {
-        io.restart();
-        io.run();
-    }
+    void fire() { timer->fire(); }
 
-    asio::io_context io;
-    std::unique_ptr<mdnspp::asio_timer> timer;
+    mdnspp::testing::mock_executor ex;
+    std::unique_ptr<mdnspp::testing::mock_timer> timer;
 };
-#define TIMER_CONTRACT_RIGS timer_contract::default_rig, timer_contract::inproc_rig, timer_contract::asio_rig
+
+#ifdef MDNSPP_HAS_ASIO
+#define TIMER_CONTRACT_RIGS \
+    timer_contract::default_rig, timer_contract::inproc_rig, timer_contract::mock_rig, timer_contract::asio_rig
 #else
-#define TIMER_CONTRACT_RIGS timer_contract::default_rig, timer_contract::inproc_rig
+#define TIMER_CONTRACT_RIGS timer_contract::default_rig, timer_contract::inproc_rig, timer_contract::mock_rig
 #endif
 
 }

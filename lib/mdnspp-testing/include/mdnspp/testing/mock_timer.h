@@ -15,31 +15,35 @@ namespace mdnspp::testing {
 class mock_timer
 {
 public:
-    mock_timer()
+    explicit mock_timer(mock_executor &ex)
         : m_pending_handler{}
         , m_last_duration{0}
         , m_cancel_count{0}
+        , m_ex{ex}
     {
     }
 
-    explicit mock_timer(mock_executor &)
-        : mock_timer()
+    explicit mock_timer(mock_executor &ex, std::error_code &)
+        : mock_timer(ex)
     {
     }
 
-    explicit mock_timer(mock_executor &, std::error_code &)
-        : mock_timer()
+    ~mock_timer()
     {
+        abort_pending();
     }
 
-    // expires_after and cancel complete a pending wait last, so its handler may re-arm or destroy the timer.
+    mock_timer(const mock_timer &) = delete;
+    mock_timer &operator=(const mock_timer &) = delete;
+    mock_timer(mock_timer &&) = delete;
+    mock_timer &operator=(mock_timer &&) = delete;
+
+    // expires_after, cancel and destruction post a pending wait's aborted completion through the executor.
     void expires_after(std::chrono::milliseconds d)
     {
-        auto h = std::exchange(m_pending_handler, nullptr);
+        abort_pending();
         m_last_duration = d;
         m_cancel_count++;
-        if(h)
-            h(std::make_error_code(std::errc::operation_canceled));
     }
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
@@ -49,10 +53,8 @@ public:
 
     void cancel()
     {
-        auto h = std::exchange(m_pending_handler, nullptr);
+        abort_pending();
         m_cancel_count++;
-        if(h)
-            h(std::make_error_code(std::errc::operation_canceled));
     }
 
     void fire()
@@ -82,6 +84,17 @@ private:
     detail::move_only_function<void(std::error_code)> m_pending_handler;
     std::chrono::milliseconds m_last_duration;
     int32_t m_cancel_count;
+    mock_executor &m_ex;
+
+    void abort_pending()
+    {
+        if(!m_pending_handler)
+            return;
+        m_ex.post([handler = std::exchange(m_pending_handler, nullptr)]() mutable
+        {
+            handler(std::make_error_code(std::errc::operation_canceled));
+        });
+    }
 };
 
 }

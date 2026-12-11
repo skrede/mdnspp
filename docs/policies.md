@@ -289,7 +289,9 @@ See [Async Patterns](async-patterns.md) for all completion token forms.
 - Executor: `mdnspp::testing::mock_executor`
 
 mock_policy provides `mock_socket` (with packet enqueue/send inspection) and
-`mock_timer` (with manual fire/cancel control).
+`mock_timer` (with manual fire/cancel control). The mock timer is built from
+the executor and completes an aborted wait through it, like every shipped
+timer, so a test runs `ex.drain_posted()` before it observes the abort.
 Its `clock_type` is `mdnspp::testing::test_clock`, which only the test advances
 (`test_clock::advance`), so the deadlines a peer takes from its policy clock are
 deterministic.

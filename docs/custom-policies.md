@@ -182,10 +182,10 @@ deadline passes. An ended wait completes exactly once with an error equal to
 never inline (before `expires_after` or `cancel` returns) and never dropped.
 Destroying a timer with a pending wait posts the same completion; an executor
 destroyed before it runs that work destroys the handler uninvoked. A timer
-never completes an ended wait with success. `default_timer`, `inproc_timer`
-and `asio_timer` (as `asio::error::operation_aborted`, which compares equal to
-`std::errc::operation_canceled`) behave this way, and a custom timer must do the
-same. `mock_timer` still completes an ended wait inline.
+never completes an ended wait with success. Every shipped timer (default, asio,
+inproc and mock) posts the aborted completion through its executor
+(`asio_timer` as `asio::error::operation_aborted`, which compares equal to
+`std::errc::operation_canceled`), and a custom timer must do the same.
 
 Because the completion runs later, its handler may re-arm or destroy the timer,
 and it may run after the wait's owner re-armed the timer or was destroyed.

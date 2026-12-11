@@ -3,6 +3,8 @@
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/recv_filter.h"
+#include "mdnspp/detail/policy_clock.h"
+#include "mdnspp/detail/silence_deadline.h"
 
 #include "mdnspp/policy.h"
 
@@ -20,8 +22,6 @@ inline constexpr std::chrono::milliseconds infinite_silence_timeout =
 template <policy_like P>
 class recv_loop
 {
-    using clock_type = std::chrono::steady_clock;
-
 public:
     using socket_type = typename P::socket_type;
     using timer_type = typename P::timer_type;
@@ -39,12 +39,10 @@ public:
         packet_handler on_packet,
         move_only_function<void()> on_silence,
         error_handler on_error = nullptr)
-        : m_silence_pending(false)
-        , m_transient_failures(0)
+        : m_transient_failures(0)
         , m_alive(std::make_shared<bool>(true))
         , m_stopped(false)
-        , m_silence_timeout(silence_timeout)
-        , m_silence_deadline()
+        , m_silence(silence_timeout)
         , m_socket(socket)
         , m_timer(timer)
         , m_on_silence(std::move(on_silence))
@@ -129,56 +127,53 @@ private:
 
     void arm_silence_timer()
     {
-        m_silence_deadline = clock_type::now() + m_silence_timeout;
-        wait_silence(m_silence_timeout);
+        if(m_silence.restart())
+            wait_silence(m_silence.timeout());
     }
 
+    // A canceled wait's completion is posted and may run after the next wait is armed, so it leaves m_silence to
+    // whoever canceled the wait; a success that arrives once the wait is no longer armed is ignored likewise.
     void wait_silence(std::chrono::milliseconds delay)
     {
         if(m_stopped.load(std::memory_order_acquire))
             return;
-        m_silence_pending = true;
+        m_silence.arm();
         m_timer.expires_after(delay);
         m_timer.async_wait(
             [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
             {
-                if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire))
+                if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire) || !m_silence.armed())
                     return;
-                m_silence_pending = false;
-                m_on_silence();
+                if(const std::chrono::milliseconds rest = m_silence.expire(); rest > std::chrono::milliseconds::zero())
+                    wait_silence(rest);
+                else
+                    m_on_silence();
             });
     }
 
-    // m_silence_pending means a silence wait is owed, not armed: it survives the cancellation by expires_after, and the
-    // owed wait resumes for the rest of its deadline. No receive is armed during the backoff to re-arm it underneath.
+    // The backoff borrows the timer: an owed silence wait resumes afterwards for the rest of its deadline, and no
+    // receive is armed meanwhile to move that deadline.
     void defer_rearm()
     {
         if(m_stopped.load(std::memory_order_acquire))
             return;
+        m_silence.suspend();
         m_timer.expires_after(transient_backoff_delay(m_transient_failures));
         m_timer.async_wait(
             [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
             {
                 if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire))
                     return;
-                if(m_silence_pending)
-                {
-                    auto now = clock_type::now();
-                    auto remaining = m_silence_deadline > now
-                        ? std::chrono::ceil<std::chrono::milliseconds>(m_silence_deadline - now)
-                        : std::chrono::milliseconds::zero();
-                    wait_silence(remaining);
-                }
+                if(m_silence.owed())
+                    wait_silence(m_silence.remaining());
                 arm_receive();
             });
     }
 
-    bool m_silence_pending;
     uint32_t m_transient_failures;
     std::shared_ptr<bool> m_alive;
     std::atomic<bool> m_stopped;
-    std::chrono::milliseconds m_silence_timeout;
-    clock_type::time_point m_silence_deadline;
+    silence_deadline<policy_clock_t<P>> m_silence;
     socket_type &m_socket;
     timer_type &m_timer;
     move_only_function<void()> m_on_silence;

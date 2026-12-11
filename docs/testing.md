@@ -29,8 +29,12 @@ real network I/O with controllable in-process fakes:
   receive before the handler's owner is destroyed or the socket is closed, and
   the completion still runs afterwards. It returns an empty callable when no
   receive is pending.
-- `mock_timer` — supports manual `fire()` and `cancel()` for deterministic
-  timer control. `expire()` hands out the pending wait as a success completion
+- `mock_timer` — built from a `mock_executor` (it has no default constructor)
+  and supports manual `fire()` and `cancel()` for deterministic timer control.
+  `fire()` completes the pending wait with success at once; `expires_after`,
+  `cancel` and destruction post its `operation_canceled` completion through the
+  executor, so a test calls `drain_posted()` before it observes the abort.
+  `expire()` hands out the pending wait as a success completion
   that the test runs later; a following `expires_after` or `cancel` cannot
   reach it, as a backend that posts completions delivers one queued before a
   re-arm.
@@ -309,7 +313,12 @@ Unit tests cover:
   and unbound servers, every address of a missing family sorted and once each
   (advertised_addresses_test)
 - Receive-loop lifecycle, delivery, error propagation and stop behavior
-  (tests/unit/recv_loop/: recv_loop_*_test)
+  (tests/unit/recv_loop/: recv_loop_*_test); a relevant packet moves the
+  silence deadline without ending the armed wait, a wait that ends before the
+  moved deadline resumes for the rest, and neither the deferred abort of a wait
+  a receive backoff replaced nor a completion that expired before the backoff
+  disturbs it (recv_loop_deferred_abort_test); steady-state receive through the
+  loop over the default policy allocates nothing (recv_loop_no_alloc_test)
 - Receive ancillary data: TTL, hop limit, arrival interface and destination
   address, including truncated control data (recv_ancillary_test,
   recv_ancillary_bounds_test, recv_ancillary_destination_test; the WSAMSG
@@ -414,8 +423,9 @@ Unit tests cover:
   `announce_growth_factor` of 3.0; a drain that never settles (a timer re-armed
   at zero delay, a callable that keeps posting itself) reports
   `mdns_error::timeout` instead of hanging (inproc_harness_test)
-- Timer contract over the default, in-process and asio timers (rigs in
-  `timer_contract/rigs.h`; the asio rig only when asio is enabled):
+- Timer contract over the default, in-process, mock and asio timers, one suite
+  for all four (rigs in `timer_contract/rigs.h` and `timer_contract/asio_rig.h`;
+  the asio rig only when asio is enabled):
   `expires_after`, `cancel` and destruction complete a pending wait once with
   `operation_canceled` through the executor, never before they return; a second
   cancel or a cancel without a pending wait completes nothing; a handler may

@@ -37,6 +37,12 @@ inline void fire_follow_up_after(browse_rig &rig, std::chrono::milliseconds dela
     rig.ex.drain_posted();
 }
 
+inline void fire_silence_after(browse_rig &rig, std::chrono::milliseconds delay)
+{
+    test_clock::advance(delay);
+    rig.fire_silence();
+}
+
 inline void run_follow_ups_until(browse_rig &rig, std::chrono::milliseconds end)
 {
     auto &timer = rig.sd.follow_up_timer_for_test();

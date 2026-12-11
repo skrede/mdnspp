@@ -9,3 +9,5 @@ if (TARGET mdnspp::asio)
         target_compile_definitions(${rig_test} PRIVATE MDNSPP_HAS_ASIO=1)
     endforeach ()
 endif ()
+
+make_subdir_test(recv_loop_deferred_abort_test recv_loop/deferred_abort.cpp)

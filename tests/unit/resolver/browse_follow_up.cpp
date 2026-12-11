@@ -53,7 +53,7 @@ TEST_CASE("a browse resolves a PTR-only responder through SRV, TXT and address f
     CHECK(asks(second[1], host, dns_type::aaaa));
 
     rig.inject(address());
-    rig.fire_silence();
+    fire_silence_after(rig, mdnspp::query_options{}.silence_timeout);
     check_complete(rig);
 }
 
@@ -70,8 +70,18 @@ TEST_CASE("an answer restarts the silence wait and a follow-up send does not", "
     rig.inject(response_packet({srv_record("Other._ipp._tcp.local", "other.local", 631, 4500)}));
     CHECK(rig.sd.timer().cancel_count() == restarts);
 
-    rig.inject(srv_and_txt());
-    CHECK(rig.sd.timer().cancel_count() == restarts + 1);
+    SECTION("without the answer the silence wait ends at its first deadline")
+    {
+        rig.fire_silence();
+        CHECK(rig.done);
+    }
+    SECTION("the answer moves the deadline a full silence period past its arrival")
+    {
+        rig.inject(srv_and_txt());
+        rig.fire_silence();
+        CHECK_FALSE(rig.done);
+        CHECK(rig.sd.timer().last_duration() == mdnspp::query_options{}.silence_timeout);
+    }
 }
 
 TEST_CASE("an unresponsive responder ends the browse at the silence timeout with its partial",

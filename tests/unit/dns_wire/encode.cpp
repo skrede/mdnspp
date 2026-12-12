@@ -30,6 +30,21 @@ void check_mixed_entries(const std::vector<std::byte> &result)
     }
 }
 
+void check_mixed_entry_set()
+{
+    GIVEN("a set of TXT entries including one >255 chars")
+    {
+        std::string long_value(300, 'x');
+        std::vector<service_txt> entries = {
+            service_txt{"key", "val"},
+            service_txt{"flag", std::nullopt},
+            service_txt{"big", long_value},
+        };
+        auto result = mdnspp::detail::encode_txt_records(entries);
+        check_mixed_entries(result);
+    }
+}
+
 void check_entry_length_boundary()
 {
     GIVEN("a TXT entry with exactly 255 bytes")
@@ -78,18 +93,7 @@ void check_single_label_bounds()
 SCENARIO("encode_txt_records handles entry with value, entry without value, and oversized entry",
          "[response_detail][encode_txt_records]")
 {
-    GIVEN("a set of TXT entries including one >255 chars")
-    {
-        std::string long_value(300, 'x');
-        std::vector<service_txt> entries = {
-            service_txt{"key", "val"},
-            service_txt{"flag", std::nullopt},
-            service_txt{"big", long_value},
-        };
-        auto result = mdnspp::detail::encode_txt_records(entries);
-        check_mixed_entries(result);
-    }
-
+    check_mixed_entry_set();
     check_entry_length_boundary();
 
     GIVEN("no TXT entries at all")

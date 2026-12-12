@@ -48,17 +48,8 @@ void second_operation_sections(discovery_fixture &f)
     }
 }
 
-}
-
-SCENARIO("operations on one service_discovery are mutually exclusive", "[service_discovery][one-shot]")
+void stopped_before_start_sections()
 {
-    GIVEN("a service_discovery with a discover in flight")
-    {
-        discovery_fixture f;
-        f.discover();
-        second_operation_sections(f);
-    }
-
     GIVEN("a service_discovery stopped before ever starting")
     {
         discovery_fixture f;
@@ -75,6 +66,20 @@ SCENARIO("operations on one service_discovery are mutually exclusive", "[service
             }
         }
     }
+}
+
+}
+
+SCENARIO("operations on one service_discovery are mutually exclusive", "[service_discovery][one-shot]")
+{
+    GIVEN("a service_discovery with a discover in flight")
+    {
+        discovery_fixture f;
+        f.discover();
+        second_operation_sections(f);
+    }
+
+    stopped_before_start_sections();
 }
 
 SCENARIO("service_discovery stop with both discover and browse loops", "[service_discovery][stop][browse]")

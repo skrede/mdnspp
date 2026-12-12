@@ -2,6 +2,19 @@
 
 using mdnspp::detail::skip_dns_name;
 
+static void check_reserved_tag_rejected(std::string_view given, const std::vector<std::byte> &buf)
+{
+    GIVEN(given)
+    {
+        std::size_t offset = 0;
+        THEN("skip and read agree on rejection")
+        {
+            REQUIRE_FALSE(skip_dns_name(std::span<const std::byte>(buf), offset));
+            REQUIRE_FALSE(mdnspp::detail::read_dns_name(std::span<const std::byte>(buf), 0).has_value());
+        }
+    }
+}
+
 SCENARIO("skip_dns_name with pointer where second byte is at end of buffer", "[dns_read][skip_dns_name]")
 {
     GIVEN("a 1-byte buffer containing only the pointer tag 0xC0")
@@ -43,27 +56,8 @@ SCENARIO("skip_dns_name where label extends past end of buffer", "[dns_read][ski
 SCENARIO("skip_dns_name rejects reserved label tags exactly like read_dns_name",
          "[dns_read][skip_dns_name][safety]")
 {
-    using mdnspp::detail::read_dns_name;
-
-    GIVEN("a buffer whose first byte carries the reserved 01 tag (0x40)")
-    {
-        auto buf = bytes({0x40, 'a', 0x00});
-        std::size_t offset = 0;
-        THEN("skip and read agree on rejection")
-        {
-            REQUIRE_FALSE(skip_dns_name(std::span<const std::byte>(buf), offset));
-            REQUIRE_FALSE(read_dns_name(std::span<const std::byte>(buf), 0).has_value());
-        }
-    }
-
-    GIVEN("a buffer whose first byte carries the reserved 10 tag (0x80)")
-    {
-        auto buf = bytes({0x80, 'a', 0x00});
-        std::size_t offset = 0;
-        THEN("skip and read agree on rejection")
-        {
-            REQUIRE_FALSE(skip_dns_name(std::span<const std::byte>(buf), offset));
-            REQUIRE_FALSE(read_dns_name(std::span<const std::byte>(buf), 0).has_value());
-        }
-    }
+    check_reserved_tag_rejected("a buffer whose first byte carries the reserved 01 tag (0x40)",
+                                bytes({0x40, 'a', 0x00}));
+    check_reserved_tag_rejected("a buffer whose first byte carries the reserved 10 tag (0x80)",
+                                bytes({0x80, 'a', 0x00}));
 }

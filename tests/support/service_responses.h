@@ -95,6 +95,15 @@ inline void add_any_answers(response_section &answers, const detail::service_wir
     answers.add(w.name_service_name, dns_type::txt, ttls.txt, w.rdata_txt);
 }
 
+inline bool add_address_answers(response_section &answers, dns_type qtype, const detail::service_wire_records &w,
+                                const response_ttls &ttls)
+{
+    if(qtype != dns_type::a && qtype != dns_type::aaaa)
+        return false;
+    answers.add_addresses(w, ttls, qtype == dns_type::a ? address_family::ipv4 : address_family::ipv6);
+    return true;
+}
+
 inline bool add_answer_records(response_section &answers, dns_type qtype, const detail::service_wire_records &w,
                                const response_ttls &ttls)
 {
@@ -106,12 +115,6 @@ inline bool add_answer_records(response_section &answers, dns_type qtype, const 
     case dns_type::srv:
         answers.add(w.name_service_name, dns_type::srv, ttls.srv, w.rdata_srv);
         return true;
-    case dns_type::a:
-        answers.add_addresses(w, ttls, address_family::ipv4);
-        return true;
-    case dns_type::aaaa:
-        answers.add_addresses(w, ttls, address_family::ipv6);
-        return true;
     case dns_type::txt:
         answers.add(w.name_service_name, dns_type::txt, ttls.txt, w.rdata_txt);
         return true;
@@ -119,7 +122,7 @@ inline bool add_answer_records(response_section &answers, dns_type qtype, const 
         add_any_answers(answers, w, ttls);
         return true;
     default:
-        return false;
+        return add_address_answers(answers, qtype, w, ttls);
     }
 }
 

@@ -20,6 +20,15 @@ static void check_rejected(std::string_view given, std::string_view name)
     }
 }
 
+static void check_components(const mdnspp::service_type_info &info, std::string_view type_name,
+                             std::string_view service_type)
+{
+    REQUIRE(info.type_name == type_name);
+    REQUIRE(info.protocol == "_tcp");
+    REQUIRE(info.domain == "local");
+    REQUIRE(info.service_type == service_type);
+}
+
 SCENARIO("make_service_type splits PTR name into components", "[dns_wire][make_service_type]")
 {
     GIVEN("the service type _http._tcp.local")
@@ -27,10 +36,7 @@ SCENARIO("make_service_type splits PTR name into components", "[dns_wire][make_s
         auto info = make_service_type("_http._tcp.local");
         THEN("type_name is _http, protocol is _tcp, domain is local")
         {
-            REQUIRE(info.type_name == "_http");
-            REQUIRE(info.protocol == "_tcp");
-            REQUIRE(info.domain == "local");
-            REQUIRE(info.service_type == "_http._tcp.local");
+            check_components(info, "_http", "_http._tcp.local");
         }
     }
 
@@ -39,10 +45,7 @@ SCENARIO("make_service_type splits PTR name into components", "[dns_wire][make_s
         auto info = make_service_type("_ipp._tcp.local.");
         THEN("trailing dot is stripped and components are correct")
         {
-            REQUIRE(info.type_name == "_ipp");
-            REQUIRE(info.protocol == "_tcp");
-            REQUIRE(info.domain == "local");
-            REQUIRE(info.service_type == "_ipp._tcp.local");
+            check_components(info, "_ipp", "_ipp._tcp.local");
         }
     }
 }

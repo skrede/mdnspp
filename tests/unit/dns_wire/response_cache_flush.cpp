@@ -16,6 +16,20 @@ static uint16_t find_first_rr_rrclass(const std::vector<std::byte> &pkt)
     return read_u16_be(pkt.data() + offset + 2);
 }
 
+static void check_only_ptr_lacks_cache_flush(const std::vector<std::byte> &pkt)
+{
+    auto rrs = collect_rr_type_class(pkt);
+    REQUIRE_FALSE(rrs.empty());
+
+    for(auto [rtype, rclass] : rrs)
+    {
+        if(rtype == mdnspp::detail::to_underlying(mdnspp::dns_type::ptr))
+            REQUIRE(rclass == 0x0001);
+        else
+            REQUIRE(rclass == 0x8001);
+    }
+}
+
 SCENARIO("build_answer_packets PTR answer does NOT have cache-flush bit set", "[build_answer_packets][cache_flush]")
 {
     GIVEN("a service_info with both addresses")
@@ -66,16 +80,7 @@ SCENARIO("build_answer_packets ANY sets cache-flush on unique records only", "[b
 
             THEN("PTR has rrclass 0x0001, SRV/A/AAAA/TXT have rrclass 0x8001")
             {
-                auto rrs = collect_rr_type_class(pkt);
-                REQUIRE_FALSE(rrs.empty());
-
-                for(auto [rtype, rclass] : rrs)
-                {
-                    if(rtype == mdnspp::detail::to_underlying(mdnspp::dns_type::ptr))
-                        REQUIRE(rclass == 0x0001);
-                    else
-                        REQUIRE(rclass == 0x8001);
-                }
+                check_only_ptr_lacks_cache_flush(pkt);
             }
         }
     }

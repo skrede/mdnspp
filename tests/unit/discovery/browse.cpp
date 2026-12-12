@@ -17,6 +17,15 @@ void check_resolved_myservice(const resolved_service &svc)
     REQUIRE(svc.ipv4_addresses[0] == "192.168.1.1");
 }
 
+void check_partial_service(const resolved_service &svc)
+{
+    REQUIRE(svc.instance_name == "PartialService._http._tcp.local");
+    REQUIRE(svc.hostname.empty());
+    REQUIRE(svc.port == 0);
+    REQUIRE(svc.ipv4_addresses.empty());
+    REQUIRE(svc.ipv6_addresses.empty());
+}
+
 void resolved_sections(discovery_fixture &f)
 {
     THEN("callback fires with one resolved_service")
@@ -92,12 +101,7 @@ SCENARIO("async_browse delivers partial service when only PTR record arrives", "
             {
                 REQUIRE(f.browsed.fired);
                 REQUIRE(f.browsed.results.size() == 1);
-                const auto &svc = f.browsed.results[0];
-                REQUIRE(svc.instance_name == "PartialService._http._tcp.local");
-                REQUIRE(svc.hostname.empty());
-                REQUIRE(svc.port == 0);
-                REQUIRE(svc.ipv4_addresses.empty());
-                REQUIRE(svc.ipv6_addresses.empty());
+                check_partial_service(f.browsed.results[0]);
             }
         }
     }

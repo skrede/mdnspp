@@ -27,6 +27,20 @@ void enumerate_sections(discovery_fixture &f, const enumerate_outcome &types)
     }
 }
 
+void subtype_sections(discovery_fixture &f)
+{
+    THEN("a PTR query for _printer._sub._http._tcp.local was sent")
+    {
+        check_sent_to_multicast(f);
+    }
+
+    AND_THEN("the callback fires with the subtype PTR record")
+    {
+        check_completed(f.found);
+        check_single_ptr(f.found.results, "MyService");
+    }
+}
+
 }
 
 SCENARIO("async_enumerate_types returns parsed service types", "[service_discovery][enumerate]")
@@ -59,17 +73,7 @@ SCENARIO("async_discover_subtype discovers subtype instances", "[service_discove
             f.sd.async_discover_subtype("_http._tcp.local.", "_printer", record_into(f.found));
             f.fire_delay();
             f.fire_silence();
-
-            THEN("a PTR query for _printer._sub._http._tcp.local was sent")
-            {
-                check_sent_to_multicast(f);
-            }
-
-            AND_THEN("the callback fires with the subtype PTR record")
-            {
-                check_completed(f.found);
-                check_single_ptr(f.found.results, "MyService");
-            }
+            subtype_sections(f);
         }
     }
 }

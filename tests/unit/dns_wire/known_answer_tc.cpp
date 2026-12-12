@@ -24,6 +24,24 @@ static std::vector<mdnspp::mdns_record_variant> make_large_ptr_known_answers(std
     return records;
 }
 
+static void check_empty_known_answer_packet(const std::vector<std::vector<std::byte>> &packets)
+{
+    THEN("exactly one packet is returned")
+    {
+        REQUIRE(packets.size() == 1);
+    }
+
+    THEN("the packet does not have TC bit set")
+    {
+        REQUIRE_FALSE(has_tc_bit(packets[0]));
+    }
+
+    THEN("ancount is 0")
+    {
+        REQUIRE(packet_ancount(packets[0]) == 0);
+    }
+}
+
 static void check_single_packet_contents(const std::vector<std::vector<std::byte>> &packets)
 {
     THEN("the single packet does NOT have the TC bit set")
@@ -104,20 +122,7 @@ SCENARIO("build_dns_query_tc returns single packet for empty known answers",
         WHEN("build_dns_query_tc is called")
         {
             auto packets = build_dns_query_tc("_http._tcp.local.", mdnspp::dns_type::ptr, empty);
-            THEN("exactly one packet is returned")
-            {
-                REQUIRE(packets.size() == 1);
-            }
-
-            THEN("the packet does not have TC bit set")
-            {
-                REQUIRE_FALSE(has_tc_bit(packets[0]));
-            }
-
-            THEN("ancount is 0")
-            {
-                REQUIRE(packet_ancount(packets[0]) == 0);
-            }
+            check_empty_known_answer_packet(packets);
         }
     }
 }

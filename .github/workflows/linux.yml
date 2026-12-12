@@ -136,7 +136,7 @@ jobs:
       matrix:
         include:
           - name: asan-ubsan
-            flags: "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+            flags: "-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -fno-omit-frame-pointer"
           - name: tsan
             flags: "-fsanitize=thread -fno-omit-frame-pointer"
 

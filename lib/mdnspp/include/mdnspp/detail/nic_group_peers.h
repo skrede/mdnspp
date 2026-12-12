@@ -112,8 +112,6 @@ public:
             {
                 grp.on_record(nic, sender, record);
             };
-        if(m_grp_opts.on_error)
-            cloned.on_error = stamped_error(target.nic);
         std::error_code ec;
         auto peer = std::make_unique<basic_observer<P>>(m_executor, std::move(cloned), target.sock_opts,
                                                         m_grp_opts.mdns_opts, ec);

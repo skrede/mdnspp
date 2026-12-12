@@ -23,7 +23,7 @@ void on_error(
 
 A fatal receive error is not reported here: it stops the server and completes `on_ready` (while probing or announcing) and then `on_done` with that error (see [async_start](../service_server.md#async_start)).
 
-The same `error_handler` shape appears on the consumer side as `monitor_options::on_error`, `query_options::on_error`, and `observer_options::on_error`.
+The same `error_handler` shape appears on the consumer side as `monitor_options::on_error` and `query_options::on_error`.
 
 ## Why
 

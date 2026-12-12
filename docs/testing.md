@@ -474,7 +474,8 @@ Unit tests cover:
   (lifetime_querier_asio_test); a destroyed observer posts its pending
   completion, a rejected observe's completion still runs after the observer
   is destroyed, and a fatal receive error completes the observation once
-  with the error, never through `on_error` (lifetime_observer_completion_test);
+  with the error, and `observer_options` has no error hook
+  (lifetime_observer_completion_test);
   the same for the monitor's `on_done`, whose fatal receive error also
   cancels the query scheduler (lifetime_monitor_completion_test); an
   `asio::use_future` observation reports `broken_promise` when the context is
@@ -802,7 +803,7 @@ instead. `MDNSPP_REQUIRE_NETWORK` does not affect them. The Linux workflow's
 The Linux workflow runs the full test suite (including asio and encrypt) in
 two additional configurations on Clang:
 
-- **asan-ubsan** — `-fsanitize=address,undefined -fno-sanitize-recover=all`
+- **asan-ubsan** — `-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all`
 - **tsan** — `-fsanitize=thread`; this is the configuration under which
   `asio_tsan_server_test` and `asio_tsan_updates_test` exercise cross-thread
   `stop()` / `update_service_info` races meaningfully. The allocation-counting

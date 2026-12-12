@@ -54,7 +54,7 @@ inline std::error_code validate_nic_group_peer_options(const monitor_options &op
 
 inline std::error_code validate_nic_group_peer_options(const observer_options &opts) noexcept
 {
-    if(opts.on_record || opts.on_error)
+    if(opts.on_record)
         return std::make_error_code(std::errc::invalid_argument);
     return {};
 }

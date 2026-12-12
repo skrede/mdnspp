@@ -52,7 +52,7 @@ using monitor_completion_handler = move_only_function<void(std::error_code)>;
 | Type | Signature | Used by |
 |------|-----------|---------|
 | `record_callback` | `void(const endpoint &, const mdns_record_variant &)` | `query_options::on_record`, `observer_options::on_record` |
-| `error_handler` | `void(std::error_code, std::string_view)` | `service_options::on_error`, `monitor_options::on_error`, `query_options::on_error`, `observer_options::on_error` |
+| `error_handler` | `void(std::error_code, std::string_view)` | `service_options::on_error`, `monitor_options::on_error`, `query_options::on_error` |
 | `querier_completion_handler` | `void(std::error_code, std::vector<mdns_record_variant>)` | `basic_querier::async_query` |
 | `observer_completion_handler` | `void(std::error_code)` | `basic_observer::async_observe` |
 | `discovery_completion_handler` | `void(std::error_code, std::vector<mdns_record_variant>)` | `basic_service_discovery::async_discover` |

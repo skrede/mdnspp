@@ -3,9 +3,10 @@
 ## Overview
 
 `observer_options` controls the behavior of an observer: an optional
-per-record callback invoked as mDNS records are received, and an optional
-error handler. Construct with `observer_options{}` for a silent observer, or
-provide a callback to process records as they arrive.
+per-record callback invoked as mDNS records are received. Construct with
+`observer_options{}` for a silent observer, or provide a callback to process
+records as they arrive. The observer reports a fatal receive error through
+the `async_observe` completion handler, so the options carry no error hook.
 
 **Header:**
 
@@ -25,23 +26,20 @@ namespace mdnspp {
 struct observer_options
 {
     using record_callback = mdnspp::record_callback;
-    using error_handler = mdnspp::error_handler;
 
     record_callback on_record{};
-    error_handler on_error{};
 };
 
 }
 ```
 
-`record_callback` and `error_handler` are defined in `<mdnspp/callback_types.h>` (included transitively).
+`record_callback` is defined in `<mdnspp/callback_types.h>` (included transitively).
 
 ## Fields
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `on_record` | `record_callback` | `{}` (none) | Called once per parsed DNS record with the sender endpoint and record variant. |
-| `on_error` | `error_handler` | `{}` (none) | Kept for compatibility; the observer does not call it. A fatal receive error completes the `async_observe` handler instead. |
 
 ### on_record
 
@@ -60,23 +58,6 @@ mdnspp::observer_options opts{
         std::visit([&](const auto &r) {
             std::cout << sender << " -> " << r << std::endl;
         }, rec);
-    }
-};
-```
-
-### on_error
-
-Kept for compatibility; the observer does not call it. The observer sends
-nothing, and a fatal receive error ends the observation and completes the
-`async_observe` handler with that error (see [observer](observer.md)).
-
-**Default:** None.
-
-```cpp
-mdnspp::observer_options opts{
-    .on_error = [](std::error_code ec, std::string_view context)
-    {
-        std::cerr << context << ": " << ec.message() << std::endl;
     }
 };
 ```

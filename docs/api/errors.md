@@ -120,7 +120,8 @@ completes its operation. Call `stop()`, or destroy the peer, to end it.
    other failures that do not end the operation are reported through
    the `error_handler on_error{}`
    field of `service_options`, `monitor_options` and `query_options`
-   (`observer_options::on_error` is kept but never called). The handler receives the error code and a context
+   (`observer_options` has none; an observer reports a fatal receive error
+   through its `async_observe` handler). The handler receives the error code and a context
    string identifying the failure site. Without a handler these errors are
    silently ignored.
 4. **`expected` returns.** Validation utilities return

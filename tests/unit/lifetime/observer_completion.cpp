@@ -3,15 +3,15 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
-#include <string>
-#include <vector>
 #include <cstdint>
-#include <string_view>
 #include <system_error>
 
 namespace {
 
 using test_observer = basic_observer<mock_policy>;
+
+template <typename Options>
+concept has_error_hook = requires(Options options) { options.on_error; };
 
 struct counted_outcome
 {
@@ -38,7 +38,6 @@ struct observer_rig
 {
     observer_rig()
         : ex{}
-        , contexts{}
         , records{0}
         , obs{std::make_unique<test_observer>(ex, options())}
     {
@@ -47,15 +46,13 @@ struct observer_rig
     void fail(std::errc code) { obs->socket().inject_error(std::make_error_code(code)); }
 
     mock_executor ex;
-    std::vector<std::string> contexts;
     uint32_t records;
     std::unique_ptr<test_observer> obs;
 
 private:
     observer_options options()
     {
-        return {.on_record = [this](const endpoint &, const mdns_record_variant &) { ++records; },
-                .on_error = [this](std::error_code, std::string_view where) { contexts.emplace_back(where); }};
+        return {.on_record = [this](const endpoint &, const mdns_record_variant &) { ++records; }};
     }
 };
 
@@ -106,8 +103,12 @@ TEST_CASE("an observe after stop is rejected and completes after destruction", "
     CHECK(after_stop.ec == std::errc::invalid_argument);
 }
 
-TEST_CASE("a fatal receive error completes the observe once with the error and never reaches on_error",
-          "[lifetime][observer][fatal]")
+TEST_CASE("observer_options carries no error hook", "[lifetime][observer]")
+{
+    STATIC_REQUIRE_FALSE(has_error_hook<observer_options>);
+}
+
+TEST_CASE("a fatal receive error completes the observe once with the error", "[lifetime][observer][fatal]")
 {
     observer_rig rig;
     counted_outcome done;
@@ -117,7 +118,6 @@ TEST_CASE("a fatal receive error completes the observe once with the error and n
 
     CHECK(done.calls == 1);
     CHECK(done.ec == std::errc::bad_file_descriptor);
-    CHECK(rig.contexts.empty());
     CHECK_FALSE(rig.obs->socket().has_pending_receive());
 }
 
@@ -141,7 +141,6 @@ TEST_CASE("stop and a fatal receive error complete the observe once, first one w
         CHECK(done.ec == std::errc::bad_file_descriptor);
     }
     CHECK(done.calls == 1);
-    CHECK(rig.contexts.empty());
 }
 
 TEST_CASE("a fatal receive error without a handler stops the observer and invokes nothing",
@@ -154,7 +153,6 @@ TEST_CASE("a fatal receive error without a handler stops the observer and invoke
     rig.obs->socket().inject_receive(endpoint{}, make_a_response("myhost.local.", 192, 168, 1, 1));
     rig.ex.drain_posted();
 
-    CHECK(rig.contexts.empty());
     CHECK(rig.records == 0);
     CHECK(rig.obs->socket().queue_empty());
 }

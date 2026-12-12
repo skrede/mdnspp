@@ -32,9 +32,10 @@ TEST_CASE("nic_group forwards server callbacks to every per-NIC server", "[nic_g
     group_fixture f;
     std::vector<std::string> query_senders;
     auto srv_opts = server_opts({"svc._test._tcp.local."});
-    srv_opts[0].service.on_query = [&](const endpoint &sender, dns_type, response_mode)
+    srv_opts[0].service.on_query = [&](const endpoint &sender, dns_type type, response_mode)
     {
-        query_senders.push_back(sender.address);
+        if(type == dns_type::ptr)
+            query_senders.push_back(sender.address);
     };
 
     server_group grp{f.executor, f.make_grp_opts(), std::move(srv_opts)};

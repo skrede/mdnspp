@@ -54,9 +54,9 @@ struct sibling_watch
     {
         server_peer_options opts{.info = std::move(info)};
         opts.service.probe_initial_delay_max = probe_bound;
-        opts.service.on_conflict = [this](const conflict_info &info) -> std::optional<std::string>
+        opts.service.on_conflict = [this](const conflict_info &conflict) -> std::optional<std::string>
         {
-            ++(info.type == conflict_type::name_conflict ? name_conflicts : deferrals);
+            ++(conflict.type == conflict_type::name_conflict ? name_conflicts : deferrals);
             return std::nullopt;
         };
         opts.service.on_query = [this](const endpoint &, dns_type type, response_mode)

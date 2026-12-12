@@ -26,12 +26,12 @@ advance_backoff(query_backoff_state &s, const mdns_options &opts) noexcept
     }
 
     // Floating point, so that a fractional multiplier is not truncated (1.5 x 1000 ms is 1500 ms, not 1000 ms).
-    using namespace std::chrono;
     auto next_fp = static_cast<double>(s.current_interval.count()) * opts.backoff_multiplier;
     if(!(next_fp < static_cast<double>(opts.max_interval.count())))
         s.current_interval = opts.max_interval;
     else
-        s.current_interval = duration_cast<milliseconds>(duration<double, std::milli>(next_fp));
+        s.current_interval = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::duration<double, std::milli>(next_fp));
     return s.current_interval;
 }
 

@@ -66,6 +66,13 @@ inline bool follow_compression_pointer(std::span<const std::byte> buf, size_t &o
     return true;
 }
 
+inline void append_label_bytes(std::span<const std::byte> buf, size_t begin, size_t end, std::string &result)
+{
+    for(size_t i = begin; i < end; ++i)
+        append_escaped_label_byte(result, static_cast<char>(static_cast<uint8_t>(buf[i])));
+    result += '.';
+}
+
 // The 255-octet limit (RFC 1035 §3.1) is measured on the wire form, not the longer escaped presentation form.
 inline bool append_wire_label(std::span<const std::byte> buf, size_t &offset, uint8_t label_len,
                               size_t &wire_len, std::string &result)
@@ -86,9 +93,7 @@ inline bool append_wire_label(std::span<const std::byte> buf, size_t &offset, ui
     if(wire_len > max_wire_len)
         return false;
 
-    for(size_t i = label_start; i < label_end; ++i)
-        append_escaped_label_byte(result, static_cast<char>(static_cast<uint8_t>(buf[i])));
-    result += '.';
+    append_label_bytes(buf, label_start, label_end, result);
 
     offset = label_end;
     return true;

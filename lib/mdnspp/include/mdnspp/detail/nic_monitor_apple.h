@@ -24,6 +24,23 @@ inline void attach_serial_queue(nw_path_monitor_t monitor, void *&queue, void *&
     nw_path_monitor_set_cancel_handler(monitor, ^{ dispatch_semaphore_signal(signal); });
 }
 
+template <policy_like P, typename Apply>
+inline void set_path_update_handler(nw_path_monitor_t monitor, typename P::executor_type ex,
+                                    std::weak_ptr<bool> weak, Apply apply)
+{
+    nw_path_monitor_set_update_handler(monitor, ^(nw_path_t /*path*/)
+    {
+        P::post(ex, [weak, apply]
+        {
+            if(weak.expired()) return;
+            std::error_code ec;
+            auto interfaces = enumerate_interfaces(ec);
+            if(!ec)
+                apply(std::move(interfaces));
+        });
+    });
+}
+
 }
 
 // Updates run on a private serial queue and stop() waits for the cancel handler, after which Network.framework runs
@@ -37,20 +54,9 @@ bool basic_nic_monitor<P>::start_native_backend()
     m_path_monitor = static_cast<void *>(monitor);
     detail::attach_serial_queue(monitor, m_path_queue, m_path_cancelled);
 
-    executor_type ex = m_executor;
-    auto weak = std::weak_ptr<bool>(m_alive);
     auto *self = this;
-    nw_path_monitor_set_update_handler(monitor, ^(nw_path_t /*path*/)
-    {
-        P::post(ex, [self, weak]
-        {
-            if(weak.expired()) return;
-            std::error_code ec;
-            auto interfaces = enumerate_interfaces(ec);
-            if(!ec)
-                self->apply_diff(std::move(interfaces));
-        });
-    });
+    auto apply = [self](std::vector<network_interface> interfaces) { self->apply_diff(std::move(interfaces)); };
+    detail::set_path_update_handler<P>(monitor, m_executor, std::weak_ptr<bool>(m_alive), apply);
 
     nw_path_monitor_start(monitor);
     return true;

@@ -31,6 +31,15 @@ inline service_txt split_txt_entry(std::string_view entry_sv)
 
 // RFC 6763 §6.4: zero-length strings (the canonical empty TXT record is one) and strings starting with '=' (no key)
 // are ignored.
+inline void append_txt_entry(std::vector<service_txt> &entries, std::span<const std::byte> buffer, size_t pos,
+                             uint8_t entry_len)
+{
+    if(entry_len == 0 || static_cast<char>(static_cast<uint8_t>(buffer[pos])) == '=')
+        return;
+    entries.push_back(
+        split_txt_entry(std::string_view(reinterpret_cast<const char *>(buffer.data() + pos), entry_len)));
+}
+
 inline expected<std::vector<service_txt>, mdns_error>
 parse_txt_entries(std::span<const std::byte> buffer, size_t pos, size_t end)
 {
@@ -47,12 +56,7 @@ parse_txt_entries(std::span<const std::byte> buffer, size_t pos, size_t end)
         if(entry_len > end - pos)
             return detail::unexpected(mdns_error::parse_error);
 
-        if(entry_len == 0)
-            continue;
-
-        if(static_cast<char>(static_cast<uint8_t>(buffer[pos])) != '=')
-            entries.push_back(split_txt_entry(std::string_view(
-                reinterpret_cast<const char *>(buffer.data() + pos), entry_len)));
+        append_txt_entry(entries, buffer, pos, entry_len);
         pos += entry_len;
     }
 

@@ -55,9 +55,7 @@ inline question_step match_qm_question(std::span<const std::byte> data, std::siz
     return question_step::no_match;
 }
 
-// RFC 6762 section 7.3 permits suppression only when the observed known-answer section holds nothing we do not also
-// hold; the querier holds no known answers, so only a query without answers may suppress ours.
-inline bool is_duplicate_question(std::span<const std::byte> data, const dns_name &name, dns_type type)
+inline bool is_answerless_query(std::span<const std::byte> data)
 {
     if(data.size() < 12)
         return false;
@@ -66,8 +64,14 @@ inline bool is_duplicate_question(std::span<const std::byte> data, const dns_nam
     if(flags & 0x8000)
         return false;
 
-    uint16_t ancount = read_u16_be(data.data() + 6);
-    if(ancount != 0)
+    return read_u16_be(data.data() + 6) == 0;
+}
+
+// RFC 6762 section 7.3 permits suppression only when the observed known-answer section holds nothing we do not also
+// hold; the querier holds no known answers, so only a query without answers may suppress ours.
+inline bool is_duplicate_question(std::span<const std::byte> data, const dns_name &name, dns_type type)
+{
+    if(!is_answerless_query(data))
         return false;
 
     uint16_t qdcount = read_u16_be(data.data() + 4);

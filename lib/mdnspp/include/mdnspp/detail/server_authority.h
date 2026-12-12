@@ -104,6 +104,20 @@ inline std::optional<authority_record> read_authority_record(std::span<const std
     return authority_record{dns_name{std::move(*owner)}, tiebreak_record{rclass, rtype, std::move(*rdata)}};
 }
 
+inline std::vector<authority_record>
+read_authority_section(std::span<const std::byte> data, std::size_t &offset, uint16_t nscount)
+{
+    std::vector<authority_record> records;
+    records.reserve(nscount);
+    for(uint16_t i = 0; i < nscount; ++i)
+    {
+        auto record = read_authority_record(data, offset);
+        if(!record.has_value()) return {};
+        records.push_back(std::move(*record));
+    }
+    return records;
+}
+
 inline std::vector<authority_record> extract_authority_records(std::span<const std::byte> data)
 {
     if(data.size() < 12)
@@ -120,15 +134,7 @@ inline std::vector<authority_record> extract_authority_records(std::span<const s
     if(!skip_tiebreak_questions(data, offset, qdcount) || !skip_tiebreak_answers(data, offset, ancount))
         return {};
 
-    std::vector<authority_record> records;
-    records.reserve(nscount);
-    for(uint16_t i = 0; i < nscount; ++i)
-    {
-        auto record = read_authority_record(data, offset);
-        if(!record.has_value()) return {};
-        records.push_back(std::move(*record));
-    }
-    return records;
+    return read_authority_section(data, offset, nscount);
 }
 
 }

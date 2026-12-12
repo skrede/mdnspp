@@ -19,6 +19,14 @@ struct ttl_refresh_schedule
     std::size_t next_idx{0};
 };
 
+template <typename Clock>
+inline typename Clock::time_point fire_point_after(typename Clock::time_point inserted_at, double offset_ms)
+{
+    auto offset = std::chrono::duration_cast<typename Clock::duration>(
+        std::chrono::duration<double, std::milli>(offset_ms));
+    return inserted_at + offset;
+}
+
 // Fire points keep the order of ttl_refresh_thresholds, which validation requires to be strictly increasing;
 // only jitter can put a fire point before its predecessor.
 template <typename Clock = std::chrono::steady_clock>
@@ -41,10 +49,7 @@ make_refresh_schedule(uint32_t wire_ttl_seconds,
         double offset_ms = wire_ms * threshold;
         if(max_jitter_ms > 0.0)
             offset_ms += jitter_dist(rng);
-
-        using namespace std::chrono;
-        auto offset = duration_cast<typename Clock::duration>(duration<double, std::milli>(offset_ms));
-        sched.fire_at.push_back(inserted_at + offset);
+        sched.fire_at.push_back(fire_point_after<Clock>(inserted_at, offset_ms));
     }
 
     return sched;

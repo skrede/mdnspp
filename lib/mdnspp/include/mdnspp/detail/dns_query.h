@@ -98,6 +98,18 @@ inline std::vector<proposed_record> build_proposed_records(const service_info &i
     return records;
 }
 
+inline void append_probe_authority(std::vector<std::byte> &packet, const std::vector<proposed_record> &proposed,
+                                   uint32_t ttl)
+{
+    uint16_t written = 0;
+    for(const auto &rec : proposed)
+    {
+        if(append_dns_rr(packet, rec.owner, rec.rtype, ttl, rec.rdata))
+            ++written;
+    }
+    set_nscount(packet, written);
+}
+
 // RFC 6762 section 8.1: every proposed unique name is asked with QTYPE ANY, with the QU bit when the mode is
 // unicast; the Authority section carries the full proposed record set for simultaneous-probe tiebreaking
 // (section 8.2.1). The hostname is asked only when this service owns its host records.
@@ -120,13 +132,7 @@ inline std::vector<std::byte> build_probe_query(const service_info &info,
     append_question(packet, *name_service, dns_type::any, qclass);
     if(ask_host)
         append_question(packet, *name_host, dns_type::any, qclass);
-    uint16_t written = 0;
-    for(const auto &rec : proposed)
-    {
-        if(append_dns_rr(packet, rec.owner, rec.rtype, probe_authority_ttl, rec.rdata))
-            ++written;
-    }
-    set_nscount(packet, written);
+    append_probe_authority(packet, proposed, probe_authority_ttl);
     return packet;
 }
 

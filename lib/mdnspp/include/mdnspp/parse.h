@@ -30,6 +30,17 @@ struct record_metadata
     size_t record_length{0};
 };
 
+namespace detail {
+
+inline void read_srv_fields(const std::byte *rdata, record_srv &r)
+{
+    r.priority = read_u16_be(rdata + 0);
+    r.weight = read_u16_be(rdata + 2);
+    r.port = read_u16_be(rdata + 4);
+}
+
+}
+
 namespace parse {
 
 inline expected<std::string, mdns_error>
@@ -136,20 +147,13 @@ srv(std::span<const std::byte> buffer, const record_metadata &meta)
     if(meta.record_length < 7)
         return detail::unexpected(mdns_error::parse_error);
 
-    const std::byte *rdata = buffer.data() + meta.record_offset;
-    uint16_t priority = detail::read_u16_be(rdata + 0);
-    uint16_t weight = detail::read_u16_be(rdata + 2);
-    uint16_t port = detail::read_u16_be(rdata + 4);
-
     auto srv_name = read_bounded_name(buffer, meta, meta.record_offset + 6);
     if(!srv_name) return detail::unexpected(mdns_error::parse_error);
 
     auto r = make_record_with_header<record_srv>(buffer, meta);
     if(!r)
         return detail::unexpected(mdns_error::parse_error);
-    r->priority = priority;
-    r->weight = weight;
-    r->port = port;
+    detail::read_srv_fields(buffer.data() + meta.record_offset, *r);
     r->srv_name = std::move(*srv_name);
 
     return std::move(*r);

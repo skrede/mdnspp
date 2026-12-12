@@ -134,6 +134,21 @@ inline void record_enumeration_match(query_match_result &result, const enumerati
     note_response_mode(result, qclass);
 }
 
+inline bool match_next_question(query_match_result &result, std::span<const std::byte> data, std::size_t &offset,
+                                const service_info &info, const service_options &opts)
+{
+    auto q = read_question(data, offset);
+    if(!q.has_value())
+        return false;
+    if(!qclass_matches(q->qclass))
+        return true;
+    if(auto match = match_enumeration_question(data, *q, info, opts); match.has_value())
+        record_enumeration_match(result, *match, q->qclass);
+    else if(auto target = classify_owned_name(data, q->name_start, info); target.has_value())
+        accumulate_match(result, *target, *q);
+    return true;
+}
+
 inline query_match_result match_queries(std::span<const std::byte> data, const service_info &info,
                                         const service_options &opts)
 {
@@ -148,15 +163,8 @@ inline query_match_result match_queries(std::span<const std::byte> data, const s
     std::size_t offset = 12;
     for(uint16_t i = 0; i < qdcount; ++i)
     {
-        auto q = read_question(data, offset);
-        if(!q.has_value())
+        if(!match_next_question(result, data, offset, info, opts))
             break;
-        if(!qclass_matches(q->qclass))
-            continue;
-        if(auto match = match_enumeration_question(data, *q, info, opts); match.has_value())
-            record_enumeration_match(result, *match, q->qclass);
-        else if(auto target = classify_owned_name(data, q->name_start, info); target.has_value())
-            accumulate_match(result, *target, *q);
     }
     result.offset_after_questions = offset;
     return result;

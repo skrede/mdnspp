@@ -45,7 +45,7 @@ TEST_CASE("enumerate_interfaces returns loopback", "[enumerate][interface]")
 TEST_CASE("network_interface fields are populated", "[enumerate][interface]")
 {
     auto ifs = enumerate_interfaces();
-    for (const auto &iface : ifs)
+    for(const auto &iface : ifs)
     {
         REQUIRE_FALSE(iface.name.empty());
         REQUIRE(iface.index > 0);

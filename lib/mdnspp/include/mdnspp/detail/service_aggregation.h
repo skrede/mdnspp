@@ -18,10 +18,10 @@ inline std::vector<resolved_service> aggregate_lookup(const span_lookup &lookup)
     auto find = [&lookup](const dns_name &name, dns_type type) { return lookup.find(name, type); };
 
     std::vector<resolved_service> services;
-    for (const auto &instance : lookup.instances())
+    for(const auto &instance : lookup.instances())
     {
         auto txt = picked_txt(instance, find);
-        if (auto service = service_from(instance, find, txt))
+        if(auto service = service_from(instance, find, txt))
             services.push_back(std::move(*service));
         else
             services.push_back(partial_from(instance, txt));

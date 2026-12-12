@@ -30,7 +30,7 @@ struct record_cache_access
         std::vector<cached_record> result;
 
         auto [it, end] = cache.m_store.range(record_name_type{std::move(name), type, rclass});
-        for (; it != end; ++it)
+        for(; it != end; ++it)
             result.push_back(to_cached_record(it->second, now));
 
         return result;
@@ -49,7 +49,7 @@ struct record_cache_access
         auto removed = cache.m_store.remove(extract_name_type(record), record, Clock::now());
         lock.unlock();
 
-        if (!removed.empty() && cache.m_options.on_expired)
+        if(!removed.empty() && cache.m_options.on_expired)
         {
             auto callback_copy = removed;
             cache.m_options.on_expired(std::move(callback_copy));

@@ -45,9 +45,9 @@ inline bool skip_dns_name(std::span<const std::byte> buf, size_t &offset)
 
 // RFC 9267: the target must be strictly backward, which rules out self-reference and cycles by construction, and
 // at most 4 pointer hops are allowed per name.
-inline bool follow_compression_pointer(std::span<const std::byte> buf, size_t &offset, int &hops)
+inline bool follow_compression_pointer(std::span<const std::byte> buf, size_t &offset, int32_t &hops)
 {
-    constexpr int max_hops = 4;
+    constexpr int32_t max_hops = 4;
 
     if(offset + 1 >= buf.size())
         return false;
@@ -107,7 +107,7 @@ read_dns_name(std::span<const std::byte> buf, size_t offset)
     std::string result;
     result.reserve(64);
 
-    int hops = 0;
+    int32_t hops = 0;
     size_t wire_len = 1; // root terminator
 
     while(offset < buf.size())

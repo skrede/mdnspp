@@ -60,8 +60,8 @@ inline change_flags added_flags(const resolved_service &before, const resolved_s
 inline void append_changes(std::vector<instance_change> &out, update_event event, const change_flags &flags)
 {
     constexpr std::array<dns_type, 4> types{dns_type::srv, dns_type::txt, dns_type::a, dns_type::aaaa};
-    for (std::size_t i = 0; i < types.size(); ++i)
-        if (flags[i])
+    for(std::size_t i = 0; i < types.size(); ++i)
+        if(flags[i])
             out.push_back({event, types[i]});
 }
 

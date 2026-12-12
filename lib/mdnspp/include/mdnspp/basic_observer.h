@@ -54,6 +54,7 @@ public:
                             mdns_options mdns_opts = {})
         : base(ex, std::move(sock_opts), std::move(mdns_opts))
         , m_on_record(std::move(opts.on_record))
+        , m_on_completion()
     {
         detail::throw_on_error(detail::validate_mdns_options(this->m_mdns_opts));
         this->m_relay->attach([this] { stop(); });
@@ -64,6 +65,7 @@ public:
                    std::error_code &ec)
         : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
         , m_on_record(std::move(opts.on_record))
+        , m_on_completion()
     {
         if(!ec)
             ec = detail::validate_mdns_options(this->m_mdns_opts);
@@ -90,6 +92,9 @@ public:
     }
 
 private:
+    record_callback m_on_record;
+    completion_handler m_on_completion;
+
     void do_observe()
     {
         this->make_receive_loop(
@@ -127,9 +132,6 @@ private:
                     m_on_record(sender, rec);
             });
     }
-
-    record_callback m_on_record;
-    completion_handler m_on_completion;
 };
 
 }

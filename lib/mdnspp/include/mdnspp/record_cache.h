@@ -74,7 +74,7 @@ public:
         std::unique_lock lock(m_mutex);
 
         auto now = Clock::now();
-        if (detail::extract_ttl(rec) == 0)
+        if(detail::extract_ttl(rec) == 0)
         {
             m_store.goodbye(key, rec, now, m_options.goodbye_grace);
             return;
@@ -96,7 +96,7 @@ public:
         std::vector<cache_entry> result;
 
         auto [it, end] = m_store.range(key_type{std::move(name), type, rclass});
-        for (; it != end; ++it)
+        for(; it != end; ++it)
             result.push_back(detail::to_cache_entry(it->second, now));
 
         return result;
@@ -110,7 +110,7 @@ public:
         std::vector<cache_entry> result;
         result.reserve(m_store.size());
 
-        for (const auto &[key, entry] : m_store.entries())
+        for(const auto &[key, entry] : m_store.entries())
             result.push_back(detail::to_cache_entry(entry, now));
 
         return result;
@@ -124,7 +124,7 @@ public:
 
         lock.unlock();
 
-        if (!expired.empty() && m_options.on_expired)
+        if(!expired.empty() && m_options.on_expired)
         {
             auto callback_copy = expired;
             m_options.on_expired(std::move(callback_copy));
@@ -158,11 +158,11 @@ private:
     void notify(std::vector<cache_entry> evicted, detail::cache_flush_marks marks)
     {
         const std::weak_ptr<bool> guard = m_alive;
-        if (!evicted.empty() && m_options.on_evicted)
+        if(!evicted.empty() && m_options.on_evicted)
             m_options.on_evicted(std::move(evicted));
-        if (guard.expired())
+        if(guard.expired())
             return;
-        if (!marks.affected.empty() && m_options.on_cache_flush)
+        if(!marks.affected.empty() && m_options.on_cache_flush)
             m_options.on_cache_flush(marks.authoritative, std::move(marks.affected));
     }
 };

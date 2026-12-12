@@ -47,7 +47,7 @@ inline bool has_address(const resolved_service &service)
 inline void drop_superseded(std::vector<cached_record> &found)
 {
     auto pending = [](const cached_record &cached) { return cached.flush_pending; };
-    if (std::ranges::any_of(found, std::not_fn(pending)))
+    if(std::ranges::any_of(found, std::not_fn(pending)))
         std::erase_if(found, pending);
 }
 
@@ -82,7 +82,7 @@ template <typename Record, typename Find>
 std::vector<std::string> addresses_of(const dns_name &host, dns_type type, Find &find)
 {
     std::vector<std::string> addresses;
-    for (const auto &cached : records_of<Record>(host, type, find))
+    for(const auto &cached : records_of<Record>(host, type, find))
         addresses.push_back(std::get<Record>(cached.entry.record).address_string);
     std::ranges::sort(addresses);
     addresses.erase(std::ranges::unique(addresses).begin(), addresses.end());
@@ -101,10 +101,10 @@ template <typename Find>
 picked_txt_entries picked_txt(const dns_name &instance, Find &find)
 {
     picked_txt_entries picked;
-    for (const auto &cached : records_of<record_txt>(instance, dns_type::txt, find))
+    for(const auto &cached : records_of<record_txt>(instance, dns_type::txt, find))
     {
         auto candidate = first_occurrences(std::get<record_txt>(cached.entry.record).entries);
-        if (!picked || txt_precedes(candidate, *picked))
+        if(!picked || txt_precedes(candidate, *picked))
             picked = std::move(candidate);
     }
     return picked;
@@ -115,7 +115,7 @@ std::optional<resolved_service> service_from(const dns_name &instance, Find &fin
                                              AddressesFor &&addresses_for)
 {
     auto srvs = records_of<record_srv>(instance, dns_type::srv, find);
-    if (srvs.empty())
+    if(srvs.empty())
         return std::nullopt;
     const auto &anchor = *std::ranges::min_element(srvs, srv_precedes);
     const auto &srv = std::get<record_srv>(anchor.entry.record);

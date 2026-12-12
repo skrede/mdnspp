@@ -38,9 +38,19 @@ public:
     basic_nic_monitor &operator=(basic_nic_monitor &&) = delete;
 
     explicit basic_nic_monitor(executor_type ex, nic_monitor_options opts = {})
-        : m_executor(ex)
+        : m_alive(std::make_shared<bool>(true))
+        , m_executor(ex)
         , m_timer(ex)
+        , m_stopped(true)
         , m_opts(std::move(opts))
+#ifdef __linux__
+        , m_nl_fd(detail::invalid_socket)
+        , m_nl_timer(m_executor)
+#elif defined(__APPLE__)
+        , m_path_monitor(nullptr), m_path_queue(nullptr), m_path_cancelled(nullptr)
+#elif defined(_WIN32)
+        , m_change_handle(nullptr)
+#endif
     {
         std::error_code ec;
         auto initial = enumerate(ec);
@@ -92,7 +102,6 @@ public:
         stop_native_backend();
 
         // Expires the weak_ptrs held by callbacks already posted.
-        m_alive.reset();
         m_alive = std::make_shared<bool>(true);
     }
 
@@ -102,28 +111,23 @@ public:
     }
 
 private:
-    std::shared_ptr<bool> m_alive{std::make_shared<bool>(true)};
+    std::shared_ptr<bool> m_alive;
     executor_type m_executor;
     timer_type m_timer;
-    std::atomic<bool> m_stopped{true};
+    std::atomic<bool> m_stopped;
     nic_monitor_options m_opts;
-
     move_only_function<void(const network_interface &)> m_on_added;
     move_only_function<void(const network_interface &)> m_on_removed;
-
     detail::locked_snapshot<network_interface> m_snapshot;
-
 #ifdef __linux__
-    detail::native_socket_t m_nl_fd{detail::invalid_socket};
-    timer_type m_nl_timer{m_executor};
-#endif
-#ifdef __APPLE__
-    void *m_path_monitor{nullptr}; // nw_path_monitor_t, opaque until the backend unit
-    void *m_path_queue{nullptr}; // dispatch_queue_t
-    void *m_path_cancelled{nullptr}; // dispatch_semaphore_t, signalled by the cancel handler
-#endif
-#ifdef _WIN32
-    void *m_change_handle{nullptr}; // HANDLE, opaque until the backend unit
+    detail::native_socket_t m_nl_fd;
+    timer_type m_nl_timer;
+#elif defined(__APPLE__)
+    void *m_path_monitor; // nw_path_monitor_t, opaque until the backend unit
+    void *m_path_queue; // dispatch_queue_t
+    void *m_path_cancelled; // dispatch_semaphore_t, signaled by the cancel handler
+#elif defined(_WIN32)
+    void *m_change_handle; // HANDLE, opaque until the backend unit
     std::weak_ptr<bool> m_weak_for_callback;
 #endif
 

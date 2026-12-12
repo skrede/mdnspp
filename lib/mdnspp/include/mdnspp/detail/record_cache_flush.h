@@ -29,12 +29,12 @@ cache_flush_marks mark_cache_flush(std::pair<Iterator, Iterator> range, uint64_t
     auto deadline = now + window;
     cache_flush_marks marks;
     auto [it, end] = range;
-    for (; it != end; ++it)
+    for(; it != end; ++it)
     {
         auto &slot = it->second;
-        if (slot.generation == authoritative_generation)
+        if(slot.generation == authoritative_generation)
             marks.authoritative = to_cache_entry(slot, now);
-        else if (now - slot.inserted_at > window && deadline < effective_deadline(slot))
+        else if(now - slot.inserted_at > window && deadline < effective_deadline(slot))
         {
             slot.flush_deadline = deadline;
             marks.affected.push_back(to_cache_entry(slot, now));

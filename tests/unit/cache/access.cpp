@@ -38,7 +38,7 @@ TEST_CASE("lookup reports strictly increasing generations and a refresh takes a 
 {
     clock_guard cg;
     record_cache<clock_type> cache;
-    for (auto address : {"192.0.2.1", "192.0.2.2", "192.0.2.3"})
+    for(auto address : {"192.0.2.1", "192.0.2.2", "192.0.2.3"})
         cache.insert(make_a_record("host.local.", address), origin_a());
 
     auto first = access::lookup(cache, "host.local.", dns_type::a);

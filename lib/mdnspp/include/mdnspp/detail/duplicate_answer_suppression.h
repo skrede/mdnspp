@@ -27,10 +27,10 @@ struct duplicate_suppression_state
     bool is_suppressed(const mdns_record_variant &rec,
                        uint32_t our_ttl) const noexcept
     {
-        for (const auto &seen : m_seen)
+        for(const auto &seen : m_seen)
         {
-            if (record_identity_equal(seen.record, rec) &&
-                seen.observed_ttl >= our_ttl)
+            if(record_identity_equal(seen.record, rec) &&
+               seen.observed_ttl >= our_ttl)
             {
                 return true;
             }

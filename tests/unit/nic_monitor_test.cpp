@@ -47,6 +47,9 @@ struct monitor_fixture
 {
     monitor_fixture()
         : clock_scope{}
+        , bus{}
+        , executor{bus}
+        , nics{std::make_shared<std::vector<network_interface>>()}
     {
     }
 
@@ -70,9 +73,8 @@ struct monitor_fixture
 
     mdnspp::testing::scoped_test_clock clock_scope;
     inproc_bus<test_clock> bus;
-    inproc_executor<test_clock> executor{bus};
-    std::shared_ptr<std::vector<network_interface>> nics{
-        std::make_shared<std::vector<network_interface>>()};
+    inproc_executor<test_clock> executor;
+    std::shared_ptr<std::vector<network_interface>> nics;
 };
 
 }

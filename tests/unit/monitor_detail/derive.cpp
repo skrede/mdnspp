@@ -20,7 +20,7 @@ using records = std::vector<mdns_record_variant>;
 mdnspp::detail::derived_instance derive_inserted(const records &list)
 {
     record_cache<clock_type> cache;
-    for (const auto &rec : list)
+    for(const auto &rec : list)
         cache.insert(rec, test_origin());
     return derive(cache);
 }
@@ -129,7 +129,7 @@ TEST_CASE("addresses of the anchor target are sorted, unique and exclude other h
     std::ranges::reverse(list);
     auto backward = derive_inserted(list);
 
-    for (const auto &derived : {forward, backward})
+    for(const auto &derived : {forward, backward})
     {
         CHECK(derived.service->ipv4_addresses == std::vector<std::string>{"192.0.2.10", "192.0.2.20"});
         CHECK(derived.service->ipv6_addresses == std::vector<std::string>{"2001:db8::1", "2001:db8::2"});
@@ -140,9 +140,9 @@ TEST_CASE("duplicate addresses in a lookup result are listed once", "[monitor_de
 {
     auto find = [](const dns_name &name, dns_type type) {
         std::vector<mdnspp::detail::cached_record> found;
-        if (type == dns_type::srv)
+        if(type == dns_type::srv)
             found.push_back({cache_entry{.record = make_srv(name.str(), "host.local.", 80), .origin = test_origin()}});
-        if (type == dns_type::a)
+        if(type == dns_type::a)
             found.assign(2, {cache_entry{.record = make_a_record("host.local.", "192.0.2.10"), .origin = test_origin()}});
         return found;
     };

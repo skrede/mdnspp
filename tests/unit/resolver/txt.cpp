@@ -21,7 +21,7 @@ using records = std::vector<mdns_record_variant>;
 entries derived_txt(const records &list)
 {
     record_cache<clock_type> cache;
-    for (const auto &rec : list)
+    for(const auto &rec : list)
         cache.insert(rec, test_origin());
     auto find = [&cache](const dns_name &name, dns_type type) { return access::lookup(cache, name, type); };
     auto derived = mdnspp::detail::derive_instance("_http._tcp.local.", "Svc._http._tcp.local.", find);
@@ -31,7 +31,7 @@ entries derived_txt(const records &list)
 records with_txt(std::vector<entries> variants)
 {
     records list{make_srv("Svc._http._tcp.local.", "host.local.", 80)};
-    for (auto &variant : variants)
+    for(auto &variant : variants)
         list.push_back(make_txt("Svc._http._tcp.local.", std::move(variant)));
     return list;
 }

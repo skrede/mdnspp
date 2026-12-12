@@ -42,7 +42,7 @@ inline std::weak_ordering rdata_order(const mdns_record_variant &a, const mdns_r
             return std::lexicographical_compare_three_way(
                 lhs.entries.begin(), lhs.entries.end(), rhs.entries.begin(), rhs.entries.end(),
                 [](const service_txt &x, const service_txt &y) -> std::weak_ordering {
-                    if (auto cmp = x.key <=> y.key; cmp != 0)
+                    if(auto cmp = x.key <=> y.key; cmp != 0)
                         return cmp;
                     return x.value <=> y.value;
                 });

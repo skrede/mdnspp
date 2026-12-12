@@ -74,7 +74,7 @@ bool typed_rdata_equal(const Record &lhs, const Record &rhs)
 
 inline bool rdata_equal(const mdns_record_variant &a, const mdns_record_variant &b)
 {
-    if (a.index() != b.index())
+    if(a.index() != b.index())
         return false;
 
     return std::visit([](const auto &lhs, const auto &rhs) -> bool {
@@ -107,23 +107,23 @@ struct record_target_probe
 
 inline std::weak_ordering record_identity_compare(const mdns_record_variant &rec, const record_type_probe &probe)
 {
-    if (auto cmp = record_owner(rec) <=> probe.name; cmp != 0)
+    if(auto cmp = record_owner(rec) <=> probe.name; cmp != 0)
         return cmp;
     return record_type(rec) <=> probe.type;
 }
 
 inline std::weak_ordering record_identity_compare(const mdns_record_variant &rec, const record_target_probe &probe)
 {
-    if (auto cmp = record_identity_compare(rec, record_type_probe{probe.name, dns_type::ptr}); cmp != 0)
+    if(auto cmp = record_identity_compare(rec, record_type_probe{probe.name, dns_type::ptr}); cmp != 0)
         return cmp;
     return std::get<record_ptr>(rec).ptr_name <=> probe.target;
 }
 
 inline std::weak_ordering record_identity_compare(const mdns_record_variant &lhs, const mdns_record_variant &rhs)
 {
-    if (auto cmp = record_identity_compare(lhs, record_type_probe{record_owner(rhs), record_type(rhs)}); cmp != 0)
+    if(auto cmp = record_identity_compare(lhs, record_type_probe{record_owner(rhs), record_type(rhs)}); cmp != 0)
         return cmp;
-    if (auto cmp = rdata_order(lhs, rhs); cmp != 0)
+    if(auto cmp = rdata_order(lhs, rhs); cmp != 0)
         return cmp;
     return record_class(lhs) <=> record_class(rhs);
 }

@@ -50,9 +50,9 @@ public:
                          const cache_caps &caps, pinned_predicate &pinned)
     {
         auto [it, end] = m_entries.equal_range(key);
-        for (; it != end; ++it)
+        for(; it != end; ++it)
         {
-            if (record_identity_equal(it->second.record, rec))
+            if(record_identity_equal(it->second.record, rec))
                 return refresh(it, std::move(rec), std::move(origin), now, caps, pinned);
         }
         return add(key, std::move(rec), std::move(origin), now, caps, pinned);
@@ -61,9 +61,9 @@ public:
     void goodbye(const record_name_type &key, const mdns_record_variant &rec, TimePoint now, std::chrono::seconds grace)
     {
         auto [it, end] = m_entries.equal_range(key);
-        for (; it != end; ++it)
+        for(; it != end; ++it)
         {
-            if (record_identity_equal(it->second.record, rec))
+            if(record_identity_equal(it->second.record, rec))
                 reordering(it, std::next(it), [&] { shorten_to_goodbye(it->second, now, grace); });
         }
     }
@@ -71,9 +71,9 @@ public:
     std::vector<cache_entry> remove(const record_name_type &key, const mdns_record_variant &rec, TimePoint now)
     {
         auto [it, end] = m_entries.equal_range(key);
-        for (; it != end; ++it)
+        for(; it != end; ++it)
         {
-            if (!record_identity_equal(it->second.record, rec))
+            if(!record_identity_equal(it->second.record, rec))
                 continue;
             std::vector<cache_entry> removed{to_cache_entry(it->second, now)};
             erase_slot(it);
@@ -85,9 +85,9 @@ public:
     std::vector<cache_entry> take_expired(TimePoint now)
     {
         std::vector<cache_entry> expired;
-        for (auto it = m_entries.begin(); it != m_entries.end(); )
+        for(auto it = m_entries.begin(); it != m_entries.end(); )
         {
-            if (!is_expired(it->second, now))
+            if(!is_expired(it->second, now))
             {
                 ++it;
                 continue;
@@ -142,7 +142,7 @@ private:
     {
         std::vector<cache_entry> evicted;
         evict(evicted, rrset_victim(m_entries, key, origin.address, caps.per_rrset, pinned), now);
-        if (auto offender = m_order.offender(origin.address, caps, m_entries.size()))
+        if(auto offender = m_order.offender(origin.address, caps, m_entries.size()))
             evict(evicted, m_order.victim(*offender, pinned, m_entries.end()), now);
         auto slot = m_entries.emplace(key, make_slot(std::move(rec), std::move(origin), now, ++m_generation));
         m_order.note_added(slot);
@@ -154,7 +154,7 @@ private:
                           const cache_caps &caps, pinned_predicate &pinned)
     {
         std::vector<cache_entry> evicted;
-        if (origin.address != it->second.origin.address && m_order.at_cap(origin.address, caps))
+        if(origin.address != it->second.origin.address && m_order.at_cap(origin.address, caps))
             evict(evicted, m_order.victim(origin.address, pinned, m_entries.end()), now);
         reordering(it, std::next(it), [&]
         {
@@ -166,7 +166,7 @@ private:
 
     void evict(std::vector<cache_entry> &evicted, iterator victim, TimePoint now)
     {
-        if (victim == m_entries.end())
+        if(victim == m_entries.end())
             return;
         evicted.push_back(to_cache_entry(victim->second, now));
         erase_slot(victim);
@@ -182,10 +182,10 @@ private:
     template <typename Mutate>
     void reordering(iterator first, iterator last, Mutate &&mutate)
     {
-        for (auto it = first; it != last; ++it)
+        for(auto it = first; it != last; ++it)
             m_order.note_removed(it);
         mutate();
-        for (auto it = first; it != last; ++it)
+        for(auto it = first; it != last; ++it)
             m_order.note_added(it);
     }
 };

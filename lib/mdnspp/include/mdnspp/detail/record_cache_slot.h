@@ -54,9 +54,9 @@ template <typename TimePoint>
 TimePoint effective_deadline(const record_cache_slot<TimePoint> &e)
 {
     auto deadline = e.inserted_at + std::chrono::seconds(e.wire_ttl);
-    if (e.flush_deadline)
+    if(e.flush_deadline)
         deadline = (std::min)(deadline, *e.flush_deadline);
-    if (e.goodbye_deadline)
+    if(e.goodbye_deadline)
         deadline = (std::min)(deadline, *e.goodbye_deadline);
     return deadline;
 }
@@ -99,7 +99,7 @@ void shorten_to_goodbye(record_cache_slot<TimePoint> &e, TimePoint now, std::chr
 {
     auto deadline = effective_deadline(e);
     auto remaining = deadline - now;
-    if (remaining > remaining.zero() && grace < std::chrono::ceil<std::chrono::seconds>(remaining))
+    if(remaining > remaining.zero() && grace < std::chrono::ceil<std::chrono::seconds>(remaining))
         deadline = now + grace;
     e.goodbye_deadline = e.goodbye_deadline ? (std::min)(*e.goodbye_deadline, deadline) : deadline;
 }

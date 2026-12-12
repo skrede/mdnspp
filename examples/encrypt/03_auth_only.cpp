@@ -91,7 +91,7 @@ int main()
 
     obs.async_observe([&ctx](std::error_code ec)
     {
-        if (ec)
+        if(ec)
             std::cerr << "observe error: " << ec.message() << std::endl;
         ctx.stop();
     });

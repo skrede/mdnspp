@@ -32,14 +32,14 @@ public:
     explicit span_lookup(std::span<const mdns_record_variant> records)
         : span_lookup()
     {
-        for (const auto &rec : records)
+        for(const auto &rec : records)
             add(rec);
     }
 
     bool add(const mdns_record_variant &rec)
     {
         ++m_reads;
-        if (is_goodbye(rec))
+        if(is_goodbye(rec))
             return retire(rec);
         return !is_cancelled(rec, m_goodbyes) && admit(m_index, rec);
     }
@@ -48,7 +48,7 @@ public:
     {
         auto [first, last] = m_index.equal_range(record_type_probe{name, type});
         std::vector<cached_record> matches;
-        for (; first != last; ++first)
+        for(; first != last; ++first)
             matches.push_back(first->second);
         m_reads += matches.size();
         return matches;
@@ -57,7 +57,7 @@ public:
     std::vector<dns_name> instances() const
     {
         std::vector<dns_name> names;
-        for (const auto &[key, cached] : m_index)
+        for(const auto &[key, cached] : m_index)
             note_instance(names, cached.entry.record);
         names = sorted_by_spelling(std::move(names));
         m_reads += names.size();
@@ -92,7 +92,7 @@ private:
 
     bool retire(const mdns_record_variant &goodbye)
     {
-        if (const auto *ptr = std::get_if<record_ptr>(&goodbye))
+        if(const auto *ptr = std::get_if<record_ptr>(&goodbye))
             m_tombstones.insert(ptr->ptr_name);
         m_index.erase(goodbye);
         return m_goodbyes.insert(goodbye).second;
@@ -100,9 +100,9 @@ private:
 
     void note_instance(std::vector<dns_name> &names, const mdns_record_variant &rec) const
     {
-        if (const auto *ptr = std::get_if<record_ptr>(&rec))
+        if(const auto *ptr = std::get_if<record_ptr>(&rec))
             names.push_back(ptr->ptr_name);
-        else if (const auto *srv = std::get_if<record_srv>(&rec); srv && !m_tombstones.contains(srv->name))
+        else if(const auto *srv = std::get_if<record_srv>(&rec); srv && !m_tombstones.contains(srv->name))
             names.push_back(srv->name);
     }
 

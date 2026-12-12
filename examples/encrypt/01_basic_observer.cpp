@@ -54,9 +54,9 @@ static std::array<std::byte, 32> example_key()
 
 static std::optional<uint8_t> hex_value(char c)
 {
-    if (c >= '0' && c <= '9') return static_cast<uint8_t>(c - '0');
-    if (c >= 'a' && c <= 'f') return static_cast<uint8_t>(c - 'a' + 10);
-    if (c >= 'A' && c <= 'F') return static_cast<uint8_t>(c - 'A' + 10);
+    if(c >= '0' && c <= '9') return static_cast<uint8_t>(c - '0');
+    if(c >= 'a' && c <= 'f') return static_cast<uint8_t>(c - 'a' + 10);
+    if(c >= 'A' && c <= 'F') return static_cast<uint8_t>(c - 'A' + 10);
     return std::nullopt;
 }
 
@@ -81,7 +81,7 @@ static std::optional<std::array<std::byte, 32>> parse_hex_key(std::string_view h
 static std::optional<std::array<std::byte, 32>> load_psk_from_env()
 {
     const char *env = std::getenv("MDNSPP_PSK");
-    if (!env)
+    if(!env)
         return example_key();
     return parse_hex_key(env);
 }
@@ -139,7 +139,7 @@ int main()
 
     obs.async_observe([&ctx](std::error_code ec)
     {
-        if (ec)
+        if(ec)
             std::cerr << "observe error: " << ec.message() << std::endl;
         ctx.stop();
     });

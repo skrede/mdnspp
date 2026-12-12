@@ -42,13 +42,13 @@ protected:
         : base(ex, std::move(sock_opts), std::move(mdns_opts))
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
+        , m_on_error(std::move(opts.on_error))
+        , m_on_record(std::move(opts.on_record))
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
                    this->m_alive, this->qu_history(), m_on_error)
         , m_browse(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
                    this->m_alive, m_on_error)
         , m_deadline(ex, this->m_stopped, this->m_alive)
-        , m_on_error(std::move(opts.on_error))
-        , m_on_record(std::move(opts.on_record))
     {
         throw_on_error(validate());
     }
@@ -58,13 +58,13 @@ protected:
         : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
+        , m_on_error(std::move(opts.on_error))
+        , m_on_record(std::move(opts.on_record))
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
                    this->m_alive, this->qu_history(), m_on_error)
         , m_browse(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
                    this->m_alive, m_on_error)
         , m_deadline(ex, this->m_stopped, this->m_alive)
-        , m_on_error(std::move(opts.on_error))
-        , m_on_record(std::move(opts.on_record))
     {
         if(!ec)
             ec = validate();
@@ -124,12 +124,12 @@ protected:
 
     std::chrono::milliseconds m_silence_timeout;
     std::chrono::milliseconds m_max_duration;
+    error_handler m_on_error;
+    record_callback m_on_record;
     discovery_query_sender<P> m_sender;
     browse_session<P> m_browse;
     query_deadline<P> m_deadline;
     dns_name m_service_type;
-    error_handler m_on_error;
-    record_callback m_on_record;
     discovery_operation m_operation;
 
 private:

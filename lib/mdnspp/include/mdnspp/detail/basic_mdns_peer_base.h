@@ -52,7 +52,8 @@ public:
 protected:
     explicit basic_mdns_peer_base(executor_type ex, const policy_socket_options_t<P> &opts = {},
                                    mdns_options mdns_opts = {})
-        : m_multicast_ep(opts.multicast_group)
+        : m_alive(std::make_shared<bool>(true))
+        , m_multicast_ep(opts.multicast_group)
         , m_executor(ex)
         , m_socket(ex, opts)
         , m_gate(opts.multicast_group.port, mdns_opts, bound_interface_index(m_socket), system_interfaces)
@@ -65,7 +66,8 @@ protected:
 
     basic_mdns_peer_base(executor_type ex, const policy_socket_options_t<P> &opts, mdns_options mdns_opts,
                          std::error_code &ec)
-        : m_multicast_ep(opts.multicast_group)
+        : m_alive(std::make_shared<bool>(true))
+        , m_multicast_ep(opts.multicast_group)
         , m_executor(ex)
         , m_socket(ex, opts, ec)
         , m_gate(opts.multicast_group.port, mdns_opts, bound_interface_index(m_socket), system_interfaces)
@@ -160,7 +162,7 @@ protected:
     const std::shared_ptr<stop_relay> &cancellation_relay() const noexcept { return m_relay; }
     detail::qu_history<policy_clock_t<P>> &qu_history() noexcept { return m_gate.history(); }
 
-    std::shared_ptr<bool> m_alive{std::make_shared<bool>(true)};
+    std::shared_ptr<bool> m_alive;
     endpoint m_multicast_ep;
     executor_type m_executor;
     socket_type m_socket;

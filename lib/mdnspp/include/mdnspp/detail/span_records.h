@@ -23,9 +23,9 @@ inline const std::string &owner_spelling(const mdns_record_variant &rec)
 
 inline std::string_view target_spelling(const mdns_record_variant &rec)
 {
-    if (const auto *ptr = std::get_if<record_ptr>(&rec))
+    if(const auto *ptr = std::get_if<record_ptr>(&rec))
         return ptr->ptr_name.str();
-    if (const auto *srv = std::get_if<record_srv>(&rec))
+    if(const auto *srv = std::get_if<record_srv>(&rec))
         return srv->srv_name.str();
     return {};
 }
@@ -34,9 +34,9 @@ inline std::string_view target_spelling(const mdns_record_variant &rec)
 // depend on the order of the span.
 inline bool outranks(const mdns_record_variant &lhs, const mdns_record_variant &rhs)
 {
-    if (extract_ttl(lhs) != extract_ttl(rhs))
+    if(extract_ttl(lhs) != extract_ttl(rhs))
         return extract_ttl(lhs) > extract_ttl(rhs);
-    if (owner_spelling(lhs) != owner_spelling(rhs))
+    if(owner_spelling(lhs) != owner_spelling(rhs))
         return owner_spelling(lhs) < owner_spelling(rhs);
     return target_spelling(lhs) < target_spelling(rhs);
 }
@@ -52,12 +52,12 @@ inline cached_record cached_from(const mdns_record_variant &rec)
 inline bool admit(record_index &index, const mdns_record_variant &rec)
 {
     auto at = index.lower_bound(rec);
-    if (at == index.end() || index.key_comp()(rec, at->first))
+    if(at == index.end() || index.key_comp()(rec, at->first))
     {
         index.emplace_hint(at, rec, cached_from(rec));
         return true;
     }
-    if (outranks(rec, at->second.entry.record))
+    if(outranks(rec, at->second.entry.record))
         at->second = cached_from(rec);
     return false;
 }

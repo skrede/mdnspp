@@ -18,7 +18,7 @@
 
 namespace mdnspp::detail {
 
-static constexpr std::string_view meta_query_name{"_services._dns-sd._udp.local."};
+inline constexpr std::string_view meta_query_name{"_services._dns-sd._udp.local."};
 
 struct enumeration_match
 {

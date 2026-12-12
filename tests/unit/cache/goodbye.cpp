@@ -92,9 +92,9 @@ TEST_CASE("a goodbye with the cache-flush bit flushes no other record of its key
 
     CHECK_FALSE(flushed);
     int32_t untouched = 0;
-    for (const auto &entry : cache.find("myhost.local.", dns_type::a))
+    for(const auto &entry : cache.find("myhost.local.", dns_type::a))
     {
-        if (std::get<record_a>(entry.record).address_string != "192.0.2.1")
+        if(std::get<record_a>(entry.record).address_string != "192.0.2.1")
             continue;
         ++untouched;
         CHECK(entry.ttl_remaining >= 117s);

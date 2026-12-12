@@ -34,7 +34,7 @@ public:
 
     void note_added(const mdns_record_variant &rec)
     {
-        if (auto found = link_of(rec))
+        if(auto found = link_of(rec))
         {
             ++m_targets[found->key][found->owner];
             ++m_size;
@@ -44,10 +44,10 @@ public:
     void note_removed(const mdns_record_variant &rec)
     {
         auto found = link_of(rec);
-        if (!found)
+        if(!found)
             return;
         auto &counts = m_targets[found->key];
-        if (--counts[found->owner] == 0 && counts.erase(found->owner) && counts.empty())
+        if(--counts[found->owner] == 0 && counts.erase(found->owner) && counts.empty())
             m_targets.erase(found->key);
         --m_size;
     }
@@ -56,8 +56,8 @@ public:
     {
         std::vector<dns_name> result;
         auto targeted = m_targets.find(record_name_type{target, type, rclass});
-        if (targeted != m_targets.end())
-            for (const auto &[owner, count] : targeted->second)
+        if(targeted != m_targets.end())
+            for(const auto &[owner, count] : targeted->second)
                 result.push_back(owner);
         return result;
     }

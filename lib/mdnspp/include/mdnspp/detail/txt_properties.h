@@ -25,8 +25,8 @@ inline std::vector<service_txt> first_occurrences(const std::vector<service_txt>
 {
     std::set<std::string_view, decltype(&txt_key_precedes)> seen{&txt_key_precedes};
     std::vector<service_txt> kept;
-    for (const auto &entry : entries)
-        if (seen.insert(entry.key).second)
+    for(const auto &entry : entries)
+        if(seen.insert(entry.key).second)
             kept.push_back(entry);
     return kept;
 }

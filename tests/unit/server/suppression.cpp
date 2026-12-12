@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <string_view>
 
+using namespace mdnspp::detail;
+
 namespace {
 
 std::vector<std::byte> make_query_with_known_answer(
@@ -53,27 +55,27 @@ std::vector<std::byte> srv_known_answer_query(uint16_t port)
 
 void respond_to(server_fixture &f, std::vector<std::byte> query)
 {
-    f.inject(endpoint{"192.168.1.50", 5353}, std::move(query));
+    f.inject(mdnspp::endpoint{"192.168.1.50", 5353}, std::move(query));
     f.server.delay_timer().fire();
 }
 
 template <typename Record>
-bool any_sent_contains(const std::vector<sent_packet> &sent)
+bool any_sent_contains(const std::vector<mdnspp::testing::sent_packet> &sent)
 {
-    return std::ranges::any_of(sent, [](const sent_packet &sp) { return contains_record<Record>(sp.data); });
+    return std::ranges::any_of(sent, [](const auto &sp) { return contains_record<Record>(sp.data); });
 }
 
-bool any_srv_on_port(const std::vector<sent_packet> &sent, uint16_t port)
+bool any_srv_on_port(const std::vector<mdnspp::testing::sent_packet> &sent, uint16_t port)
 {
-    return std::ranges::any_of(sent, [port](const sent_packet &sp)
+    return std::ranges::any_of(sent, [port](const auto &sp)
     {
-        return contains_record_where<record_srv>(sp.data, [port](const record_srv &srv) { return srv.port == port; });
+        return contains_record_where<mdnspp::record_srv>(sp.data, [port](const auto &srv) { return srv.port == port; });
     });
 }
 
 std::size_t arm_response_timer(server_fixture &f)
 {
-    f.inject(endpoint{"192.168.1.50", 5353}, make_ptr_query("_http._tcp.local."));
+    f.inject(mdnspp::endpoint{"192.168.1.50", 5353}, make_ptr_query("_http._tcp.local."));
     REQUIRE(f.server.delay_timer().has_pending());
     return f.sent().size();
 }
@@ -99,7 +101,7 @@ void matching_rdata_section(server_fixture &f)
 
         THEN("no SRV answer is sent (suppressed)")
         {
-            REQUIRE_FALSE(any_sent_contains<record_srv>(f.sent()));
+            REQUIRE_FALSE(any_sent_contains<mdnspp::record_srv>(f.sent()));
         }
     }
 }
@@ -120,7 +122,7 @@ SCENARIO("known-answer suppression skips records with TTL >= 50%", "[known-answe
 
             THEN("the response does not contain a PTR record (suppressed)")
             {
-                REQUIRE_FALSE(any_sent_contains<record_ptr>(f.sent()));
+                REQUIRE_FALSE(any_sent_contains<mdnspp::record_ptr>(f.sent()));
             }
         }
     }
@@ -130,7 +132,7 @@ SCENARIO("suppress_known_answers=false sends full response", "[known-answer-supp
 {
     GIVEN("a live service server with suppress_known_answers=false")
     {
-        server_fixture f{make_test_info(), service_options{.suppress_known_answers = false}};
+        server_fixture f{make_test_info(), mdnspp::service_options{.suppress_known_answers = false}};
         f.go_live();
         f.clear_sent();
 
@@ -141,7 +143,7 @@ SCENARIO("suppress_known_answers=false sends full response", "[known-answer-supp
             THEN("the response DOES contain a PTR record (suppression disabled)")
             {
                 REQUIRE_FALSE(f.sent().empty());
-                REQUIRE(contains_record<record_ptr>(f.sent().back().data));
+                REQUIRE(contains_record<mdnspp::record_ptr>(f.sent().back().data));
             }
         }
     }
@@ -158,8 +160,8 @@ SCENARIO("Multicast response from another host suppresses our answer during dela
 
         WHEN("another host's PTR response arrives before the delay timer fires")
         {
-            auto response = build_dns_response(make_test_info(), dns_type::ptr, service_options{});
-            f.inject(endpoint{"192.168.1.99", 5353}, std::move(response));
+            auto response = build_dns_response(make_test_info(), dns_type::ptr, mdnspp::service_options{});
+            f.inject(mdnspp::endpoint{"192.168.1.99", 5353}, std::move(response));
 
             THEN("the response from the other host is observed (m_dup_suppression populated)")
             {

@@ -3,6 +3,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using namespace mdnspp;
+
 namespace {
 
 recv_metadata on_link_unicast(const querier_rig &rig)

@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <optional>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 constexpr uint32_t bound = 2;

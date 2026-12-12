@@ -8,6 +8,9 @@
 #include <vector>
 #include <utility>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 using mdnspp::test_support::tc_packet_spec;
 using mdnspp::test_support::build_tc_packet;
 

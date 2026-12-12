@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <utility>
 
+using namespace mdnspp;
+
 namespace {
 
 service_info external_info()

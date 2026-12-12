@@ -30,15 +30,15 @@ inline waits fire_waits(server_fixture &f, std::size_t limit = 16)
     return observed;
 }
 
-inline std::size_t count_of(const std::vector<mdns_record_variant> &records, dns_type type)
+inline std::size_t count_of(const std::vector<mdnspp::mdns_record_variant> &records, dns_type type)
 {
-    return static_cast<std::size_t>(std::ranges::count(records, type, record_type));
+    return static_cast<std::size_t>(std::ranges::count(records, type, mdnspp::record_type));
 }
 
 struct multicast_entry
 {
     mdnspp::testing::test_clock::time_point at;
-    mdns_record_variant record;
+    mdnspp::mdns_record_variant record;
 };
 
 // The mock timer keeps only its last duration, so the instant it was armed is noted from its arm count.
@@ -118,9 +118,9 @@ public:
         test_clock::advance(end - test_clock::now());
     }
 
-    std::vector<mdns_record_variant> sent_now() const
+    std::vector<mdnspp::mdns_record_variant> sent_now() const
     {
-        std::vector<mdns_record_variant> found;
+        std::vector<mdnspp::mdns_record_variant> found;
         for(const auto &entry : m_log)
         {
             if(entry.at == test_clock::now())
@@ -136,7 +136,7 @@ public:
             for(std::size_t j = i + 1; j < m_log.size(); ++j)
             {
                 if(m_log[j].at - m_log[i].at < std::chrono::seconds{1}
-                   && record_identity_equal(m_log[i].record, m_log[j].record))
+                   && mdnspp::detail::record_identity_equal(m_log[i].record, m_log[j].record))
                     return true;
             }
         }

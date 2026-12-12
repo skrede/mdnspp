@@ -6,6 +6,9 @@
 #include <vector>
 #include <cstddef>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 const response_header_options plain{};

@@ -19,6 +19,9 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 TEST_CASE("pending_response merges plans", "[server_response_aggregation]")
 {
     pending_response<mdnspp::testing::test_clock> pr;

@@ -6,6 +6,9 @@
 #include <cstddef>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 void fire_three_probes(server_fixture &f)

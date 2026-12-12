@@ -20,7 +20,7 @@ inline bool skip_questions(const std::vector<std::byte> &packet, std::size_t &of
     const std::span<const std::byte> data(packet);
     for(uint16_t i = 0; i < read_u16_be(packet, 4); ++i)
     {
-        if(!skip_dns_name(data, offset))
+        if(!mdnspp::detail::skip_dns_name(data, offset))
             return false;
         offset += 4;
     }
@@ -30,7 +30,7 @@ inline bool skip_questions(const std::vector<std::byte> &packet, std::size_t &of
 inline nsec_view read_nsec(std::span<const std::byte> data, std::size_t offset, uint16_t rclass, uint32_t ttl)
 {
     std::size_t at = offset;
-    skip_dns_name(data, at);
+    mdnspp::detail::skip_dns_name(data, at);
     const auto length = static_cast<std::size_t>(data[at + 1]);
     nsec_view view{ttl, rclass, {}};
     for(std::size_t i = 0; i < length; ++i)
@@ -46,7 +46,7 @@ inline std::vector<nsec_view> nsecs_in(const std::vector<std::byte> &packet)
     if(!skip_questions(packet, offset))
         return found;
     const uint32_t total = uint32_t{read_u16_be(packet, 6)} + read_u16_be(packet, 8) + read_u16_be(packet, 10);
-    for(uint32_t i = 0; i < total && skip_dns_name(data, offset) && offset + 10 <= packet.size(); ++i)
+    for(uint32_t i = 0; i < total && mdnspp::detail::skip_dns_name(data, offset) && offset + 10 <= packet.size(); ++i)
     {
         const uint16_t rdlength = read_u16_be(packet, offset + 8);
         if(read_u16_be(packet, offset) == mdnspp::detail::to_underlying(dns_type::nsec))
@@ -57,7 +57,7 @@ inline std::vector<nsec_view> nsecs_in(const std::vector<std::byte> &packet)
     return found;
 }
 
-inline std::vector<nsec_view> nsecs_sent(const std::vector<sent_packet> &sent)
+inline std::vector<nsec_view> nsecs_sent(const std::vector<mdnspp::testing::sent_packet> &sent)
 {
     std::vector<nsec_view> found;
     for(const auto &packet : sent)

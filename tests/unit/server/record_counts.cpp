@@ -12,6 +12,9 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr std::size_t unparseable = SIZE_MAX;

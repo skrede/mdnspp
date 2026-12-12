@@ -7,6 +7,9 @@
 #include <vector>
 #include <cstddef>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 using mdnspp::test_support::first_answer_packet;
 
 namespace {

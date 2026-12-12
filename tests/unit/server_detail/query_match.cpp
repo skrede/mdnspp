@@ -11,6 +11,9 @@
 #include <vector>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 bool name_matches(std::string_view name, const service_info &info)

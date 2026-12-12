@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <initializer_list>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 using namespace std::chrono_literals;
 
 namespace {

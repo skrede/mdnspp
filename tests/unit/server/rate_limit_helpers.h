@@ -18,12 +18,12 @@ inline void advance(std::chrono::milliseconds elapsed)
 }
 
 inline void ask(server_fixture &f, std::string_view name, dns_type type,
-                response_mode mode = response_mode::multicast)
+                mdnspp::response_mode mode = mdnspp::response_mode::multicast)
 {
-    f.inject(asker(), build_dns_query(name, type, mode));
+    f.inject(asker(), mdnspp::detail::build_dns_query(name, type, mode));
 }
 
-inline void ask_srv(server_fixture &f, response_mode mode = response_mode::multicast)
+inline void ask_srv(server_fixture &f, mdnspp::response_mode mode = mdnspp::response_mode::multicast)
 {
     ask(f, instance_name, dns_type::srv, mode);
 }

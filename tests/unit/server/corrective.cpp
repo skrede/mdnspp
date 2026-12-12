@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <variant>
 
+using namespace mdnspp;
+
 using namespace std::chrono_literals;
 using mdnspp::test_support::srv_record;
 using mdnspp::test_support::response_packet;

@@ -15,14 +15,13 @@
 #include <cstddef>
 #include <cstdint>
 
-using namespace mdnspp;
 using mdnspp::dns_type;
 using mdnspp::dns_class;
 using mdnspp::test_support::bytes;
 
-inline record_metadata record_meta(dns_type rtype, std::size_t record_offset, std::size_t record_length)
+inline mdnspp::record_metadata record_meta(dns_type rtype, std::size_t record_offset, std::size_t record_length)
 {
-    record_metadata meta;
+    mdnspp::record_metadata meta;
     meta.rtype = rtype;
     meta.record_offset = record_offset;
     meta.record_length = record_length;

@@ -6,6 +6,9 @@
 #include <cstdint>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 using test_observer = basic_observer<mock_policy>;

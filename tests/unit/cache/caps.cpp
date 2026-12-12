@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <system_error>
 
+using namespace mdnspp;
+
 namespace {
 
 const std::error_code invalid = std::make_error_code(std::errc::invalid_argument);

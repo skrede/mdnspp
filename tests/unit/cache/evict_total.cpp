@@ -1,5 +1,7 @@
 #include "evict_helpers.h"
 
+using namespace mdnspp;
+
 TEST_CASE("the total cap evicts from the origin holding the most records", "[record_cache][eviction]")
 {
     clock_guard cg;

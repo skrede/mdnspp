@@ -11,6 +11,9 @@
 #include <cstdint>
 #include <utility>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 using mdnspp::test_support::tc_question;
 using mdnspp::test_support::tc_packet_spec;
 using mdnspp::test_support::build_tc_packet;

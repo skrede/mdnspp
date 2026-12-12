@@ -7,6 +7,9 @@
 #include <cstddef>
 #include <utility>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 const endpoint peer{"192.168.1.99", 5353};

@@ -5,6 +5,8 @@
 #include <chrono>
 #include <variant>
 
+using namespace mdnspp;
+
 using namespace std::chrono_literals;
 
 TEST_CASE("a mixed response sends the eligible RRsets first and the limited ones later", "[server_rate_limit]")

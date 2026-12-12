@@ -18,14 +18,14 @@ inline constexpr std::string_view enumeration_name = "_services._dns-sd._udp.loc
 inline constexpr std::string_view printer_name = "_printer._sub._http._tcp.local.";
 inline constexpr std::string_view scanner_name = "_scanner._sub._http._tcp.local.";
 
-inline endpoint asker()
+inline mdnspp::endpoint asker()
 {
-    return endpoint{"192.168.1.50", 5353};
+    return mdnspp::endpoint{"192.168.1.50", 5353};
 }
 
-inline service_info with_subtypes(std::vector<std::string> labels)
+inline mdnspp::service_info with_subtypes(std::vector<std::string> labels)
 {
-    service_info info = make_test_info();
+    mdnspp::service_info info = make_test_info();
     info.subtypes = std::move(labels);
     return info;
 }
@@ -37,7 +37,7 @@ inline server_fixture &live(server_fixture &f)
     return f;
 }
 
-inline std::vector<std::vector<std::byte>> responses_to(server_fixture &f, const endpoint &dest)
+inline std::vector<std::vector<std::byte>> responses_to(server_fixture &f, const mdnspp::endpoint &dest)
 {
     std::vector<std::vector<std::byte>> found;
     for(const auto &sp : f.sent())
@@ -48,13 +48,13 @@ inline std::vector<std::vector<std::byte>> responses_to(server_fixture &f, const
     return found;
 }
 
-inline std::vector<record_ptr> answered_ptrs(const std::vector<std::byte> &packet)
+inline std::vector<mdnspp::record_ptr> answered_ptrs(const std::vector<std::byte> &packet)
 {
-    std::vector<record_ptr> found;
+    std::vector<mdnspp::record_ptr> found;
     const auto records = parse_response(packet);
     for(std::size_t i = 0; i < ancount_of(packet) && i < records.size(); ++i)
     {
-        if(const auto *ptr = std::get_if<record_ptr>(&records[i]))
+        if(const auto *ptr = std::get_if<mdnspp::record_ptr>(&records[i]))
             found.push_back(*ptr);
     }
     return found;
@@ -63,7 +63,8 @@ inline std::vector<record_ptr> answered_ptrs(const std::vector<std::byte> &packe
 inline bool answers_owner(const std::vector<std::byte> &packet, std::string_view owner)
 {
     const auto ptrs = answered_ptrs(packet);
-    return std::ranges::any_of(ptrs, [&](const record_ptr &ptr) { return ptr.name == dns_name{owner}; });
+    return std::ranges::any_of(ptrs,
+                               [&](const mdnspp::record_ptr &ptr) { return ptr.name == mdnspp::dns_name{owner}; });
 }
 
 template <typename Record>
@@ -85,15 +86,15 @@ struct ptr_answer
 
 inline void append_ptr_answer(std::vector<std::byte> &packet, const ptr_answer &answer)
 {
-    append_dns_rr(packet, encode_dns_name(answer.owner).value(), dns_type::ptr, answer.ttl,
-                  encode_dns_name(answer.target).value(), false);
+    mdnspp::detail::append_dns_rr(packet, mdnspp::detail::encode_dns_name(answer.owner).value(), dns_type::ptr,
+                                  answer.ttl, mdnspp::detail::encode_dns_name(answer.target).value(), false);
 }
 
 inline void push_header_fields(std::vector<std::byte> &packet, uint16_t flags, std::size_t questions, std::size_t answers)
 {
     for(uint16_t field : {uint16_t{0}, flags, static_cast<uint16_t>(questions), static_cast<uint16_t>(answers),
                           uint16_t{0}, uint16_t{0}})
-        push_u16_be(packet, field);
+        mdnspp::detail::push_u16_be(packet, field);
 }
 
 inline std::vector<std::byte> ptr_query(std::initializer_list<std::string_view> questions,
@@ -103,10 +104,10 @@ inline std::vector<std::byte> ptr_query(std::initializer_list<std::string_view> 
     push_header_fields(packet, 0, questions.size(), answers.size());
     for(std::string_view question : questions)
     {
-        const auto name = encode_dns_name(question).value();
+        const auto name = mdnspp::detail::encode_dns_name(question).value();
         packet.insert(packet.end(), name.begin(), name.end());
-        push_u16_be(packet, to_underlying(dns_type::ptr));
-        push_u16_be(packet, 0x0001);
+        mdnspp::detail::push_u16_be(packet, mdnspp::detail::to_underlying(dns_type::ptr));
+        mdnspp::detail::push_u16_be(packet, 0x0001);
     }
     for(const auto &answer : answers)
         append_ptr_answer(packet, answer);
@@ -121,13 +122,13 @@ inline std::vector<std::byte> peer_response(const ptr_answer &answer)
     return packet;
 }
 
-inline record_ptr known_ptr(std::string_view owner, uint32_t ttl, std::string_view target)
+inline mdnspp::record_ptr known_ptr(std::string_view owner, uint32_t ttl, std::string_view target)
 {
-    record_ptr ptr;
+    mdnspp::record_ptr ptr;
     ptr.name = owner;
     ptr.ptr_name = target;
     ptr.ttl = ttl;
-    ptr.rclass = dns_class::in;
+    ptr.rclass = mdnspp::dns_class::in;
     return ptr;
 }
 

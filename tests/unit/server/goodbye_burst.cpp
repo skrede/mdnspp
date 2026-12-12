@@ -9,6 +9,10 @@
 #include <utility>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 constexpr const char *instance = "MyService._http._tcp.local.";

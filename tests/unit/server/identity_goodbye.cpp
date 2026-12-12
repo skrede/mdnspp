@@ -4,6 +4,9 @@
 
 #include <utility>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 const char *old_name = "MyService._http._tcp.local.";

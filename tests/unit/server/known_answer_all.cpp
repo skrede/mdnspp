@@ -10,6 +10,9 @@
 #include <utility>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 using mdnspp::test_support::tc_question;
 using mdnspp::test_support::tc_packet_spec;
 

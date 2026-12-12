@@ -29,7 +29,7 @@ struct completion
     std::error_code ec;
 };
 
-inline server_completion_handler record_into(completion &c)
+inline mdnspp::server_completion_handler record_into(completion &c)
 {
     return [&c](std::error_code ec)
     {
@@ -52,19 +52,19 @@ void check_failed_with(const completion &c, Code expected)
     REQUIRE(c.ec == expected);
 }
 
-inline service_info test_info_on_port(uint16_t port)
+inline mdnspp::service_info test_info_on_port(uint16_t port)
 {
-    service_info info = make_test_info();
+    mdnspp::service_info info = make_test_info();
     info.port = port;
     return info;
 }
 
-inline endpoint mdns_group()
+inline mdnspp::endpoint mdns_group()
 {
-    return endpoint{"224.0.0.251", 5353};
+    return mdnspp::endpoint{"224.0.0.251", 5353};
 }
 
-inline uint16_t flags_of(const sent_packet &packet)
+inline uint16_t flags_of(const mdnspp::testing::sent_packet &packet)
 {
     return read_u16_be(packet.data, 2);
 }
@@ -93,7 +93,8 @@ bool contains_record_where(const std::vector<std::byte> &packet, Pred &&pred)
 
 struct server_fixture
 {
-    explicit server_fixture(service_info info = make_test_info(), service_options opts = {}, mdns_options mopts = {})
+    explicit server_fixture(mdnspp::service_info info = make_test_info(), mdnspp::service_options opts = {},
+                            mdnspp::mdns_options mopts = {})
         : clock_scope{}
         , done{}
         , ready{}
@@ -102,7 +103,7 @@ struct server_fixture
     {
     }
 
-    void start(server_completion_handler on_ready = {}, server_completion_handler on_done = {})
+    void start(mdnspp::server_completion_handler on_ready = {}, mdnspp::server_completion_handler on_done = {})
     {
         server.async_start(std::move(on_ready), std::move(on_done));
     }
@@ -135,12 +136,12 @@ struct server_fixture
         server.socket().enqueue(std::move(packet));
     }
 
-    void inject(const endpoint &from, std::vector<std::byte> packet)
+    void inject(const mdnspp::endpoint &from, std::vector<std::byte> packet)
     {
         server.socket().inject_receive(from, std::move(packet));
     }
 
-    void update(service_info info)
+    void update(mdnspp::service_info info)
     {
         server.update_service_info(std::move(info));
         ex.drain_posted();
@@ -157,7 +158,7 @@ struct server_fixture
         server.socket().clear_sent();
     }
 
-    const std::vector<sent_packet> &sent()
+    const std::vector<mdnspp::testing::sent_packet> &sent()
     {
         return server.socket().sent_packets();
     }
@@ -170,8 +171,8 @@ struct server_fixture
     mdnspp::testing::scoped_test_clock clock_scope;
     completion done;
     completion ready;
-    mock_executor ex;
-    basic_service_server<mock_policy> server;
+    mdnspp::testing::mock_executor ex;
+    mdnspp::basic_service_server<mdnspp::testing::mock_policy> server;
 };
 
 #endif

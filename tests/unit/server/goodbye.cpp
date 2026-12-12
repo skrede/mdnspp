@@ -9,6 +9,9 @@
 #include <utility>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 void check_first_goodbye_records(const std::vector<sent_packet> &packets)

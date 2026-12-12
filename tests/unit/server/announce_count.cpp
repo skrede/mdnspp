@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 service_options announcing(uint8_t count)

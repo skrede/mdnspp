@@ -4,6 +4,9 @@
 
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 void destroy_while_pending(mock_executor &ex, completion &ready, completion &done)

@@ -10,6 +10,9 @@
 
 #include <vector>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 answer_plan plan_one(owned_name target, dns_type qtype, const service_info &info)

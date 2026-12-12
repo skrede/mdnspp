@@ -2,6 +2,9 @@
 
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 static observer_options stop_from_record(basic_observer<mock_policy> *const &obs_ptr, uint32_t &callback_count)
 {
     return observer_options{.on_record = [&obs_ptr, &callback_count](const endpoint &, const mdns_record_variant &)

@@ -24,6 +24,10 @@
 #include <algorithm>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+using namespace std::chrono_literals;
+
 using mdnspp::detail::is_in_process_v;
 using mdnspp::inproc::inproc_socket;
 

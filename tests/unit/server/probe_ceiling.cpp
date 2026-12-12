@@ -10,6 +10,10 @@
 #include <utility>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 const endpoint ipv6_group{"ff02::fb", 5353};

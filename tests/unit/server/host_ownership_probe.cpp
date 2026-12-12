@@ -12,6 +12,9 @@
 #include <utility>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 const endpoint peer{"192.168.1.50", 5353};

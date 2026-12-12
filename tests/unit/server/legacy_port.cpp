@@ -6,6 +6,9 @@
 #include <vector>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 struct custom_port_server

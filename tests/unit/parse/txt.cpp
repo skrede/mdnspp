@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+
 static std::vector<std::byte> key_val_and_flag_txt()
 {
     return bytes({0x04, 'h','o','s','t', 0x00,         // owner "host."

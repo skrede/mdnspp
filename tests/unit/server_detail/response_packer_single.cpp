@@ -7,6 +7,9 @@
 #include <cstddef>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr uint16_t truncated = 0x0200;

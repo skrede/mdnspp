@@ -13,38 +13,40 @@
 #include <algorithm>
 #include <string_view>
 
-inline service_info make_large_txt_service(std::size_t txt_bytes)
+inline mdnspp::service_info make_large_txt_service(std::size_t txt_bytes)
 {
-    service_info info = make_test_info();
+    mdnspp::service_info info = make_test_info();
     info.txt_records.clear();
     constexpr std::size_t entry_bytes = 255;
     for(std::size_t i = 0; i * entry_bytes < txt_bytes; ++i)
-        info.txt_records.push_back(service_txt{"k" + std::to_string(i), std::string(250, 'x')});
+        info.txt_records.push_back(mdnspp::service_txt{"k" + std::to_string(i), std::string(250, 'x')});
     return info;
 }
 
-inline service_info make_txt_entries_service(std::size_t entries, std::size_t value_bytes)
+inline mdnspp::service_info make_txt_entries_service(std::size_t entries, std::size_t value_bytes)
 {
-    service_info info = make_test_info();
+    mdnspp::service_info info = make_test_info();
     info.txt_records.clear();
     for(std::size_t i = 0; i < entries; ++i)
-        info.txt_records.push_back(service_txt{"k" + std::to_string(i), std::string(value_bytes, 'v')});
+        info.txt_records.push_back(mdnspp::service_txt{"k" + std::to_string(i), std::string(value_bytes, 'v')});
     return info;
 }
 
 // A full value gives back 8 bytes for the next entry's key and length byte, so the size never overshoots the target.
-inline service_info make_probe_sized_service(std::size_t target)
+inline mdnspp::service_info make_probe_sized_service(std::size_t target)
 {
-    service_info info = make_test_info();
-    info.txt_records = {service_txt{"k0", std::string{}}};
-    for(std::size_t size = probe_payload_size(info); size < target; size = probe_payload_size(info))
+    mdnspp::service_info info = make_test_info();
+    info.txt_records = {mdnspp::service_txt{"k0", std::string{}}};
+    for(std::size_t size = mdnspp::detail::probe_payload_size(info); size < target;
+        size = mdnspp::detail::probe_payload_size(info))
     {
-        service_txt &last = info.txt_records.back();
+        mdnspp::service_txt &last = info.txt_records.back();
         const std::size_t room = 254 - last.key.size() - last.value->size();
         if(room == 0)
         {
             last.value->resize(last.value->size() - 8);
-            info.txt_records.push_back(service_txt{"k" + std::to_string(info.txt_records.size()), std::string{}});
+            info.txt_records.push_back(
+                mdnspp::service_txt{"k" + std::to_string(info.txt_records.size()), std::string{}});
         }
         else
             last.value->append(std::min(room, target - size), 'v');
@@ -52,10 +54,10 @@ inline service_info make_probe_sized_service(std::size_t target)
     return info;
 }
 
-inline service_info make_dual_stack_service()
+inline mdnspp::service_info make_dual_stack_service()
 {
-    service_info info = make_test_info();
-    info.addresses.push_back(make_ip_address("2001:db8::10"));
+    mdnspp::service_info info = make_test_info();
+    info.addresses.push_back(mdnspp::make_ip_address("2001:db8::10"));
     return info;
 }
 
@@ -79,7 +81,7 @@ inline uint16_t arcount_of(const std::vector<std::byte> &packet)
     return read_u16_be(packet, 10);
 }
 
-inline std::vector<std::vector<std::byte>> response_packets(const std::vector<sent_packet> &sent)
+inline std::vector<std::vector<std::byte>> response_packets(const std::vector<mdnspp::testing::sent_packet> &sent)
 {
     std::vector<std::vector<std::byte>> packets;
     for(const auto &packet : sent)
@@ -96,7 +98,7 @@ inline bool within_bound_or_lone_txt(const std::vector<std::byte> &packet)
     const bool lone_txt = ancount_of(packet) == 1 && arcount_of(packet) == 0;
     return packet.size() <= target || (lone_txt && std::ranges::any_of(parse_response(packet), [](const auto &rv)
     {
-        return std::holds_alternative<record_txt>(rv);
+        return std::holds_alternative<mdnspp::record_txt>(rv);
     }));
 }
 

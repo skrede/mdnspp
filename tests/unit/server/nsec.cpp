@@ -8,6 +8,10 @@
 #include <cstdint>
 #include <utility>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 template <typename Fn>

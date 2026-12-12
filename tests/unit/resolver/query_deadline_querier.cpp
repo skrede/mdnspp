@@ -10,6 +10,10 @@
 #include <cstdint>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+using namespace std::chrono_literals;
+
 namespace {
 
 struct completion_count

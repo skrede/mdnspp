@@ -14,6 +14,10 @@
 #include <algorithm>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 struct seen_conflict

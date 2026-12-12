@@ -11,6 +11,9 @@
 #include <type_traits>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 struct checked_server

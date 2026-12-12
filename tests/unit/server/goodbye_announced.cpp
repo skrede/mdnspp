@@ -4,6 +4,9 @@
 
 #include <utility>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 const char *subtype_owner = "_printer._sub._http._tcp.local.";

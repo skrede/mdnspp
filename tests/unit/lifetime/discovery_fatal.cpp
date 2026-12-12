@@ -9,6 +9,10 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+using namespace std::chrono_literals;
+
 namespace {
 
 using test_discovery = basic_service_discovery<mock_policy>;

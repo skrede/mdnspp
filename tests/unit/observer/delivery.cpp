@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+
 static void check_ptr_and_sender_delivered(const observer_fixture &f, const endpoint &sender)
 {
     THEN("the PTR record is delivered to the callback")

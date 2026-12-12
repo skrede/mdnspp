@@ -18,6 +18,9 @@
 #include <cstdint>
 #include <variant>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 using history = announced_history<mdnspp::testing::test_clock>;

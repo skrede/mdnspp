@@ -15,6 +15,10 @@
 #include <string_view>
 #include <initializer_list>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 using mdnspp::test_support::tc_question;
 using mdnspp::test_support::tc_packet_spec;
 

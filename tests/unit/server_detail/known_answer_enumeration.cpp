@@ -11,6 +11,9 @@
 #include <string_view>
 #include <initializer_list>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr std::string_view enumeration = "_services._dns-sd._udp.local.";

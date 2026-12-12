@@ -4,6 +4,8 @@
 
 #include <chrono>
 
+using namespace mdnspp;
+
 using namespace std::chrono_literals;
 
 TEST_CASE("a repeated query within a second waits until the record may be multicast again", "[server_rate_limit]")

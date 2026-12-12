@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -82,7 +83,7 @@ struct discovery_fixture
         : ex{}
         , found{}
         , browsed{}
-        , sd{ex, mdnspp::query_options{.silence_timeout = 500ms}}
+        , sd{ex, mdnspp::query_options{.silence_timeout = std::chrono::milliseconds{500}}}
     {
     }
 
@@ -119,10 +120,10 @@ struct discovery_fixture
         sd.delay_timer().fire();
     }
 
-    mock_executor ex;
+    mdnspp::testing::mock_executor ex;
     discover_outcome found;
     browse_outcome browsed;
-    mdnspp::basic_service_discovery<mock_policy> sd;
+    mdnspp::basic_service_discovery<mdnspp::testing::mock_policy> sd;
 };
 
 inline void check_sent_to_multicast(discovery_fixture &f)

@@ -6,6 +6,8 @@
 
 #include <cstdint>
 
+using namespace mdnspp;
+
 TEST_CASE("a probing server detects a conflict that a defender answers by unicast",
           "[service_server][conflict][qu-window]")
 {

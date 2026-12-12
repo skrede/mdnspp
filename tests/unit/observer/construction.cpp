@@ -3,6 +3,9 @@
 #include <type_traits>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 SCENARIO("observer non-throwing constructor sets ec on success", "[observer][create][non-throwing]")
 {
     GIVEN("a mock_executor and an error_code")

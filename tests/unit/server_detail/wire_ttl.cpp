@@ -14,6 +14,9 @@
 #include <cstdint>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr uint32_t rfc2181_max_ttl = 2147483647u;

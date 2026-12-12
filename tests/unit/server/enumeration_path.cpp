@@ -7,6 +7,9 @@
 #include <vector>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 std::vector<std::byte> only_multicast_response(server_fixture &f)

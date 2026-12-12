@@ -7,6 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 std::vector<std::byte> ptr_query_with_id()

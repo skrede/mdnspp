@@ -11,6 +11,10 @@
 #include <variant>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 constexpr uint32_t rfc2181_max_ttl = 2147483647u;

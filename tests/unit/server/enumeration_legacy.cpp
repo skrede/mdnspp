@@ -9,6 +9,9 @@
 #include <cstdint>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 endpoint legacy_peer()

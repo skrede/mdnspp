@@ -4,6 +4,8 @@
 
 #include <cstdint>
 
+using namespace mdnspp;
+
 TEST_CASE("a querier does not report a unicast response from an off-link source", "[gate][on-link][querier]")
 {
     const uint32_t loopback = index_of_127_0_0_1();

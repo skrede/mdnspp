@@ -8,6 +8,9 @@
 #include <variant>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 using mdnspp::test_support::tc_question;
 
 namespace {

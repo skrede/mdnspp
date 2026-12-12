@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+
 static std::vector<std::byte> srv_rdata()
 {
     return bytes({0x00, 0x00,               // priority = 0

@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <utility>
 
+using namespace mdnspp;
+
 namespace {
 
 service_options announcing(uint8_t announce_count)

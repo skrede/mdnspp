@@ -1,5 +1,8 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("insert and find by name+type", "[record_cache]")
 {
     clock_guard cg;

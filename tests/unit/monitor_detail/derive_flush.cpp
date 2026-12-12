@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+using namespace mdnspp;
+
 namespace {
 
 using mdnspp::detail::cached_record;

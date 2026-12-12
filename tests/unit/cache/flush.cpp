@@ -1,5 +1,8 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 struct flush_log

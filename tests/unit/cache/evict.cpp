@@ -1,5 +1,8 @@
 #include "evict_helpers.h"
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("an origin at its cap evicts its soonest-expiring record", "[record_cache][eviction]")
 {
     clock_guard cg;

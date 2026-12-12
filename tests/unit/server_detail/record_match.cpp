@@ -18,6 +18,9 @@
 #include <variant>
 #include <optional>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 void check_srv_ownership(const service_info &info)

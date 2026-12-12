@@ -11,6 +11,10 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 std::vector<uint16_t> probe_qclasses(const sent_packet &probe)

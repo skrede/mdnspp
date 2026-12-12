@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+
 namespace {
 
 record_a stored_a(uint32_t ttl, std::string sender, bool flush = false)

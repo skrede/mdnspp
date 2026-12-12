@@ -8,6 +8,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 using test_querier = mdnspp::basic_querier<mdnspp::testing::mock_policy>;

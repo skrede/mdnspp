@@ -2,6 +2,9 @@
 
 #include "mdnspp/detail/record_cache_targets.h"
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 using access = mdnspp::detail::record_cache_access<clock_type>;

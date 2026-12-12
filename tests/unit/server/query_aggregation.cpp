@@ -2,6 +2,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using namespace mdnspp;
+
 SCENARIO_METHOD(live_server, "New queries merge into pending response", "[aggregation]")
 {
     WHEN("a PTR query is injected, then an SRV query before the timer fires")

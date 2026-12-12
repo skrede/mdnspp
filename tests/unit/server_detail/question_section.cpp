@@ -8,6 +8,9 @@
 #include <vector>
 #include <cstddef>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 TEST_CASE("rebuild_question_section re-encodes questions for legacy unicast", "[server_query_match]")
 {
     auto pkt = build_multi_query_packet({

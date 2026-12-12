@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+
 SCENARIO("parse::record dispatches to parse::a for rtype=1", "[parse][dispatch]")
 {
     GIVEN("an A record buffer (rtype=1)")

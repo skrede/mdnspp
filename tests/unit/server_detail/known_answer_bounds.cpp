@@ -9,6 +9,9 @@
 #include <cstddef>
 #include <initializer_list>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 const std::vector<std::byte> no_rdata;

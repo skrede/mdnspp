@@ -11,6 +11,10 @@
 #include <utility>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 constexpr std::string_view host_name = "myhost.local.";

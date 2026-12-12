@@ -2,6 +2,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 SCENARIO_METHOD(live_server, "service_server responds to PTR query after probe+announce and timer fires",
                 "[service_server][ptr][response]")
 {

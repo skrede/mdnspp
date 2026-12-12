@@ -9,6 +9,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 struct error_log

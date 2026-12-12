@@ -13,6 +13,8 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+
 namespace {
 
 struct refusal

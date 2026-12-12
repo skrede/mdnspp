@@ -6,6 +6,10 @@
 #include <variant>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 bool any_ptr(const std::vector<sent_packet> &packets, std::string_view name_part, std::string_view target_part)

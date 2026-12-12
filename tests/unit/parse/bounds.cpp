@@ -5,6 +5,8 @@
 #include <array>
 #include <limits>
 
+using namespace mdnspp;
+
 namespace {
 
 using parse_fn = expected<mdns_record_variant, mdns_error> (*)(std::span<const std::byte>, const record_metadata &);

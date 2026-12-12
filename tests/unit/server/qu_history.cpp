@@ -9,6 +9,9 @@
 #include <cstddef>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 using namespace std::chrono_literals;

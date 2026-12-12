@@ -8,6 +8,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 using mdnspp::test_support::failure_injection;
 
 namespace {

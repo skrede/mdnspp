@@ -27,6 +27,9 @@
 #include <system_error>
 #include <initializer_list>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 std::vector<ip_address> addresses_of(std::initializer_list<std::string_view> texts)

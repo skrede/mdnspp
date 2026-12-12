@@ -6,6 +6,9 @@
 #include <vector>
 #include <cstddef>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr std::size_t target = 1452;

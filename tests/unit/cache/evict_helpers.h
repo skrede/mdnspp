@@ -13,8 +13,8 @@ namespace {
 
 struct eviction_log
 {
-    std::vector<cache_entry> evicted;
-    std::vector<cache_entry> expired;
+    std::vector<mdnspp::cache_entry> evicted;
+    std::vector<mdnspp::cache_entry> expired;
     std::size_t evict_calls;
 
     eviction_log()
@@ -25,11 +25,11 @@ struct eviction_log
     }
 };
 
-inline cache_options capped(eviction_log &log, std::size_t total, std::size_t per_origin)
+inline mdnspp::cache_options capped(eviction_log &log, std::size_t total, std::size_t per_origin)
 {
-    return cache_options{
-        .on_expired = [&log](std::vector<cache_entry> entries) { log.expired = std::move(entries); },
-        .on_evicted = [&log](std::vector<cache_entry> entries)
+    return mdnspp::cache_options{
+        .on_expired = [&log](std::vector<mdnspp::cache_entry> entries) { log.expired = std::move(entries); },
+        .on_evicted = [&log](std::vector<mdnspp::cache_entry> entries)
         {
             ++log.evict_calls;
             log.evicted = std::move(entries);
@@ -39,12 +39,12 @@ inline cache_options capped(eviction_log &log, std::size_t total, std::size_t pe
     };
 }
 
-inline std::string address_of(const cache_entry &entry)
+inline std::string address_of(const mdnspp::cache_entry &entry)
 {
-    return std::get<record_a>(entry.record).address_string;
+    return std::get<mdnspp::record_a>(entry.record).address_string;
 }
 
-inline std::size_t held_by(const record_cache<clock_type> &cache, const endpoint &origin)
+inline std::size_t held_by(const mdnspp::record_cache<clock_type> &cache, const mdnspp::endpoint &origin)
 {
     std::size_t count = 0;
     for(const auto &entry : cache.snapshot())
@@ -55,7 +55,8 @@ inline std::size_t held_by(const record_cache<clock_type> &cache, const endpoint
     return count;
 }
 
-inline void insert_a(record_cache<clock_type> &cache, const std::string &address, uint32_t ttl, const endpoint &origin)
+inline void insert_a(mdnspp::record_cache<clock_type> &cache, const std::string &address, uint32_t ttl,
+                     const mdnspp::endpoint &origin)
 {
     cache.insert(make_a_record("myhost.local.", address, ttl), origin);
 }

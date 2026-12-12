@@ -8,6 +8,9 @@
 #include <utility>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 const std::string_view type_name = "_http._tcp.local.";

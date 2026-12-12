@@ -11,6 +11,9 @@
 #include <utility>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr std::string_view instance_name = "MyService._http._tcp.local.";

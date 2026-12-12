@@ -10,6 +10,9 @@
 #include <cstdint>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 using test_server = basic_service_server<mock_policy>;

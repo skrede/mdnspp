@@ -13,6 +13,9 @@
 #include <string_view>
 #include <initializer_list>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 suppression_mask parse_answers(std::initializer_list<answer_spec> answers, const service_info &info,

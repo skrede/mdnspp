@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+
 SCENARIO("parse::a parses a valid A record", "[parse][a]")
 {
     GIVEN("an owner name followed by a 4-byte IPv4 address representing 192.168.1.1")

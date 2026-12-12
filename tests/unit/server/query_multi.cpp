@@ -2,6 +2,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using namespace mdnspp;
+
 SCENARIO_METHOD(live_server, "Multi-question query produces combined response", "[multi-question]")
 {
     WHEN("a multi-question query with PTR and SRV is injected")

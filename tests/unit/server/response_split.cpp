@@ -14,6 +14,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr std::size_t response_target = 1452;

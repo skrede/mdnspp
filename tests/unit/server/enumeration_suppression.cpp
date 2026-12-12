@@ -10,6 +10,9 @@
 #include <string_view>
 #include <initializer_list>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 using mdnspp::test_support::tc_question;
 
 namespace {

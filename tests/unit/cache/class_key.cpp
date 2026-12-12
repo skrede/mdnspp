@@ -1,5 +1,8 @@
 #include "helpers.h"
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 constexpr dns_class class_cs = static_cast<dns_class>(2u);

@@ -11,6 +11,10 @@
 #include <utility>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+using namespace mdnspp::testing;
+
 namespace {
 
 std::error_code thrown_error(service_info info)

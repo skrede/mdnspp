@@ -17,6 +17,9 @@
 #include <utility>
 #include <variant>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 service_info made(service_make_options opts)

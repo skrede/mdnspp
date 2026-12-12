@@ -8,6 +8,8 @@
 #include <optional>
 #include <string_view>
 
+using namespace mdnspp;
+
 namespace {
 
 void give_up_sections(server_fixture &f)

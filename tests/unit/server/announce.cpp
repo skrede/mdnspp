@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <system_error>
 
+using namespace mdnspp;
+
 namespace {
 
 constexpr std::size_t probe_packets = 3;

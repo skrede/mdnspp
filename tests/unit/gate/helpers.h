@@ -36,10 +36,6 @@
 #include <string_view>
 #include <system_error>
 
-using namespace mdnspp;
-using namespace mdnspp::testing;
-using namespace std::chrono_literals;
-
 inline constexpr uint16_t response_flags = 0x8400;
 inline constexpr uint16_t mdns_port = 5353;
 
@@ -50,38 +46,39 @@ inline std::vector<std::byte> with_flags(std::vector<std::byte> packet, uint16_t
     return packet;
 }
 
-inline service_info gate_service(std::string_view instance)
+inline mdnspp::service_info gate_service(std::string_view instance)
 {
-    service_info info;
+    mdnspp::service_info info;
     info.service_name = std::string(instance) + "._http._tcp.local.";
     info.service_type = "_http._tcp.local.";
     info.hostname = "gate.local.";
     info.port = 8080;
-    info.addresses = {make_ip_address("192.0.2.1")};
+    info.addresses = {mdnspp::make_ip_address("192.0.2.1")};
     return info;
 }
 
 inline std::vector<std::byte> service_response(std::string_view instance)
 {
-    return test_support::build_dns_response(gate_service(instance), dns_type::ptr, service_options{});
+    return mdnspp::test_support::build_dns_response(gate_service(instance), mdnspp::dns_type::ptr,
+                                                    mdnspp::service_options{});
 }
 
 inline std::vector<std::byte> service_query()
 {
-    return detail::build_dns_query("_http._tcp.local.", dns_type::ptr);
+    return mdnspp::detail::build_dns_query("_http._tcp.local.", mdnspp::dns_type::ptr);
 }
 
-inline std::size_t count_instance(const std::vector<mdns_record_variant> &records, std::string_view instance)
+inline std::size_t count_instance(const std::vector<mdnspp::mdns_record_variant> &records, std::string_view instance)
 {
-    return static_cast<std::size_t>(std::ranges::count_if(records, [instance](const mdns_record_variant &rec)
+    return static_cast<std::size_t>(std::ranges::count_if(records, [instance](const mdnspp::mdns_record_variant &rec)
     {
-        const auto *ptr = std::get_if<record_ptr>(&rec);
-        return ptr != nullptr && ptr->ptr_name.find(instance) != dns_name::npos;
+        const auto *ptr = std::get_if<mdnspp::record_ptr>(&rec);
+        return ptr != nullptr && ptr->ptr_name.find(instance) != mdnspp::dns_name::npos;
     }));
 }
 
 template <typename Rig>
-void feed(Rig &rig, std::vector<std::byte> packet, recv_metadata meta)
+void feed(Rig &rig, std::vector<std::byte> packet, mdnspp::recv_metadata meta)
 {
     rig.peer.socket().inject_receive(std::move(meta), std::move(packet));
     rig.ex.drain_posted();
@@ -95,18 +92,20 @@ void feed(Rig &rig, std::vector<std::byte> packet)
 
 struct querier_rig
 {
-    explicit querier_rig(response_mode mode = response_mode::multicast, socket_options sock = {})
+    explicit querier_rig(mdnspp::response_mode mode = mdnspp::response_mode::multicast,
+                         mdnspp::socket_options sock = {})
         : ex{}
-        , peer{ex, query_options{.silence_timeout = 500ms}, std::move(sock)}
+        , peer{ex, mdnspp::query_options{.silence_timeout = std::chrono::milliseconds{500}}, std::move(sock)}
     {
-        peer.async_query("_http._tcp.local.", dns_type::ptr, [](std::error_code, std::vector<mdns_record_variant>) {},
-                         mode);
+        peer.async_query(
+            "_http._tcp.local.", mdnspp::dns_type::ptr,
+            [](std::error_code, std::vector<mdnspp::mdns_record_variant>) {}, mode);
     }
 
     std::size_t reported(std::string_view instance) const { return count_instance(peer.results(), instance); }
 
-    mock_executor ex;
-    basic_querier<mock_policy> peer;
+    mdnspp::testing::mock_executor ex;
+    mdnspp::basic_querier<mdnspp::testing::mock_policy> peer;
 };
 
 struct observer_rig
@@ -114,28 +113,28 @@ struct observer_rig
     observer_rig()
         : records{}
         , ex{}
-        , peer{ex, observer_options{.on_record = [this](const endpoint &, const mdns_record_variant &rec)
-          {
-              records.push_back(rec);
-          }}}
+        , peer{ex,
+               mdnspp::observer_options{
+                   .on_record = [this](const mdnspp::endpoint &, const mdnspp::mdns_record_variant &rec)
+                   { records.push_back(rec); }}}
     {
         peer.async_observe();
     }
 
     std::size_t reported(std::string_view instance) const { return count_instance(records, instance); }
 
-    std::vector<mdns_record_variant> records;
-    mock_executor ex;
-    basic_observer<mock_policy> peer;
+    std::vector<mdnspp::mdns_record_variant> records;
+    mdnspp::testing::mock_executor ex;
+    mdnspp::basic_observer<mdnspp::testing::mock_policy> peer;
 };
 
 struct monitor_rig
 {
-    explicit monitor_rig(socket_options sock = {})
+    explicit monitor_rig(mdnspp::socket_options sock = {})
         : clock_scope{}
         , found{}
         , ex{}
-        , peer{ex, monitor_options{.on_found = [this](const resolved_service &svc)
+        , peer{ex, mdnspp::monitor_options{.on_found = [this](const mdnspp::resolved_service &svc)
           {
               found.push_back(svc.instance_name.str());
           }}, std::move(sock)}
@@ -155,28 +154,28 @@ struct monitor_rig
 
     mdnspp::testing::scoped_test_clock clock_scope;
     std::vector<std::string> found;
-    mock_executor ex;
-    basic_service_monitor<mock_policy, test_clock> peer;
+    mdnspp::testing::mock_executor ex;
+    mdnspp::basic_service_monitor<mdnspp::testing::mock_policy, mdnspp::testing::test_clock> peer;
 };
 
 struct discovery_rig
 {
     discovery_rig()
         : ex{}
-        , peer{ex, query_options{.silence_timeout = 500ms}}
+        , peer{ex, mdnspp::query_options{.silence_timeout = std::chrono::milliseconds{500}}}
     {
-        peer.async_discover("_http._tcp.local.", [](std::error_code, std::vector<mdns_record_variant>) {});
+        peer.async_discover("_http._tcp.local.", [](std::error_code, std::vector<mdnspp::mdns_record_variant>) {});
     }
 
     std::size_t reported(std::string_view instance) const { return count_instance(peer.results(), instance); }
 
-    mock_executor ex;
-    basic_service_discovery<mock_policy> peer;
+    mdnspp::testing::mock_executor ex;
+    mdnspp::basic_service_discovery<mdnspp::testing::mock_policy> peer;
 };
 
 struct server_rig
 {
-    explicit server_rig(service_options opts = {}, socket_options sock = {})
+    explicit server_rig(mdnspp::service_options opts = {}, mdnspp::socket_options sock = {})
         : ex{}
         , peer{ex, gate_service("Gate"), std::move(opts), std::move(sock)}
     {
@@ -189,8 +188,8 @@ struct server_rig
         peer.socket().clear_sent();
     }
 
-    mock_executor ex;
-    basic_service_server<mock_policy> peer;
+    mdnspp::testing::mock_executor ex;
+    mdnspp::basic_service_server<mdnspp::testing::mock_policy> peer;
 };
 
 #endif

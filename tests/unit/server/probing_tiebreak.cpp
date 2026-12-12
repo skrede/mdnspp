@@ -10,6 +10,9 @@
 #include <utility>
 #include <optional>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 // A different priority yields a deterministic RFC 6762 section 8.2.1 tiebreak.

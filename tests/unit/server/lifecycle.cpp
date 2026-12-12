@@ -5,6 +5,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 void misuse_sections(server_fixture &f, std::errc expected, std::string_view completes_with)

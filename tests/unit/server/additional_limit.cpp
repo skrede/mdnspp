@@ -6,6 +6,8 @@
 #include <vector>
 #include <cstddef>
 
+using namespace mdnspp;
+
 using namespace std::chrono_literals;
 
 namespace {

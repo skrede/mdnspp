@@ -9,6 +9,8 @@
 #include <optional>
 #include <algorithm>
 
+using namespace mdnspp;
+
 namespace {
 
 using access = mdnspp::detail::record_cache_access<clock_type>;

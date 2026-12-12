@@ -11,17 +11,17 @@
 
 namespace {
 
-inline std::vector<dns_name> scan_owners(const record_cache<clock_type> &cache, const dns_name &target,
-                                         dns_type type)
+inline std::vector<mdnspp::dns_name> scan_owners(const mdnspp::record_cache<clock_type> &cache,
+                                                 const mdnspp::dns_name &target, mdnspp::dns_type type)
 {
-    std::vector<dns_name> owners;
+    std::vector<mdnspp::dns_name> owners;
     for(const auto &entry : cache.snapshot())
     {
-        const auto *ptr = std::get_if<record_ptr>(&entry.record);
-        if(ptr && type == dns_type::ptr && ptr->ptr_name == target)
+        const auto *ptr = std::get_if<mdnspp::record_ptr>(&entry.record);
+        if(ptr && type == mdnspp::dns_type::ptr && ptr->ptr_name == target)
             owners.push_back(ptr->name);
-        const auto *srv = std::get_if<record_srv>(&entry.record);
-        if(srv && type == dns_type::srv && srv->srv_name == target)
+        const auto *srv = std::get_if<mdnspp::record_srv>(&entry.record);
+        if(srv && type == mdnspp::dns_type::srv && srv->srv_name == target)
             owners.push_back(srv->name);
     }
     std::ranges::sort(owners);
@@ -30,18 +30,18 @@ inline std::vector<dns_name> scan_owners(const record_cache<clock_type> &cache, 
     return owners;
 }
 
-inline std::vector<dns_name> indexed_owners(const record_cache<clock_type> &cache, const dns_name &target,
-                                            dns_type type)
+inline std::vector<mdnspp::dns_name> indexed_owners(const mdnspp::record_cache<clock_type> &cache,
+                                                    const mdnspp::dns_name &target, mdnspp::dns_type type)
 {
     auto owners = mdnspp::detail::record_cache_access<clock_type>::owners_targeting(cache, target, type);
     std::ranges::sort(owners);
     return owners;
 }
 
-inline void check_index_matches_scan(const record_cache<clock_type> &cache, const dns_name &target)
+inline void check_index_matches_scan(const mdnspp::record_cache<clock_type> &cache, const mdnspp::dns_name &target)
 {
     INFO("target " << target);
-    for(auto type : {dns_type::ptr, dns_type::srv})
+    for(auto type : {mdnspp::dns_type::ptr, mdnspp::dns_type::srv})
         CHECK(indexed_owners(cache, target, type) == scan_owners(cache, target, type));
 }
 

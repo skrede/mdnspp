@@ -8,6 +8,8 @@
 #include <optional>
 #include <string_view>
 
+using namespace mdnspp;
+
 using mdnspp::test_support::tc_question;
 using mdnspp::test_support::build_tc_packet;
 

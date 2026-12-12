@@ -6,6 +6,10 @@
 #include <variant>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+using namespace std::chrono_literals;
+
 namespace {
 
 browse_completion_handler record_empty_into(browse_outcome &out)

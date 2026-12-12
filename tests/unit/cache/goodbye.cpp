@@ -2,6 +2,9 @@
 
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("a goodbye never extends the remaining lifetime of a cached record", "[record_cache][goodbye]")
 {
     clock_guard cg;

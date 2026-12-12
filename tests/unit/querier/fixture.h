@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <vector>
 #include <cstddef>
 #include <utility>
@@ -55,7 +56,7 @@ struct querier_fixture
     querier_fixture()
         : ex{}
         , done{}
-        , q{ex, mdnspp::query_options{.silence_timeout = 500ms}}
+        , q{ex, mdnspp::query_options{.silence_timeout = std::chrono::milliseconds{500}}}
     {
     }
 
@@ -85,9 +86,9 @@ struct querier_fixture
         q.delay_timer().fire();
     }
 
-    mock_executor ex;
+    mdnspp::testing::mock_executor ex;
     query_outcome done;
-    mdnspp::basic_querier<mock_policy> q;
+    mdnspp::basic_querier<mdnspp::testing::mock_policy> q;
 };
 
 #endif

@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <string_view>
 
+using namespace mdnspp;
+
 namespace {
 
 void check_resolved_myservice(const resolved_service &svc)

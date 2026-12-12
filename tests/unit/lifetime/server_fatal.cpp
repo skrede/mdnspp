@@ -10,6 +10,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 using names = std::vector<std::string>;

@@ -5,6 +5,10 @@
 #include <vector>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+using namespace std::chrono_literals;
+
 namespace {
 
 querier_completion_handler record_empty_into(query_outcome &out)

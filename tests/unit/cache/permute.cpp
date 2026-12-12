@@ -7,6 +7,9 @@
 #include <cstdint>
 #include <utility>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 using mdnspp::test_support::for_each_order;

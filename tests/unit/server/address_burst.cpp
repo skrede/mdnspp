@@ -16,6 +16,9 @@
 #include <variant>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 constexpr std::size_t address_count = 120;

@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <optional>
 
+using namespace mdnspp;
+
 namespace {
 
 recv_metadata legacy_query_meta(server_fixture &f, std::optional<uint8_t> ttl)

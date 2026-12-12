@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <string_view>
 
+using namespace mdnspp;
+
 namespace {
 
 void check_query_header(const std::vector<std::byte> &data)

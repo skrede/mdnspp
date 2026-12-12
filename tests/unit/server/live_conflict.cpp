@@ -10,6 +10,9 @@
 #include <algorithm>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 const endpoint peer{"192.168.1.99", 5353};

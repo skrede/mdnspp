@@ -5,6 +5,10 @@
 #include <type_traits>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+using namespace std::chrono_literals;
+
 namespace {
 
 void natural_or_stopped_sections(discovery_fixture &f)

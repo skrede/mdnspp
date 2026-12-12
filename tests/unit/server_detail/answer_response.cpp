@@ -19,6 +19,9 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace mdnspp::detail;
+
 namespace {
 
 std::vector<std::byte> first_packet(const service_info &info, const answer_plan &plan, const service_options &opts,

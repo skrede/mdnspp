@@ -5,6 +5,9 @@
 #include <cstddef>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 std::chrono::nanoseconds remaining_of(const record_cache<clock_type> &cache, const std::string &address)

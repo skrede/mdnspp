@@ -7,6 +7,8 @@
 #include <string>
 #include <cstdint>
 
+using namespace mdnspp;
+
 SCENARIO_METHOD(live_server, "TC bit on incoming query arms the tc_timer with 400-500ms window",
                 "[service_server][tc][rfc6762]")
 {

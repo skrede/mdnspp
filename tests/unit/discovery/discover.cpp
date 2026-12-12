@@ -6,6 +6,10 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+using namespace std::chrono_literals;
+
 namespace {
 
 // RFC 6762 section 5.2: QM queries are delayed by 20-120 ms.

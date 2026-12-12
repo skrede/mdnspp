@@ -22,9 +22,6 @@
 #include <string_view>
 #include <system_error>
 
-using namespace mdnspp;
-using namespace mdnspp::testing;
-using namespace std::chrono_literals;
 using mdnspp::test_support::bytes;
 using mdnspp::test_support::push_u16_be;
 using mdnspp::test_support::push_u32_be;
@@ -82,14 +79,15 @@ inline std::vector<std::byte> make_a_response(std::string_view owner,
     return pkt;
 }
 
-inline observer_options ignore_records()
+inline mdnspp::observer_options ignore_records()
 {
-    return observer_options{.on_record = [](const endpoint &, const mdns_record_variant &) {}};
+    return mdnspp::observer_options{.on_record = [](const mdnspp::endpoint &, const mdnspp::mdns_record_variant &) {}};
 }
 
-inline observer_options count_records(uint32_t &count)
+inline mdnspp::observer_options count_records(uint32_t &count)
 {
-    return observer_options{.on_record = [&count](const endpoint &, const mdns_record_variant &) { ++count; }};
+    return mdnspp::observer_options{.on_record = [&count](const mdnspp::endpoint &, const mdnspp::mdns_record_variant &)
+                                    { ++count; }};
 }
 
 struct observation_outcome
@@ -104,7 +102,7 @@ struct observation_outcome
     bool fired;
 };
 
-inline observer_completion_handler record_into(observation_outcome &out)
+inline mdnspp::observer_completion_handler record_into(observation_outcome &out)
 {
     return [&out](std::error_code ec)
     {
@@ -119,18 +117,20 @@ struct observer_fixture
         : ex{}
         , records{}
         , senders{}
-        , obs{ex, observer_options{.on_record = [this](const endpoint &ep, const mdns_record_variant &rec)
-          {
-              records.push_back(rec);
-              senders.push_back(ep);
-          }}}
+        , obs{ex,
+              mdnspp::observer_options{
+                  .on_record = [this](const mdnspp::endpoint &ep, const mdnspp::mdns_record_variant &rec)
+                  {
+                      records.push_back(rec);
+                      senders.push_back(ep);
+                  }}}
     {
     }
 
-    mock_executor ex;
-    std::vector<mdns_record_variant> records;
-    std::vector<endpoint> senders;
-    basic_observer<mock_policy> obs;
+    mdnspp::testing::mock_executor ex;
+    std::vector<mdnspp::mdns_record_variant> records;
+    std::vector<mdnspp::endpoint> senders;
+    mdnspp::basic_observer<mdnspp::testing::mock_policy> obs;
 };
 
 #endif

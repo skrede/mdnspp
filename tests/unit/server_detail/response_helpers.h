@@ -32,7 +32,7 @@ inline bool skip_questions(std::span<const std::byte> pkt, uint16_t qdcount, std
 {
     for(uint16_t i = 0; i < qdcount; ++i)
     {
-        if(!skip_dns_name(pkt, offset))
+        if(!mdnspp::detail::skip_dns_name(pkt, offset))
             return false;
         offset += 4;
     }
@@ -41,20 +41,20 @@ inline bool skip_questions(std::span<const std::byte> pkt, uint16_t qdcount, std
 
 inline std::optional<parsed_rr> read_rr(std::span<const std::byte> pkt, std::size_t &offset, bool in_answer_section)
 {
-    auto name = read_dns_name(pkt, offset);
-    if(!name.has_value() || !skip_dns_name(pkt, offset))
+    auto name = mdnspp::detail::read_dns_name(pkt, offset);
+    if(!name.has_value() || !mdnspp::detail::skip_dns_name(pkt, offset))
         return std::nullopt;
     if(offset + 10 > pkt.size())
         return std::nullopt;
     const std::byte *fields = pkt.data() + offset;
-    uint16_t rdlen = read_u16_be(fields + 8);
+    uint16_t rdlen = mdnspp::detail::read_u16_be(fields + 8);
     offset += 10;
     if(offset + rdlen > pkt.size())
         return std::nullopt;
     parsed_rr rr{.name = *name,
-                 .rtype = read_u16_be(fields),
-                 .rclass = read_u16_be(fields + 2),
-                 .ttl = read_u32_be(fields + 4),
+                 .rtype = mdnspp::detail::read_u16_be(fields),
+                 .rclass = mdnspp::detail::read_u16_be(fields + 2),
+                 .ttl = mdnspp::detail::read_u32_be(fields + 4),
                  .rdata = std::vector<std::byte>(pkt.data() + offset, pkt.data() + offset + rdlen),
                  .in_answer_section = in_answer_section};
     offset += rdlen;
@@ -66,10 +66,11 @@ inline std::vector<parsed_rr> collect_rrs(const std::vector<std::byte> &pkt)
     std::vector<parsed_rr> rrs;
     if(pkt.size() < 12)
         return rrs;
-    uint16_t ancount = read_u16_be(pkt.data() + 6);
-    uint32_t total = static_cast<uint32_t>(ancount) + read_u16_be(pkt.data() + 8) + read_u16_be(pkt.data() + 10);
+    uint16_t ancount = mdnspp::detail::read_u16_be(pkt.data() + 6);
+    uint32_t total = static_cast<uint32_t>(ancount) + mdnspp::detail::read_u16_be(pkt.data() + 8)
+        + mdnspp::detail::read_u16_be(pkt.data() + 10);
     std::size_t offset = 12;
-    if(!skip_questions(pkt, read_u16_be(pkt.data() + 4), offset))
+    if(!skip_questions(pkt, mdnspp::detail::read_u16_be(pkt.data() + 4), offset))
         return rrs;
     for(uint32_t i = 0; i < total; ++i)
     {
@@ -81,13 +82,13 @@ inline std::vector<parsed_rr> collect_rrs(const std::vector<std::byte> &pkt)
     return rrs;
 }
 
-inline const parsed_rr *find_rr(const std::vector<parsed_rr> &rrs, dns_type t, std::string_view name = {})
+inline const parsed_rr *find_rr(const std::vector<parsed_rr> &rrs, mdnspp::dns_type t, std::string_view name = {})
 {
     for(const auto &rr : rrs)
     {
-        if(rr.rtype != to_underlying(t))
+        if(rr.rtype != mdnspp::detail::to_underlying(t))
             continue;
-        if(!name.empty() && dns_name{rr.name} != dns_name{name})
+        if(!name.empty() && mdnspp::dns_name{rr.name} != mdnspp::dns_name{name})
             continue;
         return &rr;
     }

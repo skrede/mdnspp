@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 static void check_configured_grace_expiry(record_cache<clock_type> &cache)
 {
     SECTION("goodbye record survives within configured grace period")

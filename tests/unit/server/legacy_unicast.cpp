@@ -8,6 +8,9 @@
 #include <cstdint>
 #include <variant>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 endpoint legacy_sender()

@@ -6,6 +6,9 @@
 #include <optional>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace mdnspp::testing;
+
 namespace {
 
 bool answered(server_rig &rig, std::optional<ip_address> destination, const endpoint &querier, uint32_t ifindex)

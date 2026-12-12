@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <optional>
 
+using namespace mdnspp;
+
 namespace {
 
 struct renamer

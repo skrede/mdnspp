@@ -15,8 +15,14 @@ namespace mdnspp::detail {
 template <typename Clock = std::chrono::steady_clock>
 struct ttl_refresh_schedule
 {
-    std::vector<typename Clock::time_point> fire_at{};
-    std::size_t next_idx{0};
+    std::vector<typename Clock::time_point> fire_at;
+    std::size_t next_idx;
+
+    ttl_refresh_schedule()
+        : fire_at()
+        , next_idx(0)
+    {
+    }
 };
 
 template <typename Clock>

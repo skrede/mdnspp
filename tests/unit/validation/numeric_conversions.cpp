@@ -131,8 +131,8 @@ TEST_CASE("a service TTL of UINT32_MAX seconds gives a server known-answer thres
     opts.ptr_ttl = opts.srv_ttl = opts.txt_ttl = std::chrono::seconds{std::numeric_limits<uint32_t>::max()};
     opts.a_ttl = opts.aaaa_ttl = opts.fallback_record_ttl = opts.ptr_ttl;
 
-    const ka_thresholds half = make_ka_thresholds(opts, 0.5);
-    const ka_thresholds nearly_all = make_ka_thresholds(opts, 0.99);
+    const ka_settings half = make_ka_thresholds(opts, 0.5);
+    const ka_settings nearly_all = make_ka_thresholds(opts, 0.99);
 
     CHECK(half.ptr == wire_cap / 2);
     CHECK(half.enumeration == wire_cap / 2);

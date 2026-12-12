@@ -4,9 +4,16 @@ namespace {
 
 struct flush_log
 {
-    int32_t calls{0};
+    int32_t calls;
     cache_entry authoritative;
     std::vector<cache_entry> affected;
+
+    flush_log()
+        : calls(0)
+        , authoritative()
+        , affected()
+    {
+    }
 };
 
 cache_options log_flushes(flush_log &log)

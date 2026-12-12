@@ -11,8 +11,14 @@ namespace {
 
 struct renamer
 {
-    uint32_t calls{0};
-    std::string current{"MyService._http._tcp.local."};
+    uint32_t calls;
+    std::string current;
+
+    renamer()
+        : calls(0)
+        , current("MyService._http._tcp.local.")
+    {
+    }
 };
 
 service_options renaming_each_time(renamer &names)

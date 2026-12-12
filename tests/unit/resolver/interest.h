@@ -24,8 +24,14 @@ inline constexpr const char *host = "svc.local";
 
 struct interest_log
 {
-    std::size_t found{0};
-    loss_log lost{};
+    std::size_t found;
+    loss_log lost;
+
+    interest_log()
+        : found(0)
+        , lost()
+    {
+    }
 };
 
 inline mdnspp::monitor_options logging_options(mdnspp::monitor_mode mode, interest_log &log)

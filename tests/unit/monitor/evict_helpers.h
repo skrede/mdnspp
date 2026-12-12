@@ -25,10 +25,19 @@ constexpr const char *host = "held.local";
 struct evict_log
 {
     loss_log lost;
-    std::size_t found{0};
-    std::size_t updates{0};
-    std::size_t evicted{0};
-    std::size_t expired{0};
+    std::size_t found;
+    std::size_t updates;
+    std::size_t evicted;
+    std::size_t expired;
+
+    evict_log()
+        : lost()
+        , found(0)
+        , updates(0)
+        , evicted(0)
+        , expired(0)
+    {
+    }
 };
 
 inline mdnspp::monitor_options observing(evict_log &log, mdnspp::monitor_mode mode = mdnspp::monitor_mode::observe)

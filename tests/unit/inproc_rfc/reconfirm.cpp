@@ -17,9 +17,16 @@ service_options stops_without_goodbye()
 
 struct loss_record
 {
-    int32_t found{0};
+    int32_t found;
     std::vector<loss_reason> reasons;
     std::vector<test_clock::time_point> at;
+
+    loss_record()
+        : found(0)
+        , reasons()
+        , at()
+    {
+    }
 };
 
 monitor_options record_losses(monitor_mode mode, loss_record &record)

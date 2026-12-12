@@ -20,7 +20,7 @@ namespace mdnspp::detail {
 
 // RFC 6762 section 7.1: a known answer suppresses only with at least half the TTL the responder would send, so the
 // thresholds derive from the per-type TTLs actually sent.
-struct ka_thresholds
+struct ka_settings
 {
     uint32_t ptr{2250};
     uint32_t srv{60};
@@ -41,14 +41,14 @@ inline bool ptr_target_is(std::span<const std::byte> data, const known_answer &k
 // A PTR is shared by every instance of a service type, so it suppresses ours only when its target is this
 // instance; otherwise a browse carrying another node's PTR would silence a live responder (RFC 6762 section 7.1).
 inline bool ptr_answer_matches(std::span<const std::byte> data, const dns_name &name, const known_answer &ka,
-                               const service_info &info, const ka_thresholds &th)
+                               const service_info &info, const ka_settings &th)
 {
     return name == info.service_type && ka.ttl >= th.ptr && ptr_target_is(data, ka, info.service_name);
 }
 
 inline bool enumeration_answer_matches(std::span<const std::byte> data, const dns_name &name,
                                        const known_answer &ka, const service_info &info,
-                                       const ka_thresholds &th)
+                                       const ka_settings &th)
 {
     return name == dns_name{meta_query_name} && ka.ttl >= th.enumeration
         && ptr_target_is(data, ka, info.service_type);
@@ -57,7 +57,7 @@ inline bool enumeration_answer_matches(std::span<const std::byte> data, const dn
 // The label of our subtype whose PTR this known answer carries; empty when it names none of ours.
 inline std::string_view subtype_answer_label(std::span<const std::byte> data, const dns_name &name,
                                              const known_answer &ka, const service_info &info,
-                                             const ka_thresholds &th)
+                                             const ka_settings &th)
 {
     if(ka.ttl < th.enumeration || !ptr_target_is(data, ka, info.service_name))
         return {};
@@ -70,7 +70,7 @@ inline std::string_view subtype_answer_label(std::span<const std::byte> data, co
 }
 
 inline bool srv_answer_matches(std::span<const std::byte> data, const dns_name &name, const known_answer &ka,
-                               const service_info &info, const ka_thresholds &th)
+                               const service_info &info, const ka_settings &th)
 {
     if(name == info.service_name && ka.ttl >= th.srv && ka.rdlength >= 6)
     {
@@ -87,7 +87,7 @@ inline bool srv_answer_matches(std::span<const std::byte> data, const dns_name &
 }
 
 inline bool known_answer_matches(std::span<const std::byte> data, const known_answer &ka, const own_rdata &ours,
-                                 const service_info &info, const ka_thresholds &th)
+                                 const service_info &info, const ka_settings &th)
 {
     dns_name name{ka.name};
     auto rdata = data.subspan(ka.rdata_offset, ka.rdlength);

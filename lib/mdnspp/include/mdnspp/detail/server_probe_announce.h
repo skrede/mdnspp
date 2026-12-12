@@ -21,10 +21,18 @@ enum class server_state : uint8_t
 
 struct probe_announce_state
 {
-    server_state state{server_state::idle};
-    uint8_t probe_count{0};
-    uint8_t announce_count{0};
-    uint32_t conflict_attempt{0};
+    server_state state;
+    uint8_t probe_count;
+    uint8_t announce_count;
+    uint32_t conflict_attempt;
+
+    probe_announce_state()
+        : state(server_state::idle)
+        , probe_count(0)
+        , announce_count(0)
+        , conflict_attempt(0)
+    {
+    }
 };
 
 inline bool should_send_probe(const probe_announce_state &s, uint8_t max_count = 3)

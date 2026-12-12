@@ -11,8 +11,14 @@ namespace {
 
 struct factory_calls
 {
-    int32_t count{0};
+    int32_t count;
     std::vector<std::thread::id> threads;
+
+    factory_calls()
+        : count(0)
+        , threads()
+    {
+    }
 };
 
 group_options counting_opts(group_fixture &f, factory_calls &calls)

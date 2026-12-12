@@ -16,7 +16,7 @@
 namespace {
 
 suppression_mask parse_answers(std::initializer_list<answer_spec> answers, const service_info &info,
-                               const ka_thresholds &th = {})
+                               const ka_settings &th = {})
 {
     std::size_t offset;
     auto pkt = build_answer_packet(answers, offset);
@@ -136,12 +136,12 @@ TEST_CASE("parse_known_answers with custom per-type thresholds", "[server_known_
 
     SECTION("suppressed when TTL >= custom threshold")
     {
-        CHECK(parse_answers({answer}, info, ka_thresholds{.ptr = 400}).ptr);
+        CHECK(parse_answers({answer}, info, ka_settings{.ptr = 400}).ptr);
     }
 
     SECTION("not suppressed when TTL < custom threshold")
     {
-        CHECK_FALSE(parse_answers({answer}, info, ka_thresholds{.ptr = 600}).ptr);
+        CHECK_FALSE(parse_answers({answer}, info, ka_settings{.ptr = 600}).ptr);
     }
 }
 
@@ -172,7 +172,7 @@ TEST_CASE("suppress_from_records applies per-type thresholds and rdata matching"
         make_srv("MyApp._http._tcp.local.", 9999, "myhost.local.", 4500), // stale rdata: must NOT suppress
         make_a("myhost.local.", "192.168.1.10", 10),                       // below threshold: must NOT suppress
     };
-    auto mask = suppress_from_records(records, info, ka_thresholds{.ptr = 2250, .srv = 60, .a = 60});
+    auto mask = suppress_from_records(records, info, ka_settings{.ptr = 2250, .srv = 60, .a = 60});
 
     CHECK(mask.ptr);
     CHECK_FALSE(mask.srv);

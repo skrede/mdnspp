@@ -24,7 +24,7 @@ constexpr const char *host = "rec.local";
 
 struct event_log
 {
-    int32_t found{};
+    int32_t found;
     std::vector<mdnspp::update_event> events;
     std::vector<mdnspp::dns_type> rtypes;
     std::vector<mdnspp::resolved_service> payloads;
@@ -32,6 +32,18 @@ struct event_log
     std::vector<std::size_t> visible_at_found;
     std::vector<std::size_t> visible_at_loss;
     std::optional<std::reference_wrapper<test_monitor>> mon;
+
+    event_log()
+        : found(0)
+        , events()
+        , rtypes()
+        , payloads()
+        , losses()
+        , visible_at_found()
+        , visible_at_loss()
+        , mon()
+    {
+    }
 
     std::size_t visible() const { return mon ? mon->get().services().size() : 0; }
 };

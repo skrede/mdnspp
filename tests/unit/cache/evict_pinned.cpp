@@ -12,8 +12,15 @@ using access = mdnspp::detail::record_cache_access<clock_type>;
 struct pin_probe
 {
     std::vector<std::string> asked;
-    std::size_t depth{0};
-    std::size_t deepest{0};
+    std::size_t depth;
+    std::size_t deepest;
+
+    pin_probe()
+        : asked()
+        , depth(0)
+        , deepest(0)
+    {
+    }
 };
 
 dns_name name_of(const mdns_record_variant &rec)

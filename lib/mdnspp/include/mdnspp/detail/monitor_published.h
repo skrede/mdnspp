@@ -18,8 +18,24 @@ struct published_instance
 {
     dns_name service_type;
     resolved_service last_known;
-    bool visible{false};
+    bool visible;
     dns_name target;
+
+    published_instance()
+        : service_type()
+        , last_known()
+        , visible(false)
+        , target()
+    {
+    }
+
+    published_instance(dns_name type, resolved_service service, bool is_visible, dns_name host)
+        : service_type(std::move(type))
+        , last_known(std::move(service))
+        , visible(is_visible)
+        , target(std::move(host))
+    {
+    }
 };
 
 inline bool same_listed_state(const resolved_service &a, const resolved_service &b)

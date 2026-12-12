@@ -1,3 +1,5 @@
+#include "cache_log.h"
+
 #include "monitor/fixture.h"
 
 #include "support/permutations.h"
@@ -19,37 +21,6 @@ constexpr const char *ftp = "_ftp._tcp.local";
 constexpr const char *alpha = "Alpha._http._tcp.local";
 constexpr const char *beta = "Beta._http._tcp.local";
 constexpr const char *files = "Files._ftp._tcp.local";
-
-struct event_log
-{
-    std::vector<mdnspp::dns_name> found;
-    std::vector<mdnspp::resolved_service> services;
-    std::size_t lost{0};
-    std::size_t updated{0};
-    std::size_t evicted{0};
-};
-
-mdnspp::monitor_options recording(event_log &log)
-{
-    mdnspp::monitor_options opts = mode_options(mdnspp::monitor_mode::observe);
-    opts.on_found = [&log](const mdnspp::resolved_service &svc)
-    {
-        log.found.push_back(svc.instance_name);
-        log.services.push_back(svc);
-    };
-    opts.on_lost = [&log](const mdnspp::resolved_service &, mdnspp::loss_reason) { ++log.lost; };
-    opts.on_updated = [&log](const mdnspp::resolved_service &, mdnspp::update_event, mdnspp::dns_type) { ++log.updated; };
-    return opts;
-}
-
-mdnspp::cache_options counting_eviction(event_log &log)
-{
-    return mdnspp::cache_options{
-        .on_evicted = [&log](std::vector<mdnspp::cache_entry> gone) { log.evicted += gone.size(); },
-        .max_entries = 64,
-        .max_entries_per_origin = 32,
-    };
-}
 
 records unrelated_records(std::size_t first, std::size_t count)
 {

@@ -33,7 +33,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     static const mdnspp::service_info info = make_info();
     static const mdnspp::service_options opts{};
-    static const mdnspp::detail::ka_thresholds thresholds =
+    static const mdnspp::detail::ka_settings thresholds =
         mdnspp::detail::make_ka_thresholds(opts, 0.5);
 
     FuzzedDataProvider fdp(data, size);

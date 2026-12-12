@@ -17,7 +17,13 @@ using namespace mdnspp::test_support;
 struct change_log
 {
     std::vector<std::string> events;
-    int32_t losses{};
+    int32_t losses;
+
+    change_log()
+        : events()
+        , losses(0)
+    {
+    }
 };
 
 std::string describe(const mdnspp::resolved_service &svc, mdnspp::update_event ev, mdnspp::dns_type rtype)

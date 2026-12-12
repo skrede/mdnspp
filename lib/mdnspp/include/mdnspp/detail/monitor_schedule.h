@@ -31,7 +31,13 @@ class monitor_schedule
     struct watched_type_state
     {
         detail::query_backoff_state backoff;
-        typename Clock::time_point next_query_at{};
+        typename Clock::time_point next_query_at;
+
+        watched_type_state()
+            : backoff()
+            , next_query_at()
+        {
+        }
     };
 
 public:

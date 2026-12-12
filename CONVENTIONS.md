@@ -134,19 +134,23 @@ header that must come before another).
 - Private and protected data members take an `m_` prefix; public members of an aggregate do not.
 - Template parameters are `CamelCase` (`P`, `Clock`); macros are `UPPER_CASE`.
 - A member holding a callback or hook (a `move_only_function`) takes a `_cb` suffix and groups with the other
-  callbacks in the member list: the suffix marks it as an injected behavior, not state.
+  callbacks in the member list: the suffix marks it as an injected behavior, not state. The suffix applies to every
+  private stored invocable, one-shot handler and reference to an invocable; a container of invocables takes `_cbs`.
+  The callback fields of a public option struct keep the `on_*` form (`on_found`, `on_error`).
 
 ## Construction
 
 - Every class initializes its members in the constructor's init list, never in-declaration: one place, one source of
   truth, so two defaults can never drift apart. A member that wants a default gets it in the init list; a class
   without a constructor that is not a pure aggregate declares one to carry it.
-- Exception: a pure aggregate (no user-declared constructor, no private or protected data members, no invariants, no
-  virtual functions or bases) that callers build with designated initializers keeps its member defaults
-  in-declaration, so callers name only the fields they override (`service_options{.send_goodbye = false}`) and every
-  other field keeps its default. The typical cases are the options and configuration structs of the public API and
-  the `detail::` aggregates that tests build with designated initializers. Adding a constructor to carry the defaults
-  would forfeit designated initialization; do not.
+- Every struct or class whose members carry defaults has a constructor that sets them in its init list. The one
+  exception is a pure aggregate (no user-declared constructor, no private or protected data members, no invariants, no
+  virtual functions or bases) that is named `*_config`, `*_options` or `*_settings`, is a nested struct named
+  `config`, or is a value or wire type: it keeps its member defaults in-declaration, so callers name only the fields
+  they override (`service_options{.send_goodbye = false}`) and every other field keeps its default. Value and wire
+  types are plain data built whole and read field by field, or mirroring wire content: `endpoint`, `ip_address`,
+  `service_info`, the record types, `recv_metadata`, `encrypted_packet_header` and their `detail::` counterparts such
+  as `dns_frame_header` and `cached_record`. A pure aggregate with no defaults needs no constructor.
 - The constructor's init list is written in member-declaration order. Members initialize in declaration order
   whatever the init-list order, so the two must agree (no `-Wreorder`). A member consumed by another member's
   constructor must be declared before its consumer, and that dependency overrides the member triangle below.

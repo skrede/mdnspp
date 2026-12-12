@@ -66,9 +66,19 @@ struct reentrant_probe
     evict_log log;
     std::vector<cache_entry> gone;
     std::unique_ptr<monitor_fixture> f;
-    std::size_t inside{0};
-    std::size_t nested{0};
-    std::size_t reads{0};
+    std::size_t inside;
+    std::size_t nested;
+    std::size_t reads;
+
+    reentrant_probe()
+        : log()
+        , gone()
+        , f()
+        , inside(0)
+        , nested(0)
+        , reads(0)
+    {
+    }
 
     void enter()
     {

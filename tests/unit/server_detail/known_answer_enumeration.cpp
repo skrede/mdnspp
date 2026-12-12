@@ -20,7 +20,7 @@ suppression_mask parse_answers(std::initializer_list<answer_spec> answers, const
 {
     std::size_t offset;
     auto pkt = build_answer_packet(answers, offset);
-    return parse_known_answers(std::span(pkt), offset, info, ka_thresholds{});
+    return parse_known_answers(std::span(pkt), offset, info, ka_settings{});
 }
 
 answer_spec ptr_answer(std::string_view owner, uint32_t ttl, std::string_view target)
@@ -31,7 +31,7 @@ answer_spec ptr_answer(std::string_view owner, uint32_t ttl, std::string_view ta
 suppression_mask suppress(std::initializer_list<record_ptr> records, const service_info &info)
 {
     std::vector<mdns_record_variant> variants(records.begin(), records.end());
-    return suppress_from_records(variants, info, ka_thresholds{});
+    return suppress_from_records(variants, info, ka_settings{});
 }
 
 }

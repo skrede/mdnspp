@@ -46,12 +46,12 @@ inline void settle_address_suppression(suppression_mask &mask, std::span<const i
     mask.aaaa = every_address_known(mask.known_addresses, ours, address_family::ipv6);
 }
 
-inline ka_thresholds make_ka_thresholds(const service_options &opts, double fraction)
+inline ka_settings make_ka_thresholds(const service_options &opts, double fraction)
 {
     auto th = [fraction](std::chrono::seconds ttl) -> uint32_t {
         return static_cast<uint32_t>(static_cast<double>(wire_ttl(ttl)) * fraction);
     };
-    return ka_thresholds{
+    return ka_settings{
         .ptr         = th(opts.ptr_ttl),
         .srv         = th(opts.srv_ttl),
         .txt         = th(opts.txt_ttl),
@@ -98,7 +98,7 @@ inline void mark_suppressed_record(suppression_mask &mask, const mdns_record_var
 }
 
 inline uint32_t record_threshold(const mdns_record_variant &rec, const service_info &info,
-                                 const ka_thresholds &th)
+                                 const ka_settings &th)
 {
     switch(record_type(rec))
     {
@@ -114,7 +114,7 @@ inline uint32_t record_threshold(const mdns_record_variant &rec, const service_i
 // clears the per-type threshold.
 inline suppression_mask suppress_from_records(std::span<const mdns_record_variant> records,
                                               const service_info &info,
-                                              const ka_thresholds &th)
+                                              const ka_settings &th)
 {
     suppression_mask mask;
     for(const auto &rec : records)
@@ -128,7 +128,7 @@ inline suppression_mask suppress_from_records(std::span<const mdns_record_varian
 }
 
 inline void mark_shared_ptr_answer(suppression_mask &mask, std::span<const std::byte> data, const known_answer &ka,
-                                   const service_info &info, const ka_thresholds &th)
+                                   const service_info &info, const ka_settings &th)
 {
     dns_name name{ka.name};
     if(enumeration_answer_matches(data, name, ka, info, th))
@@ -138,7 +138,7 @@ inline void mark_shared_ptr_answer(suppression_mask &mask, std::span<const std::
 }
 
 inline void mark_known_answer(suppression_mask &mask, std::span<const std::byte> data, const known_answer &ka,
-                              const own_rdata &ours, const service_info &info, const ka_thresholds &th)
+                              const own_rdata &ours, const service_info &info, const ka_settings &th)
 {
     const auto rdata = data.subspan(ka.rdata_offset, ka.rdlength);
     if(!known_answer_matches(data, ka, ours, info, th))
@@ -156,7 +156,7 @@ inline void mark_known_answer(suppression_mask &mask, std::span<const std::byte>
 // match our record and its TTL clears the per-type threshold (RFC 6762 section 7.1).
 inline suppression_mask parse_known_answers(std::span<const std::byte> data, size_t offset,
                                             const service_info &info,
-                                            const ka_thresholds &th = {})
+                                            const ka_settings &th = {})
 {
     suppression_mask mask;
     if(data.size() < 12)

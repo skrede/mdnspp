@@ -19,8 +19,14 @@ namespace {
 
 struct outcome
 {
-    bool conflicted = false;
+    bool conflicted;
     std::optional<std::error_code> ready;
+
+    outcome()
+        : conflicted(false)
+        , ready()
+    {
+    }
 };
 
 service_options recording_conflicts(outcome &out)

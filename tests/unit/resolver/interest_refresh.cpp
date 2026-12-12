@@ -19,7 +19,13 @@ using std::chrono::seconds;
 struct refresh_trace
 {
     interest_log log;
-    std::size_t updates{0};
+    std::size_t updates;
+
+    refresh_trace()
+        : log()
+        , updates(0)
+    {
+    }
 };
 
 mdnspp::monitor_options traced_options(monitor_mode mode, refresh_trace &trace)

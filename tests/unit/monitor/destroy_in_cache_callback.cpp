@@ -17,8 +17,14 @@ constexpr const char *alpha = "Alpha._http._tcp.local";
 
 struct cache_calls
 {
-    std::size_t evicted{0};
-    std::size_t flushed{0};
+    std::size_t evicted;
+    std::size_t flushed;
+
+    cache_calls()
+        : evicted(0)
+        , flushed(0)
+    {
+    }
 };
 
 mdnspp::cache_options destroying_cache(destroyable_monitor &owner, cache_calls &calls, bool on_evict)

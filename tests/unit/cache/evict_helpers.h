@@ -15,7 +15,14 @@ struct eviction_log
 {
     std::vector<cache_entry> evicted;
     std::vector<cache_entry> expired;
-    std::size_t evict_calls{0};
+    std::size_t evict_calls;
+
+    eviction_log()
+        : evicted()
+        , expired()
+        , evict_calls(0)
+    {
+    }
 };
 
 inline cache_options capped(eviction_log &log, std::size_t total, std::size_t per_origin)

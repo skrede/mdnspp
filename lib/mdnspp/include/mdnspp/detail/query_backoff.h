@@ -11,8 +11,20 @@ namespace mdnspp::detail {
 // RFC 6762 §5.2 exponential query backoff.
 struct query_backoff_state
 {
-    std::chrono::milliseconds current_interval{};
-    bool first{true};
+    std::chrono::milliseconds current_interval;
+    bool first;
+
+    query_backoff_state()
+        : current_interval()
+        , first(true)
+    {
+    }
+
+    query_backoff_state(std::chrono::milliseconds interval, bool is_first)
+        : current_interval(interval)
+        , first(is_first)
+    {
+    }
 };
 
 inline std::chrono::milliseconds

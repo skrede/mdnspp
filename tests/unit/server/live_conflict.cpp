@@ -16,8 +16,14 @@ const endpoint peer{"192.168.1.99", 5353};
 
 struct counted_rename
 {
-    uint32_t calls{0};
-    conflict_type type{conflict_type::name_conflict};
+    uint32_t calls;
+    conflict_type type;
+
+    counted_rename()
+        : calls(0)
+        , type(conflict_type::name_conflict)
+    {
+    }
 };
 
 service_options renaming_counted(counted_rename &seen)

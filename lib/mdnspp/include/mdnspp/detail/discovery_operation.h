@@ -42,21 +42,21 @@ public:
     {
         m_op = op_kind::discover;
         if(on_done)
-            m_on_completion = std::move(on_done);
+            m_completion_cb = std::move(on_done);
     }
 
     void start_browse(browse_completion_handler on_done)
     {
         m_op = op_kind::browse;
         if(on_done)
-            m_on_browse_completion = std::move(on_done);
+            m_browse_completion_cb = std::move(on_done);
     }
 
     void start_enumerate(enumerate_handler on_done)
     {
         m_op = op_kind::enumerate;
         if(on_done)
-            m_on_enumerate_completion = std::move(on_done);
+            m_enumerate_completion_cb = std::move(on_done);
     }
 
     void reset_collected()
@@ -87,14 +87,14 @@ public:
         switch(m_op)
         {
         case op_kind::discover:
-            return bind_pending(std::exchange(m_on_completion, nullptr), ec, m_results);
+            return bind_pending(std::exchange(m_completion_cb, nullptr), ec, m_results);
         case op_kind::browse:
-            if(!m_on_browse_completion)
+            if(!m_browse_completion_cb)
                 return {};
             m_services = browse_services();
-            return bind_pending(std::exchange(m_on_browse_completion, nullptr), ec, m_services);
+            return bind_pending(std::exchange(m_browse_completion_cb, nullptr), ec, m_services);
         case op_kind::enumerate:
-            return bind_pending(std::exchange(m_on_enumerate_completion, nullptr), ec, m_types.types());
+            return bind_pending(std::exchange(m_enumerate_completion_cb, nullptr), ec, m_types.types());
         case op_kind::none:
             break;
         }
@@ -103,9 +103,9 @@ public:
 
 private:
     op_kind m_op;
-    discovery_completion_handler m_on_completion;
-    enumerate_handler m_on_enumerate_completion;
-    browse_completion_handler m_on_browse_completion;
+    discovery_completion_handler m_completion_cb;
+    enumerate_handler m_enumerate_completion_cb;
+    browse_completion_handler m_browse_completion_cb;
     std::vector<mdns_record_variant> m_results;
     origin_quota m_quota;
     std::vector<resolved_service> m_services;

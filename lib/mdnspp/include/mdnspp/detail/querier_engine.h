@@ -45,10 +45,10 @@ protected:
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_alive,
-                   this->qu_history(), m_on_error)
+                   this->qu_history(), m_error_cb)
         , m_deadline(ex, this->m_stopped, this->m_alive)
-        , m_on_error(std::move(opts.on_error))
-        , m_on_record(std::move(opts.on_record))
+        , m_error_cb(std::move(opts.on_error))
+        , m_record_cb(std::move(opts.on_record))
         , m_quota(collected_record_capacity, collected_origin_share)
     {
         throw_on_error(validate());
@@ -62,10 +62,10 @@ protected:
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_alive,
-                   this->qu_history(), m_on_error)
+                   this->qu_history(), m_error_cb)
         , m_deadline(ex, this->m_stopped, this->m_alive)
-        , m_on_error(std::move(opts.on_error))
-        , m_on_record(std::move(opts.on_record))
+        , m_error_cb(std::move(opts.on_error))
+        , m_record_cb(std::move(opts.on_record))
         , m_quota(collected_record_capacity, collected_origin_share)
     {
         if(!ec)
@@ -106,9 +106,9 @@ protected:
     querier_sender<P> m_sender;
     query_deadline<P> m_deadline;
     dns_name m_query_name;
-    error_handler m_on_error;
-    record_callback m_on_record;
-    querier_completion_handler m_on_completion;
+    error_handler m_error_cb;
+    record_callback m_record_cb;
+    querier_completion_handler m_completion_cb;
     std::vector<mdns_record_variant> m_results;
     origin_quota m_quota;
 
@@ -139,7 +139,7 @@ private:
            && is_duplicate_question(cdata, m_query_name, m_query_type))
             m_sender.suppress();
 
-        return take_relevant_response(cdata, meta.sender, m_query_name, m_on_record, m_results, m_quota,
+        return take_relevant_response(cdata, meta.sender, m_query_name, m_record_cb, m_results, m_quota,
                                       this->m_alive);
     }
 
@@ -148,7 +148,7 @@ private:
         this->m_loop->stop();
         m_sender.timer().cancel();
         m_deadline.cancel();
-        if(auto h = std::exchange(m_on_completion, nullptr); h)
+        if(auto h = std::exchange(m_completion_cb, nullptr); h)
             h(ec, m_results);
     }
 

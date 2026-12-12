@@ -42,7 +42,7 @@ public:
         : m_timer(ex)
         , m_rng(std::random_device{}())
         , m_socket(socket)
-        , m_on_error(on_error)
+        , m_error_cb(on_error)
         , m_opts(opts)
         , m_destination(destination)
         , m_stopped(stopped)
@@ -83,7 +83,7 @@ private:
     timer_type m_timer;
     std::mt19937 m_rng;
     socket_type &m_socket;
-    error_handler &m_on_error;
+    error_handler &m_error_cb;
     const mdns_options &m_opts;
     const endpoint &m_destination;
     const std::atomic<bool> &m_stopped;
@@ -96,8 +96,8 @@ private:
         m_socket.send(m_destination, bytes, ec);
         if(!ec)
             m_history.record_sent(bytes);
-        else if(m_on_error)
-            m_on_error(ec, context);
+        else if(m_error_cb)
+            m_error_cb(ec, context);
     }
 
     void send_delayed(std::vector<std::byte> query_bytes, std::string_view context)

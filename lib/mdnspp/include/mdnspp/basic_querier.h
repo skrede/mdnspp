@@ -53,7 +53,7 @@ public:
     {
         this->m_relay->detach();
         this->m_alive.reset();
-        this->post_completion(std::exchange(this->m_on_completion, nullptr),
+        this->post_completion(std::exchange(this->m_completion_cb, nullptr),
                               std::make_error_code(std::errc::operation_canceled), std::move(this->m_results));
     }
 
@@ -84,7 +84,7 @@ public:
             this->post_completion(std::move(on_done), misuse, std::vector<mdns_record_variant>{});
             return false;
         }
-        this->m_on_completion = std::move(on_done);
+        this->m_completion_cb = std::move(on_done);
         this->do_query(std::string(name), qtype, mode);
         return true;
     }
@@ -104,7 +104,7 @@ public:
             if(this->m_loop)
             {
                 this->m_loop->stop();
-                if(auto h = std::exchange(this->m_on_completion, nullptr); h)
+                if(auto h = std::exchange(this->m_completion_cb, nullptr); h)
                     h(std::make_error_code(std::errc::operation_canceled), this->m_results);
             }
         });

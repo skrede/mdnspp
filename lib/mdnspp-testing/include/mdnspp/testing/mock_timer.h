@@ -16,7 +16,7 @@ class mock_timer
 {
 public:
     explicit mock_timer(mock_executor &ex)
-        : m_pending_handler{}
+        : m_pending_cb{}
         , m_last_duration{0}
         , m_cancel_count{0}
         , m_ex{ex}
@@ -48,7 +48,7 @@ public:
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
     {
-        m_pending_handler = std::move(handler);
+        m_pending_cb = std::move(handler);
     }
 
     void cancel()
@@ -59,9 +59,9 @@ public:
 
     void fire()
     {
-        if(m_pending_handler)
+        if(m_pending_cb)
         {
-            auto h = std::exchange(m_pending_handler, nullptr);
+            auto h = std::exchange(m_pending_cb, nullptr);
             h(std::error_code{});
         }
     }
@@ -70,27 +70,27 @@ public:
     // expires_after or cancel no longer reaches it.
     detail::move_only_function<void()> expire()
     {
-        auto h = std::exchange(m_pending_handler, nullptr);
+        auto h = std::exchange(m_pending_cb, nullptr);
         if(!h)
             return {};
         return [h = std::move(h)]() mutable { h(std::error_code{}); };
     }
 
     int32_t cancel_count() const { return m_cancel_count; }
-    bool has_pending() const { return m_pending_handler != nullptr; }
+    bool has_pending() const { return m_pending_cb != nullptr; }
     std::chrono::milliseconds last_duration() const { return m_last_duration; }
 
 private:
-    detail::move_only_function<void(std::error_code)> m_pending_handler;
+    detail::move_only_function<void(std::error_code)> m_pending_cb;
     std::chrono::milliseconds m_last_duration;
     int32_t m_cancel_count;
     mock_executor &m_ex;
 
     void abort_pending()
     {
-        if(!m_pending_handler)
+        if(!m_pending_cb)
             return;
-        m_ex.post([handler = std::exchange(m_pending_handler, nullptr)]() mutable
+        m_ex.post([handler = std::exchange(m_pending_cb, nullptr)]() mutable
         {
             handler(std::make_error_code(std::errc::operation_canceled));
         });

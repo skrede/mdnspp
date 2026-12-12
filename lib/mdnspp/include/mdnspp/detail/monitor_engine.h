@@ -49,7 +49,7 @@ protected:
                    mdns_options mdns_opts, cache_options copts, std::error_code &ec)
         : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
         , m_opts(std::move(opts))
-        , m_on_done()
+        , m_done_cb()
         , m_cache_ec()
         , m_cache(wrap_cache_options(std::move(copts), m_reconciler, this->m_alive), m_cache_ec)
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
@@ -90,7 +90,7 @@ protected:
         m_querier.cancel();
         if(this->m_loop)
             this->m_loop->stop();
-        if(auto cb = std::exchange(m_on_done, {}); cb)
+        if(auto cb = std::exchange(m_done_cb, {}); cb)
             cb(ec);
     }
 
@@ -120,7 +120,7 @@ protected:
     }
 
     monitor_options m_opts;
-    monitor_completion_handler m_on_done;
+    monitor_completion_handler m_done_cb;
     std::error_code m_cache_ec;
     record_cache<Clock> m_cache;
     monitor_querier<P, Clock> m_querier;

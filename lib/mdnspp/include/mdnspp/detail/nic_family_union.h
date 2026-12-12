@@ -40,7 +40,7 @@ public:
         , m_updated_cb(std::move(on_updated))
         , m_alive(std::make_shared<bool>(true))
         , m_services()
-        , m_readers()
+        , m_reader_cbs()
     {
     }
 
@@ -51,7 +51,7 @@ public:
 
     void attach(address_family family, state_reader reader)
     {
-        m_readers[family_slot(family)] = std::move(reader);
+        m_reader_cbs[family_slot(family)] = std::move(reader);
     }
 
     void found(address_family family, const resolved_service &svc)
@@ -84,7 +84,7 @@ private:
     updated_callback m_updated_cb;
     std::shared_ptr<bool> m_alive;
     std::unordered_map<std::string, family_views> m_services;
-    std::array<state_reader, address_families.size()> m_readers;
+    std::array<state_reader, address_families.size()> m_reader_cbs;
 
     // A family whose monitor no longer lists the instance (its SRV is gone) keeps its last view and forwards nothing.
     void store(address_family family, const resolved_service &svc)
@@ -100,7 +100,7 @@ private:
 
     std::optional<resolved_service> family_state(address_family family, const resolved_service &svc)
     {
-        state_reader &reader = m_readers[family_slot(family)];
+        state_reader &reader = m_reader_cbs[family_slot(family)];
         return reader ? reader(svc.instance_name) : std::optional<resolved_service>{svc};
     }
 

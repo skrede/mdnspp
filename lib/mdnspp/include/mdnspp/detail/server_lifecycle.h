@@ -16,8 +16,8 @@ class server_lifecycle
 {
 public:
     server_lifecycle()
-        : m_on_ready()
-        , m_on_completion()
+        : m_ready_cb()
+        , m_completion_cb()
         , m_finished_cb()
         , m_mutex()
         , m_started(false)
@@ -51,14 +51,14 @@ public:
     void arm(server_completion_handler on_ready, server_completion_handler on_done)
     {
         if(on_ready)
-            m_on_ready = std::move(on_ready);
+            m_ready_cb = std::move(on_ready);
         if(on_done)
-            m_on_completion = std::move(on_done);
+            m_completion_cb = std::move(on_done);
     }
 
     bool complete_ready(std::error_code ec)
     {
-        auto h = std::exchange(m_on_ready, nullptr);
+        auto h = std::exchange(m_ready_cb, nullptr);
         if(h)
             h(ec);
         return static_cast<bool>(h);
@@ -66,7 +66,7 @@ public:
 
     void complete_done(std::error_code ec)
     {
-        if(auto h = std::exchange(m_on_completion, nullptr); h)
+        if(auto h = std::exchange(m_completion_cb, nullptr); h)
             h(ec);
         finish();
     }
@@ -74,8 +74,8 @@ public:
     // Finishes at once, so a retirement waiting on this lifecycle proceeds before the returned completions run.
     move_only_function<void()> take_pending(std::error_code ec)
     {
-        auto ready = std::exchange(m_on_ready, nullptr);
-        auto done = std::exchange(m_on_completion, nullptr);
+        auto ready = std::exchange(m_ready_cb, nullptr);
+        auto done = std::exchange(m_completion_cb, nullptr);
         finish();
         return ready_then_done(std::move(ready), std::move(done), ec);
     }
@@ -100,8 +100,8 @@ public:
     }
 
 private:
-    server_completion_handler m_on_ready;
-    server_completion_handler m_on_completion;
+    server_completion_handler m_ready_cb;
+    server_completion_handler m_completion_cb;
     move_only_function<void()> m_finished_cb;
     mutable std::mutex m_mutex;
     std::atomic<bool> m_started;

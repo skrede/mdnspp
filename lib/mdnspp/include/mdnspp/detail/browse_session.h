@@ -54,7 +54,7 @@ public:
         , m_destination(destination)
         , m_stopped(stopped)
         , m_alive(alive)
-        , m_on_error(on_error)
+        , m_error_cb(on_error)
         , m_type()
         , m_index()
         , m_table()
@@ -103,7 +103,7 @@ private:
     const endpoint &m_destination;
     const std::atomic<bool> &m_stopped;
     const std::shared_ptr<bool> &m_alive;
-    error_handler &m_on_error;
+    error_handler &m_error_cb;
     dns_name m_type;
     browse_index m_index;
     follow_up_table<clock_type> m_table;
@@ -171,8 +171,8 @@ private:
     {
         std::error_code ec;
         m_socket.send(m_destination, std::span<const std::byte>(packet), ec);
-        if(ec && m_on_error)
-            m_on_error(ec, "follow-up send");
+        if(ec && m_error_cb)
+            m_error_cb(ec, "follow-up send");
     }
 };
 

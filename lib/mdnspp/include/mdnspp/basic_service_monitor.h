@@ -71,7 +71,7 @@ public:
     {
         this->m_relay->detach();
         this->m_alive.reset();
-        this->post_completion(std::exchange(this->m_on_done, {}), std::make_error_code(std::errc::operation_canceled));
+        this->post_completion(std::exchange(this->m_done_cb, {}), std::make_error_code(std::errc::operation_canceled));
     }
 
     void async_start(monitor_completion_handler on_done = {})
@@ -81,7 +81,7 @@ public:
             this->post_completion(std::move(on_done), misuse);
             return;
         }
-        this->m_on_done = std::move(on_done);
+        this->m_done_cb = std::move(on_done);
         this->start();
     }
 

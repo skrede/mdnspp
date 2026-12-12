@@ -45,9 +45,9 @@ public:
         , m_silence(silence_timeout)
         , m_socket(socket)
         , m_timer(timer)
-        , m_on_silence(std::move(on_silence))
-        , m_on_packet(std::move(on_packet))
-        , m_on_error(std::move(on_error))
+        , m_silence_cb(std::move(on_silence))
+        , m_packet_cb(std::move(on_packet))
+        , m_error_cb(std::move(on_error))
     {
     }
 
@@ -103,8 +103,8 @@ private:
     {
         if(is_fatal_receive_error(ec))
         {
-            if(m_on_error)
-                m_on_error(ec);
+            if(m_error_cb)
+                m_error_cb(ec);
         }
         else if(++m_transient_failures > 1)
             defer_rearm();
@@ -117,7 +117,7 @@ private:
     {
         m_transient_failures = 0;
         const std::shared_ptr<bool> alive = m_alive;
-        const bool relevant = m_on_packet(meta, data);
+        const bool relevant = m_packet_cb(meta, data);
         if(!*alive)
             return;
         if(relevant)
@@ -147,7 +147,7 @@ private:
                 if(const std::chrono::milliseconds rest = m_silence.expire(); rest > std::chrono::milliseconds::zero())
                     wait_silence(rest);
                 else
-                    m_on_silence();
+                    m_silence_cb();
             });
     }
 
@@ -176,9 +176,9 @@ private:
     silence_deadline<policy_clock_t<P>> m_silence;
     socket_type &m_socket;
     timer_type &m_timer;
-    move_only_function<void()> m_on_silence;
-    packet_handler m_on_packet;
-    error_handler m_on_error;
+    move_only_function<void()> m_silence_cb;
+    packet_handler m_packet_cb;
+    error_handler m_error_cb;
 };
 
 }

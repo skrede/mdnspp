@@ -19,7 +19,7 @@ public:
         : m_active{false}
         , m_exec(ex)
         , m_expiry{}
-        , m_handler()
+        , m_pending_cb()
     {
         m_exec.register_timer(*this);
     }
@@ -49,7 +49,7 @@ public:
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
     {
-        m_handler = std::move(handler);
+        m_pending_cb = std::move(handler);
     }
 
     void cancel()
@@ -60,31 +60,31 @@ public:
 
     bool try_fire(typename Clock::time_point now) override
     {
-        if(!m_active || !m_handler)
+        if(!m_active || !m_pending_cb)
             return false;
         if(now < m_expiry)
             return false;
 
         m_active = false;
-        auto h = std::exchange(m_handler, nullptr);
+        auto h = std::exchange(m_pending_cb, nullptr);
         h(std::error_code{});
         return true;
     }
 
-    bool has_pending() const noexcept { return m_handler != nullptr; }
+    bool has_pending() const noexcept { return m_pending_cb != nullptr; }
     typename Clock::time_point expiry() const noexcept { return m_expiry; }
 
 private:
     bool m_active;
     inproc_executor<Clock> &m_exec;
     typename Clock::time_point m_expiry;
-    detail::move_only_function<void(std::error_code)> m_handler;
+    detail::move_only_function<void(std::error_code)> m_pending_cb;
 
     void abort_pending()
     {
-        if(!m_handler)
+        if(!m_pending_cb)
             return;
-        m_exec.post([handler = std::exchange(m_handler, nullptr)]() mutable
+        m_exec.post([handler = std::exchange(m_pending_cb, nullptr)]() mutable
         {
             handler(std::make_error_code(std::errc::operation_canceled));
         });

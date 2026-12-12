@@ -26,7 +26,7 @@ public:
     explicit default_timer(default_context &ctx)
         : m_ctx{ctx}
         , m_deadline{}
-        , m_pending_handler{}
+        , m_pending_cb{}
     {
     }
 
@@ -55,7 +55,7 @@ public:
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
     {
-        m_pending_handler = std::move(handler);
+        m_pending_cb = std::move(handler);
     }
 
     void cancel()
@@ -66,9 +66,9 @@ public:
 
     void fire_if_expired()
     {
-        if(m_pending_handler && std::chrono::steady_clock::now() >= m_deadline)
+        if(m_pending_cb && std::chrono::steady_clock::now() >= m_deadline)
         {
-            auto h = std::exchange(m_pending_handler, nullptr);
+            auto h = std::exchange(m_pending_cb, nullptr);
             h(std::error_code{});
         }
     }
@@ -80,19 +80,19 @@ public:
 
     bool has_pending() const noexcept
     {
-        return m_pending_handler != nullptr;
+        return m_pending_cb != nullptr;
     }
 
 private:
     default_context &m_ctx;
     std::chrono::steady_clock::time_point m_deadline;
-    detail::move_only_function<void(std::error_code)> m_pending_handler;
+    detail::move_only_function<void(std::error_code)> m_pending_cb;
 
     void abort_pending()
     {
-        if(!m_pending_handler)
+        if(!m_pending_cb)
             return;
-        m_ctx.post([handler = std::exchange(m_pending_handler, nullptr)]() mutable
+        m_ctx.post([handler = std::exchange(m_pending_cb, nullptr)]() mutable
         {
             handler(std::make_error_code(std::errc::operation_canceled));
         });

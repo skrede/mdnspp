@@ -41,7 +41,7 @@ public:
         , m_timer(ex)
         , m_rng(std::random_device()())
         , m_socket(socket)
-        , m_on_error(on_error)
+        , m_error_cb(on_error)
         , m_opts(opts)
         , m_destination(destination)
         , m_alive(alive)
@@ -76,8 +76,8 @@ public:
         m_sent = true;
         if(!ec)
             m_history.record_sent(query);
-        else if(m_on_error)
-            m_on_error(ec, "query send");
+        else if(m_error_cb)
+            m_error_cb(ec, "query send");
     }
 
     void send_delayed(dns_name name, dns_type type)
@@ -97,7 +97,7 @@ private:
     timer_type m_timer;
     std::mt19937 m_rng;
     socket_type &m_socket;
-    error_handler &m_on_error;
+    error_handler &m_error_cb;
     const mdns_options &m_opts;
     const endpoint &m_destination;
     const std::shared_ptr<bool> &m_alive;

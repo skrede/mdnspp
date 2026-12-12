@@ -40,7 +40,7 @@ public:
         : m_bus(bus)
         , m_stopped{false}
         , m_ingress()
-        , m_posted()
+        , m_posted_cbs()
         , m_timers()
     {
     }
@@ -59,11 +59,11 @@ public:
 
     bool step()
     {
-        m_ingress.drain_into(m_posted);
-        if(!m_posted.empty())
+        m_ingress.drain_into(m_posted_cbs);
+        if(!m_posted_cbs.empty())
         {
-            auto fn = std::move(m_posted.front());
-            m_posted.pop_front();
+            auto fn = std::move(m_posted_cbs.front());
+            m_posted_cbs.pop_front();
             fn();
             return true;
         }
@@ -145,7 +145,7 @@ private:
     inproc_bus<Clock> &m_bus;
     std::atomic<bool> m_stopped;
     detail::inproc_ingress m_ingress;
-    std::deque<detail::move_only_function<void()>> m_posted;
+    std::deque<detail::move_only_function<void()>> m_posted_cbs;
     std::vector<std::reference_wrapper<inproc_timer_base<Clock>>> m_timers;
 };
 

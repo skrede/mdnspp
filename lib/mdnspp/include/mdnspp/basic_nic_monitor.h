@@ -70,7 +70,7 @@ public:
         P::post(m_executor, [this, weak, cb = std::move(cb)]() mutable
         {
             if(weak.expired()) return;
-            m_on_added = std::move(cb);
+            m_added_cb = std::move(cb);
         });
     }
 
@@ -80,7 +80,7 @@ public:
         P::post(m_executor, [this, weak, cb = std::move(cb)]() mutable
         {
             if(weak.expired()) return;
-            m_on_removed = std::move(cb);
+            m_removed_cb = std::move(cb);
         });
     }
 
@@ -116,8 +116,8 @@ private:
     timer_type m_timer;
     std::atomic<bool> m_stopped;
     nic_monitor_options m_opts;
-    move_only_function<void(const network_interface &)> m_on_added;
-    move_only_function<void(const network_interface &)> m_on_removed;
+    move_only_function<void(const network_interface &)> m_added_cb;
+    move_only_function<void(const network_interface &)> m_removed_cb;
     detail::locked_snapshot<network_interface> m_snapshot;
 #ifdef __linux__
     detail::native_socket_t m_nl_fd;
@@ -155,7 +155,7 @@ private:
 
     move_only_function<void(const network_interface &)> &callback_for(detail::nic_change_kind kind)
     {
-        return kind == detail::nic_change_kind::removed ? m_on_removed : m_on_added;
+        return kind == detail::nic_change_kind::removed ? m_removed_cb : m_added_cb;
     }
 
     void schedule_poll()

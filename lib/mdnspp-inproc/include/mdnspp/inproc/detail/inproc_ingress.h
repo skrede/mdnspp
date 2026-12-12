@@ -19,7 +19,7 @@ public:
     inproc_ingress()
         : m_mutex()
         , m_has_pending{false}
-        , m_pending()
+        , m_pending_cbs()
     {
     }
 
@@ -31,7 +31,7 @@ public:
     void push(move_only_function<void()> fn)
     {
         const std::lock_guard<std::mutex> lock(m_mutex);
-        m_pending.push_back(std::move(fn));
+        m_pending_cbs.push_back(std::move(fn));
         m_has_pending.store(true, std::memory_order_relaxed);
     }
 
@@ -42,16 +42,16 @@ public:
         if(!m_has_pending.load(std::memory_order_relaxed))
             return;
         const std::lock_guard<std::mutex> lock(m_mutex);
-        for(move_only_function<void()> &fn : m_pending)
+        for(move_only_function<void()> &fn : m_pending_cbs)
             queue.push_back(std::move(fn));
-        m_pending.clear();
+        m_pending_cbs.clear();
         m_has_pending.store(false, std::memory_order_relaxed);
     }
 
 private:
     std::mutex m_mutex;
     std::atomic<bool> m_has_pending;
-    std::vector<move_only_function<void()>> m_pending;
+    std::vector<move_only_function<void()>> m_pending_cbs;
 };
 
 }

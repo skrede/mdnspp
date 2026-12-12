@@ -45,7 +45,7 @@ public:
     {
         this->m_relay->detach();
         this->m_alive.reset();
-        this->post_completion(std::exchange(m_on_completion, nullptr),
+        this->post_completion(std::exchange(m_completion_cb, nullptr),
                               std::make_error_code(std::errc::operation_canceled));
     }
 
@@ -53,8 +53,8 @@ public:
                             policy_socket_options_t<P> sock_opts = {},
                             mdns_options mdns_opts = {})
         : base(ex, std::move(sock_opts), std::move(mdns_opts))
-        , m_on_record(std::move(opts.on_record))
-        , m_on_completion()
+        , m_record_cb(std::move(opts.on_record))
+        , m_completion_cb()
     {
         detail::throw_on_error(detail::validate_mdns_options(this->m_mdns_opts));
         this->m_relay->attach([this] { stop(); });
@@ -64,8 +64,8 @@ public:
                    policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
                    std::error_code &ec)
         : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
-        , m_on_record(std::move(opts.on_record))
-        , m_on_completion()
+        , m_record_cb(std::move(opts.on_record))
+        , m_completion_cb()
     {
         if(!ec)
             ec = detail::validate_mdns_options(this->m_mdns_opts);
@@ -79,7 +79,7 @@ public:
             this->post_completion(std::move(on_done), misuse);
             return false;
         }
-        m_on_completion = std::move(on_done);
+        m_completion_cb = std::move(on_done);
         do_observe();
         return true;
     }
@@ -92,8 +92,8 @@ public:
     }
 
 private:
-    record_callback m_on_record;
-    completion_handler m_on_completion;
+    record_callback m_record_cb;
+    completion_handler m_completion_cb;
 
     void do_observe()
     {
@@ -114,7 +114,7 @@ private:
     {
         if(this->m_loop)
             this->m_loop->stop();
-        if(auto h = std::exchange(m_on_completion, nullptr); h)
+        if(auto h = std::exchange(m_completion_cb, nullptr); h)
             h(ec);
     }
 
@@ -128,8 +128,8 @@ private:
             sender,
             [this, sender](mdns_record_variant rec)
             {
-                if(!this->m_stopped.load(std::memory_order_acquire) && m_on_record)
-                    m_on_record(sender, rec);
+                if(!this->m_stopped.load(std::memory_order_acquire) && m_record_cb)
+                    m_record_cb(sender, rec);
             });
     }
 };

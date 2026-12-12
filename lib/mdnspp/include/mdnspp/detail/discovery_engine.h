@@ -42,12 +42,12 @@ protected:
         : base(ex, std::move(sock_opts), std::move(mdns_opts))
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
-        , m_on_error(std::move(opts.on_error))
-        , m_on_record(std::move(opts.on_record))
+        , m_error_cb(std::move(opts.on_error))
+        , m_record_cb(std::move(opts.on_record))
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
-                   this->m_alive, this->qu_history(), m_on_error)
+                   this->m_alive, this->qu_history(), m_error_cb)
         , m_browse(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
-                   this->m_alive, m_on_error)
+                   this->m_alive, m_error_cb)
         , m_deadline(ex, this->m_stopped, this->m_alive)
     {
         throw_on_error(validate());
@@ -58,12 +58,12 @@ protected:
         : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
-        , m_on_error(std::move(opts.on_error))
-        , m_on_record(std::move(opts.on_record))
+        , m_error_cb(std::move(opts.on_error))
+        , m_record_cb(std::move(opts.on_record))
         , m_sender(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
-                   this->m_alive, this->qu_history(), m_on_error)
+                   this->m_alive, this->qu_history(), m_error_cb)
         , m_browse(ex, this->m_socket, this->multicast_endpoint(), this->m_mdns_opts, this->m_stopped,
-                   this->m_alive, m_on_error)
+                   this->m_alive, m_error_cb)
         , m_deadline(ex, this->m_stopped, this->m_alive)
     {
         if(!ec)
@@ -92,7 +92,7 @@ protected:
         send_ptr_query(std::move(svc_type), mode);
         start_receiving([this](const recv_metadata &meta, std::span<std::byte> data) -> bool
         {
-            return collect_discovered(meta.sender, data, m_service_type, m_on_record, m_operation.results(),
+            return collect_discovered(meta.sender, data, m_service_type, m_record_cb, m_operation.results(),
                                       m_operation.quota(), this->m_alive);
         });
     }
@@ -124,8 +124,8 @@ protected:
 
     std::chrono::milliseconds m_silence_timeout;
     std::chrono::milliseconds m_max_duration;
-    error_handler m_on_error;
-    record_callback m_on_record;
+    error_handler m_error_cb;
+    record_callback m_record_cb;
     discovery_query_sender<P> m_sender;
     browse_session<P> m_browse;
     query_deadline<P> m_deadline;
@@ -168,7 +168,7 @@ private:
 
     bool on_browse_packet(const endpoint &sender, std::span<std::byte> data)
     {
-        return collect_browsed(sender, data, m_browse, m_on_record, m_operation.results(), this->m_alive);
+        return collect_browsed(sender, data, m_browse, m_record_cb, m_operation.results(), this->m_alive);
     }
 };
 

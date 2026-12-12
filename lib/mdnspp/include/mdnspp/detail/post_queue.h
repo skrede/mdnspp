@@ -35,7 +35,7 @@ public:
         bool need_wake = false;
         {
             std::lock_guard lock{m_mutex};
-            m_queue.push_back(std::move(fn));
+            m_queued_cbs.push_back(std::move(fn));
             need_wake = !std::exchange(m_pending, true);
         }
         if(need_wake)
@@ -77,7 +77,7 @@ public:
 
 private:
     mutable std::mutex m_mutex;
-    std::deque<move_only_function<void()>> m_queue;
+    std::deque<move_only_function<void()>> m_queued_cbs;
     bool m_pending;
     Hooks m_hooks;
     move_only_function<void()> m_wake_cb;
@@ -86,7 +86,7 @@ private:
     {
         std::deque<move_only_function<void()>> taken;
         std::lock_guard lock{m_mutex};
-        taken.swap(m_queue);
+        taken.swap(m_queued_cbs);
         m_pending = false;
         return taken;
     }
@@ -96,7 +96,8 @@ private:
         bool need_wake = false;
         {
             std::lock_guard lock{m_mutex};
-            m_queue.insert(m_queue.begin(), std::make_move_iterator(rest.begin()), std::make_move_iterator(rest.end()));
+            m_queued_cbs.insert(m_queued_cbs.begin(), std::make_move_iterator(rest.begin()),
+                                std::make_move_iterator(rest.end()));
             need_wake = !std::exchange(m_pending, true);
         }
         if(need_wake)

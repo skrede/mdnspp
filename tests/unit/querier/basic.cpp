@@ -5,6 +5,7 @@
 #include <vector>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace {
 
@@ -23,6 +24,13 @@ void check_query_header(const std::vector<std::byte> &data)
     // ANCOUNT: 0
     REQUIRE(static_cast<uint8_t>(data[6]) == 0x00);
     REQUIRE(static_cast<uint8_t>(data[7]) == 0x00);
+}
+
+void check_completed_with_a(const query_outcome &done, std::string_view address)
+{
+    REQUIRE(done.fired);
+    REQUIRE_FALSE(done.ec);
+    check_single_a(done.results, address);
 }
 
 void sent_query_sections(querier_fixture &f)
@@ -85,9 +93,7 @@ SCENARIO("async_query fires completion callback with results", "[querier][async]
 
             THEN("the callback fires with error_code{} and the accumulated results")
             {
-                REQUIRE(f.done.fired);
-                REQUIRE_FALSE(f.done.ec);
-                check_single_a(f.done.results, "10.0.0.1");
+                check_completed_with_a(f.done, "10.0.0.1");
             }
 
             AND_THEN("results() accessor is still populated (completion handler received a copy)")

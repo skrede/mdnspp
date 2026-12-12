@@ -16,6 +16,20 @@ service_options announcing(uint8_t announce_count)
     return opts;
 }
 
+void announcement_sections(server_fixture &f)
+{
+    THEN("a packet was sent to 224.0.0.251:5353")
+    {
+        REQUIRE_FALSE(f.sent().empty());
+        REQUIRE(f.sent().back().dest == mdns_group());
+
+        AND_THEN("the packet is non-empty DNS response data")
+        {
+            REQUIRE_FALSE(f.sent().back().data.empty());
+        }
+    }
+}
+
 void burst_sections(server_fixture &f)
 {
     THEN("first announcement is sent immediately")
@@ -146,16 +160,7 @@ SCENARIO("update_service_info sends unsolicited announcement to multicast", "[se
             f.clear_sent();
             f.ex.drain_posted();
 
-            THEN("a packet was sent to 224.0.0.251:5353")
-            {
-                REQUIRE_FALSE(f.sent().empty());
-                REQUIRE(f.sent().back().dest == mdns_group());
-
-                AND_THEN("the packet is non-empty DNS response data")
-                {
-                    REQUIRE_FALSE(f.sent().back().data.empty());
-                }
-            }
+            announcement_sections(f);
         }
     }
 }

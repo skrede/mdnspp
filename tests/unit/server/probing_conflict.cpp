@@ -30,6 +30,21 @@ void give_up_sections(server_fixture &f)
     }
 }
 
+void renamed_retry_sections(server_fixture &f, const conflict_log &log)
+{
+    THEN("on_conflict was called with attempt=0")
+    {
+        REQUIRE(log.called);
+        REQUIRE(log.attempt == 0);
+    }
+
+    AND_THEN("server restarts probing and eventually reaches live state")
+    {
+        advance_to_live(f.server);
+        check_succeeded(f.ready);
+    }
+}
+
 void renamed_update_sections(server_fixture &f)
 {
     WHEN("update_service_info changes the service name")
@@ -88,18 +103,7 @@ SCENARIO("conflict callback can rename and retry probing", "[service_server][con
         WHEN("async_start is called and conflict is detected")
         {
             f.start(record_into(f.ready));
-
-            THEN("on_conflict was called with attempt=0")
-            {
-                REQUIRE(log.called);
-                REQUIRE(log.attempt == 0);
-            }
-
-            AND_THEN("server restarts probing and eventually reaches live state")
-            {
-                advance_to_live(f.server);
-                check_succeeded(f.ready);
-            }
+            renamed_retry_sections(f, log);
         }
     }
 }

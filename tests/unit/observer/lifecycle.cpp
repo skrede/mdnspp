@@ -16,18 +16,17 @@ SCENARIO("async_observe fires completion callback on stop", "[observer][async]")
 {
     GIVEN("a fresh observer with no packets enqueued")
     {
-        mock_executor ex;
-        basic_observer<mock_policy> obs{ex, ignore_records()};
+        observer_fixture fx;
 
         WHEN("async_observe() is called with a completion callback")
         {
             observation_outcome done;
-            obs.async_observe(record_into(done));
+            fx.obs.async_observe(record_into(done));
 
             AND_WHEN("stop() is called")
             {
-                obs.stop();
-                ex.drain_posted();
+                fx.obs.stop();
+                fx.ex.drain_posted();
 
                 THEN("the completion callback fires with operation_canceled")
                 {

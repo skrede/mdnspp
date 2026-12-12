@@ -11,6 +11,14 @@ cache_options short_grace()
     return copts;
 }
 
+void check_my_server_found(const service_events &events)
+{
+    REQUIRE_FALSE(events.found.empty());
+    CHECK(events.found[0].instance_name.str() == "MyServer._http._tcp.local.");
+    CHECK(events.found[0].port == 8080);
+    CHECK_FALSE(events.found[0].ipv4_addresses.empty());
+}
+
 }
 
 TEST_CASE("Discovery lifecycle: found and lost", "[inproc][discovery]")
@@ -23,10 +31,7 @@ TEST_CASE("Discovery lifecycle: found and lost", "[inproc][discovery]")
     h.advance_to_live(server);
     h.executor.drain();
 
-    REQUIRE_FALSE(events.found.empty());
-    CHECK(events.found[0].instance_name.str() == "MyServer._http._tcp.local.");
-    CHECK(events.found[0].port == 8080);
-    CHECK_FALSE(events.found[0].ipv4_addresses.empty());
+    check_my_server_found(events);
 
     // The goodbye keeps the SRV record cached for goodbye_grace; on_lost fires on the first scheduler tick after it.
     server.stop();

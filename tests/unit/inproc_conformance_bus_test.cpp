@@ -53,6 +53,13 @@ std::vector<std::unique_ptr<inproc_socket<Clock>>> open_sockets(inproc_executor<
     return sockets;
 }
 
+void send_and_drain(inproc_executor<Clock> &ex, inproc_socket<Clock> &from, const mdnspp::endpoint &to,
+                    std::span<const std::byte> payload)
+{
+    from.send(to, payload);
+    ex.drain();
+}
+
 }
 
 TEST_CASE("inproc_bus multicast delivery", "[inproc][bus]")
@@ -71,9 +78,7 @@ TEST_CASE("inproc_bus multicast delivery", "[inproc][bus]")
     record_into(sock_a, a);
 
     const std::byte payload[] = {std::byte{0x01}, std::byte{0x02}, std::byte{0x03}};
-    sock_a.send(opts.multicast_group, std::span<const std::byte>{payload});
-
-    ex.drain();
+    send_and_drain(ex, sock_a, opts.multicast_group, payload);
 
     REQUIRE(b.received);
     REQUIRE(b.data.size() == 3);
@@ -97,9 +102,7 @@ TEST_CASE("inproc_bus unicast delivery", "[inproc][bus]")
     record_into(sock_a, a);
 
     const std::byte payload[] = {std::byte{0xAB}};
-    sock_a.send(sock_b.assigned_endpoint(), std::span<const std::byte>{payload});
-
-    ex.drain();
+    send_and_drain(ex, sock_a, sock_b.assigned_endpoint(), payload);
 
     REQUIRE(b.received);
     REQUIRE_FALSE(a.received);
@@ -124,9 +127,7 @@ TEST_CASE("inproc_bus loopback disabled", "[inproc][bus]")
     record_into(receiver, at_receiver);
 
     const std::byte payload[] = {std::byte{0x42}};
-    sender.send(opts_no_loopback.multicast_group, std::span<const std::byte>{payload});
-
-    ex.drain();
+    send_and_drain(ex, sender, opts_no_loopback.multicast_group, payload);
 
     REQUIRE_FALSE(at_sender.received);
     REQUIRE(at_receiver.received);
@@ -151,8 +152,7 @@ TEST_CASE("inproc_bus gives every live socket a distinct endpoint past 255 regis
     record_into(*sockets[0], first);
     record_into(*sockets[256], target);
     const std::byte payload[] = {std::byte{0x5A}};
-    sockets[1]->send(sockets[256]->assigned_endpoint(), std::span<const std::byte>{payload});
-    ex.drain();
+    send_and_drain(ex, *sockets[1], sockets[256]->assigned_endpoint(), payload);
 
     CHECK(target.received);
     CHECK_FALSE(first.received);

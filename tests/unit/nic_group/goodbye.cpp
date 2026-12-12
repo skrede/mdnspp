@@ -103,6 +103,13 @@ bool answers_ptr_query(group_fixture &f)
     return sniffer.responses > 0;
 }
 
+void remove_last_nic_with_failing_sends(group_fixture &f)
+{
+    test_support::failure_injection guard{false, true};
+    f.nics->pop_back();
+    f.advance(200ms);
+}
+
 }
 
 TEST_CASE("nic_group stop sends a goodbye for every NIC's server", "[nic_group][goodbye]")
@@ -168,11 +175,7 @@ TEST_CASE("nic_group reports a goodbye send failure on a removed NIC and keeps r
     f.executor.drain();
     f.advance_to_live();
     REQUIRE(errors.empty());
-    {
-        test_support::failure_injection guard{false, true};
-        f.nics->pop_back();
-        f.advance(200ms);
-    }
+    remove_last_nic_with_failing_sends(f);
 
     CHECK(errors == std::vector<reported_error>{
         {"nic2", std::make_error_code(std::errc::network_unreachable), "goodbye send"}});

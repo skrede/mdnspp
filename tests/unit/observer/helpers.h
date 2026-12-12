@@ -30,17 +30,22 @@ using mdnspp::test_support::push_u16_be;
 using mdnspp::test_support::push_u32_be;
 using mdnspp::test_support::encode_name;
 
-inline std::vector<std::byte> make_ptr_response(std::string_view owner,
-                                                std::string_view target)
+inline void push_answer_header(std::vector<std::byte> &pkt)
 {
-    std::vector<std::byte> pkt;
-
     push_u16_be(pkt, 0x0000);
     push_u16_be(pkt, 0x8400);
     push_u16_be(pkt, 0x0000);
     push_u16_be(pkt, 0x0001);
     push_u16_be(pkt, 0x0000);
     push_u16_be(pkt, 0x0000);
+}
+
+inline std::vector<std::byte> make_ptr_response(std::string_view owner,
+                                                std::string_view target)
+{
+    std::vector<std::byte> pkt;
+
+    push_answer_header(pkt);
 
     auto owner_enc = encode_name(owner);
     auto target_enc = encode_name(target);
@@ -61,12 +66,7 @@ inline std::vector<std::byte> make_a_response(std::string_view owner,
 {
     std::vector<std::byte> pkt;
 
-    push_u16_be(pkt, 0x0000);
-    push_u16_be(pkt, 0x8400);
-    push_u16_be(pkt, 0x0000);
-    push_u16_be(pkt, 0x0001);
-    push_u16_be(pkt, 0x0000);
-    push_u16_be(pkt, 0x0000);
+    push_answer_header(pkt);
 
     auto owner_enc = encode_name(owner);
     pkt.insert(pkt.end(), owner_enc.begin(), owner_enc.end());

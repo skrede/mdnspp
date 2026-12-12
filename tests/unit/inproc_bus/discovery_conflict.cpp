@@ -52,6 +52,18 @@ void check_ready(const std::optional<std::error_code> &ready)
     CHECK_FALSE(*ready);
 }
 
+void negotiate_names(inproc_harness &h)
+{
+    for(int32_t i = 0; i < 20; ++i)
+        h.advance(250ms);
+}
+
+void check_both_ready(const std::optional<std::error_code> &ready_a, const std::optional<std::error_code> &ready_b)
+{
+    check_ready(ready_a);
+    check_ready(ready_b);
+}
+
 }
 
 TEST_CASE("Probe conflict resolution between two servers", "[inproc][discovery]")
@@ -71,13 +83,11 @@ TEST_CASE("Probe conflict resolution between two servers", "[inproc][discovery]"
     server_a.async_start(record_ready(ready_a));
     server_b.async_start(record_ready(ready_b));
 
-    for(int32_t i = 0; i < 20; ++i)
-        h.advance(250ms);
+    negotiate_names(h);
 
     CHECK(conflict_a);
     CHECK_FALSE(conflict_b);
-    check_ready(ready_a);
-    check_ready(ready_b);
+    check_both_ready(ready_a, ready_b);
     CHECK(holds_srv(seen, "SharedName-2._http._tcp.local.", 8080));
 }
 
@@ -99,11 +109,9 @@ TEST_CASE("the stock rename resolves a duplicate instance name", "[inproc][disco
     server_a.async_start(record_ready(ready_a));
     server_b.async_start(record_ready(ready_b));
 
-    for(int32_t i = 0; i < 20; ++i)
-        h.advance(250ms);
+    negotiate_names(h);
 
-    check_ready(ready_a);
-    check_ready(ready_b);
+    check_both_ready(ready_a, ready_b);
     CHECK(holds_srv(seen, "Shared (2)._http._tcp.local.", 8080));
     CHECK(holds_srv(seen, "Shared._http._tcp.local.", 9090));
 }

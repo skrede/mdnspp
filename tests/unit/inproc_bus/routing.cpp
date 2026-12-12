@@ -8,6 +8,9 @@
 #include <cstdint>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 mdns_options short_backoff_opts()

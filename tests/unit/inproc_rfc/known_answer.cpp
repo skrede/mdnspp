@@ -7,6 +7,9 @@
 
 #include <vector>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 service_options count_queries(int32_t &queries)

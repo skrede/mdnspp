@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace std::chrono_literals;
+
 namespace {
 
 constexpr std::string_view instance = "TSanUpdates";

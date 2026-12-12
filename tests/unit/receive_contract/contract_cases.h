@@ -5,8 +5,6 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 
-using namespace mdnspp::test_support;
-
 TEMPLATE_LIST_TEST_CASE("one arm completes at most once", "[receive_contract]", receive_contract_harnesses)
 {
     TestType h;

@@ -25,7 +25,7 @@ struct query_sniffer
 
     void arm()
     {
-        socket.async_receive([this](std::error_code, const recv_metadata &, std::span<std::byte> data)
+        socket.async_receive([this](std::error_code, const mdnspp::recv_metadata &, std::span<std::byte> data)
         {
             // RFC 1035 section 4.1.1: a clear QR bit marks a query.
             if(data.size() >= 3 && (std::to_integer<uint8_t>(data[2]) & 0x80u) == 0)

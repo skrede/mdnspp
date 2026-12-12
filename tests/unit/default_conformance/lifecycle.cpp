@@ -4,6 +4,8 @@
 
 #include <atomic>
 
+using namespace std::chrono_literals;
+
 TEST_CASE("default_context run/stop lifecycle", "[native][context]")
 {
     mdnspp::default_context ctx;

@@ -2,6 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 service_options no_meta_queries()

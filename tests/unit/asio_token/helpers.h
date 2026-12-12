@@ -32,7 +32,6 @@
 #include <thread>
 #include <optional>
 
-using namespace std::chrono_literals;
 using mdnspp::test_support::construct_or_skip;
 
 inline mdnspp::service_info make_info(const std::string &name, const std::string &host, uint16_t port,
@@ -51,8 +50,8 @@ inline mdnspp::service_options fast_service_options()
 {
     return mdnspp::service_options{
         .probe_count = 1,
-        .probe_interval = 10ms,
-        .probe_initial_delay_max = 0ms
+        .probe_interval = std::chrono::milliseconds{10},
+        .probe_initial_delay_max = std::chrono::milliseconds{0}
     };
 }
 
@@ -124,7 +123,7 @@ struct observer_fixture
     {
         std::thread io_thread([this] { io.run(); });
         const bool synced = mdnspp::test_support::round_trip([this](auto marker) { asio::post(io, std::move(marker)); },
-                                                             5s);
+                                                             std::chrono::seconds{5});
         obs->stop();
         io_thread.join();
         obs.reset();
@@ -169,7 +168,8 @@ struct server_fixture
 
     void sync_io()
     {
-        REQUIRE(mdnspp::test_support::round_trip([this](auto marker) { asio::post(io, std::move(marker)); }, 5s));
+        REQUIRE(mdnspp::test_support::round_trip([this](auto marker) { asio::post(io, std::move(marker)); },
+                                                 std::chrono::seconds{5}));
     }
 
     void stop_and_join()

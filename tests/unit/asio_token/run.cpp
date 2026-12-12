@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace std::chrono_literals;
+
 TEST_CASE_METHOD(server_fixture, "async_run completes only after stop() runs the teardown",
                  "[completion_token][callback][service_server][run]")
 {

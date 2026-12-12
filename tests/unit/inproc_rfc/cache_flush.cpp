@@ -10,6 +10,9 @@
 #include <vector>
 #include <optional>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 cache_options count_flushes(int32_t &flushes)

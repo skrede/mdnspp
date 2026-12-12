@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <string_view>
 
+using namespace mdnspp;
+
 namespace {
 
 service_info dual_stack_service(std::string_view name, std::string_view host, uint16_t port)

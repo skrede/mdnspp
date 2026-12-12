@@ -22,7 +22,6 @@
 #include <string_view>
 #include <system_error>
 
-using namespace std::chrono_literals;
 using mdnspp::test_support::construct_or_skip;
 
 // Each test binary passes its own instance name: ctest runs them concurrently on the shared
@@ -42,8 +41,8 @@ inline mdnspp::service_options fast_service_options()
 {
     return mdnspp::service_options{
         .probe_count = 1,
-        .probe_interval = 10ms,
-        .probe_initial_delay_max = 0ms
+        .probe_interval = std::chrono::milliseconds{10},
+        .probe_initial_delay_max = std::chrono::milliseconds{0}
     };
 }
 
@@ -107,7 +106,8 @@ struct tsan_fixture
 
     void sync_io()
     {
-        REQUIRE(mdnspp::test_support::round_trip([this](auto marker) { asio::post(io, std::move(marker)); }, 5s));
+        REQUIRE(mdnspp::test_support::round_trip([this](auto marker) { asio::post(io, std::move(marker)); },
+                                                 std::chrono::seconds{5}));
     }
 
     void start_and_wait_live()
@@ -117,7 +117,7 @@ struct tsan_fixture
         run_io();
 
         for(int32_t i = 0; i < 400 && !live.load(); ++i)
-            std::this_thread::sleep_for(5ms);
+            std::this_thread::sleep_for(std::chrono::milliseconds{5});
         REQUIRE(live.load());
     }
 

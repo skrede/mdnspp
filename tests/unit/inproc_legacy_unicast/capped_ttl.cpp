@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <system_error>
 
+using namespace mdnspp;
+
 namespace {
 
 mdns_options capped_ttl_opts()

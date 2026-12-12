@@ -14,6 +14,9 @@
 #include <algorithm>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 constexpr std::size_t address_count = 120;

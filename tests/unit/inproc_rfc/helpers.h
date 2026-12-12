@@ -20,48 +20,46 @@
 #include <variant>
 #include <string_view>
 
-using namespace mdnspp;
-using namespace std::chrono_literals;
 using mdnspp::inproc::inproc_harness;
 using mdnspp::inproc::inproc_socket;
 using mdnspp::testing::test_clock;
 
-using inproc_server = basic_service_server<inproc_test_policy>;
-using inproc_monitor = basic_service_monitor<inproc_test_policy, test_clock>;
-using inproc_observer = basic_observer<inproc_test_policy>;
+using inproc_server = mdnspp::basic_service_server<mdnspp::inproc_test_policy>;
+using inproc_monitor = mdnspp::basic_service_monitor<mdnspp::inproc_test_policy, test_clock>;
+using inproc_observer = mdnspp::basic_observer<mdnspp::inproc_test_policy>;
 
-inline service_info make_service(std::string_view name, std::string_view type, std::string_view host, uint16_t port,
-                                 std::string_view ipv4 = "192.168.1.1")
+inline mdnspp::service_info make_service(std::string_view name, std::string_view type, std::string_view host,
+                                         uint16_t port, std::string_view ipv4 = "192.168.1.1")
 {
-    service_info info;
+    mdnspp::service_info info;
     info.service_name = std::string(name);
     info.service_type = std::string(type);
     info.hostname = std::string(host);
     info.port = port;
-    info.addresses = {make_ip_address(ipv4)};
+    info.addresses = {mdnspp::make_ip_address(ipv4)};
     return info;
 }
 
 // Capping both intervals at 200 ms keeps erase_expired() running often enough within the advance window.
-inline mdns_options fast_scheduler_opts()
+inline mdnspp::mdns_options fast_scheduler_opts()
 {
-    mdns_options opts;
-    opts.initial_interval = 200ms;
-    opts.max_interval = 200ms;
+    mdnspp::mdns_options opts;
+    opts.initial_interval = std::chrono::milliseconds{200};
+    opts.max_interval = std::chrono::milliseconds{200};
     return opts;
 }
 
-inline mdns_options fast_response_opts(std::chrono::milliseconds delay = 1ms)
+inline mdnspp::mdns_options fast_response_opts(std::chrono::milliseconds delay = std::chrono::milliseconds{1})
 {
-    mdns_options opts = fast_scheduler_opts();
+    mdnspp::mdns_options opts = fast_scheduler_opts();
     opts.response_delay_min = delay;
     opts.response_delay_max = delay;
     return opts;
 }
 
-inline endpoint mdns_multicast_ep()
+inline mdnspp::endpoint mdns_multicast_ep()
 {
-    return endpoint{"224.0.0.251", 5353};
+    return mdnspp::endpoint{"224.0.0.251", 5353};
 }
 
 // The transient injector deregisters from the bus on destruction; the packet stays queued until the next drain().
@@ -73,14 +71,14 @@ inline void inject(inproc_harness &h, std::span<const std::byte> data)
 
 // Sockets queue bus traffic from construction on, so a server built and brought live here, before the fixture's
 // monitors or observers exist, keeps its probes and announcements out of their receive queues.
-inline constexpr std::chrono::milliseconds past_multicast_limit = 1000ms;
+inline constexpr std::chrono::milliseconds past_multicast_limit = std::chrono::milliseconds{1000};
 
 struct live_server
 {
     inproc_server server;
 
-    live_server(inproc_harness &h, service_info info, service_options opts, mdns_options mdns_opts,
-                inproc::inproc_socket_options sock_opts = {})
+    live_server(inproc_harness &h, mdnspp::service_info info, mdnspp::service_options opts,
+                mdnspp::mdns_options mdns_opts, mdnspp::inproc::inproc_socket_options sock_opts = {})
         : server{h.make_server(std::move(info), std::move(opts), std::move(sock_opts), std::move(mdns_opts))}
     {
         server.async_start();
@@ -90,20 +88,21 @@ struct live_server
     }
 };
 
-inline monitor_options count_found(int32_t &found)
+inline mdnspp::monitor_options count_found(int32_t &found)
 {
-    monitor_options opts;
-    opts.mode = monitor_mode::discover;
-    opts.on_found = [&found](const resolved_service &) { ++found; };
+    mdnspp::monitor_options opts;
+    opts.mode = mdnspp::monitor_mode::discover;
+    opts.on_found = [&found](const mdnspp::resolved_service &) { ++found; };
     return opts;
 }
 
-inline observer_options count_service_ptrs(int32_t &count)
+inline mdnspp::observer_options count_service_ptrs(int32_t &count)
 {
-    observer_options opts;
-    opts.on_record = [&count](const endpoint &, const mdns_record_variant &rec)
+    mdnspp::observer_options opts;
+    opts.on_record = [&count](const mdnspp::endpoint &, const mdnspp::mdns_record_variant &rec)
     {
-        if(std::holds_alternative<record_ptr>(rec) && std::get<record_ptr>(rec).name == "_http._tcp.local.")
+        if(std::holds_alternative<mdnspp::record_ptr>(rec)
+           && std::get<mdnspp::record_ptr>(rec).name == "_http._tcp.local.")
             ++count;
     };
     return opts;

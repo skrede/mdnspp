@@ -15,6 +15,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 struct outcome

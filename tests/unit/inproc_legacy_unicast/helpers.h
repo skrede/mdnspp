@@ -24,48 +24,48 @@
 #include <utility>
 #include <string_view>
 
-using namespace mdnspp;
 using mdnspp::inproc::inproc_harness;
 using mdnspp::inproc::inproc_socket;
 using mdnspp::testing::test_clock;
 
-using inproc_server = basic_service_server<inproc_test_policy>;
-using inproc_observer = basic_observer<inproc_test_policy>;
+using inproc_server = mdnspp::basic_service_server<mdnspp::inproc_test_policy>;
+using inproc_observer = mdnspp::basic_observer<mdnspp::inproc_test_policy>;
 
-inline service_info make_service(std::string_view name, std::string_view type, std::string_view host, uint16_t port)
+inline mdnspp::service_info make_service(std::string_view name, std::string_view type, std::string_view host,
+                                         uint16_t port)
 {
-    service_info info;
+    mdnspp::service_info info;
     info.service_name = std::string(name);
     info.service_type = std::string(type);
     info.hostname = std::string(host);
     info.port = port;
-    info.addresses = {make_ip_address("192.168.1.1")};
+    info.addresses = {mdnspp::make_ip_address("192.168.1.1")};
     return info;
 }
 
-inline service_options legacy_aware_opts()
+inline mdnspp::service_options legacy_aware_opts()
 {
-    service_options opts;
+    mdnspp::service_options opts;
     opts.respond_to_legacy_unicast = true;
     opts.respond_to_meta_queries = false;
     return opts;
 }
 
-inline inproc::inproc_socket_options no_loopback()
+inline mdnspp::inproc::inproc_socket_options no_loopback()
 {
-    inproc::inproc_socket_options opts;
-    opts.multicast_loopback = loopback_mode::disabled;
+    mdnspp::inproc::inproc_socket_options opts;
+    opts.multicast_loopback = mdnspp::loopback_mode::disabled;
     return opts;
 }
 
-inline endpoint mdns_multicast_ep()
+inline mdnspp::endpoint mdns_multicast_ep()
 {
-    return endpoint{"224.0.0.251", 5353};
+    return mdnspp::endpoint{"224.0.0.251", 5353};
 }
 
 inline void send_ptr_query(inproc_socket<test_clock> &client)
 {
-    auto query = detail::build_dns_query("_http._tcp.local.", dns_type::ptr);
+    auto query = mdnspp::detail::build_dns_query("_http._tcp.local.", mdnspp::dns_type::ptr);
     client.send(mdns_multicast_ep(), std::span<const std::byte>(query));
 }
 
@@ -77,7 +77,8 @@ struct live_server
 {
     inproc_server server;
 
-    live_server(inproc_harness &h, service_info info, service_options opts, mdns_options mdns_opts)
+    live_server(inproc_harness &h, mdnspp::service_info info, mdnspp::service_options opts,
+                mdnspp::mdns_options mdns_opts)
         : server{h.make_server(std::move(info), std::move(opts), no_loopback(), std::move(mdns_opts))}
     {
         server.async_start();
@@ -91,7 +92,7 @@ struct live_observer
 {
     inproc_observer observer;
 
-    live_observer(inproc_harness &h, observer_options opts)
+    live_observer(inproc_harness &h, mdnspp::observer_options opts)
         : observer{h.make_observer(std::move(opts))}
     {
         observer.async_observe();

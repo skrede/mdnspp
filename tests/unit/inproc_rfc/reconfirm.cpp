@@ -5,6 +5,9 @@
 #include <vector>
 #include <utility>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 service_options stops_without_goodbye()

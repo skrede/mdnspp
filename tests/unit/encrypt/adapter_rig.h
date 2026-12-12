@@ -52,18 +52,18 @@ struct adapter_rig
     template <typename Peer>
     void make_asker(std::unique_ptr<Peer> &slot, std::byte key_fill)
     {
-        build(slot, silent_for(500ms), make_test_opts(key_fill, 2));
+        build(slot, silent_for(std::chrono::milliseconds{500}), make_test_opts(key_fill, 2));
     }
 
     template <typename Done>
-    bool run_until(Done done, std::chrono::milliseconds deadline = 5s)
+    bool run_until(Done done, std::chrono::milliseconds deadline = std::chrono::seconds{5})
     {
         const auto expiry = std::chrono::steady_clock::now() + deadline;
         while(!done() && std::chrono::steady_clock::now() < expiry)
         {
             if(io.stopped())
                 io.restart();
-            io.run_for(5ms);
+            io.run_for(std::chrono::milliseconds{5});
         }
         return done();
     }
@@ -87,7 +87,7 @@ struct adapter_rig
 
     std::error_code cancel_after_running(completion_probe &completion, asio::cancellation_signal &signal)
     {
-        run_until([] { return false; }, 100ms);
+        run_until([] { return false; }, std::chrono::milliseconds{100});
         signal.emit(asio::cancellation_type::terminal);
         REQUIRE(run_until([&completion] { return completion.fired(); }));
         return completion.ec;

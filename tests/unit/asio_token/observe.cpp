@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace std::chrono_literals;
+
 TEST_CASE_METHOD(observer_fixture, "async_observe with callback fires when stop() is called",
                  "[completion_token][callback][observer]")
 {

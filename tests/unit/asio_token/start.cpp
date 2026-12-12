@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace std::chrono_literals;
+
 TEST_CASE_METHOD(server_fixture, "async_start adapter completes with operation_canceled when stop() precedes ready",
                  "[completion_token][callback][service_server]")
 {

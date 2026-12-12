@@ -3,8 +3,7 @@
 
 #include <tuple>
 
-using mdnspp::test_support::harness;
-using mdnspp::test_support::encrypted_over;
+using namespace mdnspp::test_support;
 
 using receive_contract_harnesses = std::tuple<
     harness<encrypted_over<mdnspp::testing::mock_socket>>,

@@ -20,7 +20,6 @@
 #  include <unistd.h>
 #endif
 
-using namespace std::chrono_literals;
 using mdnspp::test_support::construct_or_skip;
 
 inline void run_stopped_from_thread(mdnspp::default_context &ctx, std::chrono::milliseconds delay)
@@ -80,7 +79,7 @@ struct loopback_socket
         for(int32_t attempt = 0; attempt < 50 && !done(); ++attempt)
         {
             ctx.poll_one();
-            std::this_thread::sleep_for(1ms);
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
         }
     }
 

@@ -2,7 +2,7 @@
 
 #include <tuple>
 
-using mdnspp::test_support::harness;
+using namespace mdnspp::test_support;
 
 using receive_contract_harnesses = std::tuple<harness<mdnspp::default_socket>>;
 

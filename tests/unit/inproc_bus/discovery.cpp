@@ -2,6 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 cache_options short_grace()

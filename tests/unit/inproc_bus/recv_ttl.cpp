@@ -5,6 +5,8 @@
 
 #include <cstdint>
 
+using namespace mdnspp;
+
 TEST_CASE("receive_ttl_minimum=255 drops TTL=254 packets", "[inproc][ttl-filter]")
 {
     inproc_harness h;

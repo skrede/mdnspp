@@ -7,6 +7,9 @@
 #include <vector>
 #include <string_view>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 service_options track_tc_continuation(bool &fired, std::size_t &continuations)

@@ -5,6 +5,8 @@
 
 #include <optional>
 
+using namespace mdnspp;
+
 TEST_CASE("nullopt TTL with ttl_unknown_policy::accept passes packet", "[inproc][ttl-filter][optional-ttl]")
 {
     inproc_harness h;

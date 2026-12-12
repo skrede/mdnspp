@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+using namespace std::chrono_literals;
+
 TEST_CASE_METHOD(discovery_fixture, "async_discover with use_future returns future with results",
                  "[completion_token][use_future][service_discovery]")
 {

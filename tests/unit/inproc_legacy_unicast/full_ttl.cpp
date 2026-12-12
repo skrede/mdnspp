@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <variant>
 
+using namespace mdnspp;
+
 namespace {
 
 service_options full_ttl_opts()

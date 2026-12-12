@@ -6,6 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("each truncated-query source is answered at its own deadline on the test clock", "[inproc][rfc][tc]")
 {
     tc_timing_rig rig{tc_timing_opts()};

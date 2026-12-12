@@ -8,6 +8,9 @@
 
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 using enc_inproc = encrypt::encrypted_policy<inproc_test_policy>;

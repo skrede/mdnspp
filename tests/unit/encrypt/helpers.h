@@ -53,8 +53,7 @@ inline mdnspp::encrypt::encrypt_socket_options make_test_opts(std::byte fill = s
 
 inline mdnspp::encrypt::grace_period ten_second_grace()
 {
-    using namespace std::chrono_literals;
-    return mdnspp::encrypt::grace_period{.duration = 10s, .packet_count = std::nullopt};
+    return mdnspp::encrypt::grace_period{.duration = std::chrono::seconds{10}, .packet_count = std::nullopt};
 }
 
 inline void rotate_key(test_socket &sock, std::byte fill, mdnspp::encrypt::grace_period grace = ten_second_grace())

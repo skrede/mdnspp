@@ -18,6 +18,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 using mdnspp::inproc::inproc_socket_options;
 
 namespace {

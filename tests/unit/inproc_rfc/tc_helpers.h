@@ -6,6 +6,7 @@
 #include "support/tc_packets.h"
 
 #include <span>
+#include <chrono>
 #include <memory>
 #include <vector>
 #include <cstddef>
@@ -13,7 +14,7 @@
 
 struct tc_arrival
 {
-    endpoint sender;
+    mdnspp::endpoint sender;
     std::size_t continuations;
     test_clock::duration at;
 };
@@ -32,21 +33,21 @@ struct tc_log
     test_clock::time_point first_packet;
 };
 
-inline mdns_options tc_timing_opts()
+inline mdnspp::mdns_options tc_timing_opts()
 {
-    mdns_options opts;
-    opts.response_delay_min = 1ms;
-    opts.response_delay_max = 1ms;
-    opts.tc_wait_min = 400ms;
-    opts.tc_wait_max = 400ms;
+    mdnspp::mdns_options opts;
+    opts.response_delay_min = std::chrono::milliseconds{1};
+    opts.response_delay_max = std::chrono::milliseconds{1};
+    opts.tc_wait_min = std::chrono::milliseconds{400};
+    opts.tc_wait_max = std::chrono::milliseconds{400};
     return opts;
 }
 
-inline service_options record_tc_arrivals(tc_log &log)
+inline mdnspp::service_options record_tc_arrivals(tc_log &log)
 {
-    service_options opts;
+    mdnspp::service_options opts;
     opts.respond_to_meta_queries = false;
-    opts.on_tc_continuation = [&log](const endpoint &sender, std::size_t count)
+    opts.on_tc_continuation = [&log](const mdnspp::endpoint &sender, std::size_t count)
     {
         log.arrivals.push_back(tc_arrival{sender, count, test_clock::now() - log.first_packet});
     };
@@ -56,13 +57,13 @@ inline service_options record_tc_arrivals(tc_log &log)
 inline std::vector<std::byte> truncated_ptr_query()
 {
     mdnspp::test_support::tc_packet_spec spec;
-    spec.questions = {mdnspp::test_support::tc_question{"_http._tcp.local.", dns_type::ptr, false}};
+    spec.questions = {mdnspp::test_support::tc_question{"_http._tcp.local.", mdnspp::dns_type::ptr, false}};
     return mdnspp::test_support::build_tc_packet(spec);
 }
 
 struct tc_timing_rig
 {
-    explicit tc_timing_rig(const mdns_options &mdns_opts)
+    explicit tc_timing_rig(const mdnspp::mdns_options &mdns_opts)
         : h()
         , log()
         , injectors()
@@ -84,7 +85,7 @@ struct tc_timing_rig
         h.executor.drain();
     }
 
-    const endpoint &source(std::size_t index) const { return injectors[index]->assigned_endpoint(); }
+    const mdnspp::endpoint &source(std::size_t index) const { return injectors[index]->assigned_endpoint(); }
 
     inproc_harness h;
     tc_log log;

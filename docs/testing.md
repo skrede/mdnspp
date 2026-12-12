@@ -669,6 +669,12 @@ exit status and an output pattern for each:
 - `COMPONENTS inproc` configures with no `mdnspp::testing` in the
   `INTERFACE_LINK_LIBRARIES` of `mdnspp::inproc`, and a program that includes
   `mdnspp/inproc/inproc_policy.h` and links only `mdnspp::inproc` builds.
+- the source tree added with `add_subdirectory` (`tests/integration/embed/`)
+  defines none of `CMAKE_CXX_STANDARD`, `CMAKE_CXX_EXTENSIONS`,
+  `CMAKE_CXX_STANDARD_REQUIRED` and `CMAKE_POSITION_INDEPENDENT_CODE`, `mdnspp_encrypt` has extensions off and position-independent code
+  on, and the vendored libsodium target has position-independent code on. The
+  scenario reuses the outer build's fetched libsodium source and downloads
+  nothing.
 
 System asio is hidden from a probe by ignoring `/usr/include`,
 `/usr/local/include` and `/opt/homebrew/include`. When the build fetched asio,

@@ -11,6 +11,8 @@
 
 All exported targets carry `cxx_std_20` in their `INTERFACE_COMPILE_FEATURES`, so consumers do not need to set `CMAKE_CXX_STANDARD` themselves; CMake raises the standard of consuming targets automatically.
 
+mdnspp sets none of `CMAKE_CXX_STANDARD`, `CMAKE_CXX_EXTENSIONS`, `CMAKE_CXX_STANDARD_REQUIRED` and `CMAKE_POSITION_INDEPENDENT_CODE`. A project that embeds it with `add_subdirectory` or `FetchContent` keeps its own standard, extension and position-independent-code settings. The compiled `mdnspp_encrypt` target sets extensions off and position-independent code on for itself, and the vendored libsodium target is built position-independent.
+
 ### Floating-point flags
 
 Builds with `-ffast-math` or `-ffinite-math-only` are unsupported. Option validation rejects NaN and infinity through range checks that rely on NaN comparing false, which these flags let the compiler assume never happens.

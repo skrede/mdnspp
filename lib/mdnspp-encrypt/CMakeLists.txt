@@ -6,6 +6,7 @@ if (MDNSPP_CMAKE_FETCH_DEPS)
     )
     set(SODIUM_DISABLE_TESTS ON)
     FetchContent_MakeAvailable(Sodium)
+    set_target_properties(sodium PROPERTIES POSITION_INDEPENDENT_CODE ON)
     set(_mdnspp_sodium_provider "vendored")
 else ()
     find_package(sodium QUIET)
@@ -34,7 +35,11 @@ add_library(mdnspp_encrypt STATIC
     src/replay_window.cpp
 )
 add_library(mdnspp::encrypt ALIAS mdnspp_encrypt)
-set_target_properties(mdnspp_encrypt PROPERTIES EXPORT_NAME encrypt)
+set_target_properties(mdnspp_encrypt PROPERTIES
+    EXPORT_NAME encrypt
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
 
 target_compile_features(mdnspp_encrypt PUBLIC cxx_std_20)
 

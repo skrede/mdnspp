@@ -19,8 +19,8 @@ finished code. Cut it.
 
 ## Language and portability
 
-- Idiomatic C++20 (`CMAKE_CXX_STANDARD 20`, extensions off). Use the language; do not reinvent what the standard
-  library or asio already do well.
+- Idiomatic C++20 (`cxx_std_20` on each target, extensions off, no global standard variable). Use the language; do
+  not reinvent what the standard library or asio already do well.
 - The code must compile and run on macOS, Linux and Windows. Platform-specific code stays behind preprocessor guards
   in the units that wrap the operating system: the default policy's socket and context, the native socket, interface
   and NIC monitor units under `detail/`, and `detail/platform.h`. Protocol logic and the engines stay portable.

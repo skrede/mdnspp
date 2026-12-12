@@ -14,6 +14,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/resolver_tests.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/lifetime_tests.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/validation_tests.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/timer_tests.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/package_tests.cmake")
 
 make_test(records_test)
 make_test(service_info_test)

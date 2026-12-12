@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.25)
+project(mdnspp_package_probe LANGUAGES CXX)
+
+set(MDNSPP_PROBE "version" CACHE STRING "Scenario that selects the find_package request")
+set(MDNSPP_PROBE_VERSION "" CACHE STRING "Version requested by the version scenario")
+
+if (MDNSPP_PROBE STREQUAL "version")
+    find_package(mdnspp ${MDNSPP_PROBE_VERSION} CONFIG REQUIRED)
+elseif (MDNSPP_PROBE STREQUAL "asio_required" OR MDNSPP_PROBE STREQUAL "asio_visible")
+    find_package(mdnspp CONFIG REQUIRED COMPONENTS asio)
+elseif (MDNSPP_PROBE STREQUAL "asio_optional")
+    find_package(mdnspp CONFIG REQUIRED OPTIONAL_COMPONENTS asio)
+elseif (MDNSPP_PROBE STREQUAL "asio_none")
+    find_package(mdnspp CONFIG REQUIRED)
+else ()
+    message(FATAL_ERROR "unknown probe '${MDNSPP_PROBE}'")
+endif ()
+
+message(STATUS "probe=${MDNSPP_PROBE}")
+message(STATUS "mdnspp_FOUND=${mdnspp_FOUND}")
+message(STATUS "mdnspp_VERSION=${mdnspp_VERSION}")
+message(STATUS "mdnspp_asio_FOUND=${mdnspp_asio_FOUND}")
+
+if (TARGET mdnspp::asio)
+    get_target_property(asio_links mdnspp::asio INTERFACE_LINK_LIBRARIES)
+    message(STATUS "asio_links=${asio_links}")
+endif ()

@@ -6,7 +6,6 @@ find_dependency(Threads)
 
 set(_mdnspp_encrypt_exported "@MDNSPP_ENCRYPT_EXPORTED@")
 set(_mdnspp_sodium_provider "@MDNSPP_ENCRYPT_SODIUM_PROVIDER@")
-set(_mdnspp_asio_headers_installed "@MDNSPP_ASIO_HEADERS_INSTALLED@")
 
 if(_mdnspp_encrypt_exported)
     if(_mdnspp_sodium_provider STREQUAL "config")
@@ -21,29 +20,26 @@ endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/mdnsppTargets.cmake")
 
-# mdnspp::asio is header-only and does not bundle asio unless the package was
-# installed with MDNSPP_INSTALL_VENDORED_ASIO=ON (the headers then live in the
-# same include root). Otherwise resolve a system asio on a best-effort basis;
-# consumers may also provide asio through their own include paths.
-if(TARGET mdnspp::asio AND NOT _mdnspp_asio_headers_installed)
-    find_package(asio CONFIG QUIET)
-    if(TARGET asio::asio)
-        set_property(TARGET mdnspp::asio APPEND PROPERTY
-            INTERFACE_LINK_LIBRARIES asio::asio
-        )
+unset(mdnspp_asio_NOT_FOUND_MESSAGE)
+if(TARGET mdnspp::asio)
+    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
+    if(mdnspp_FIND_REQUIRED_asio)
+        find_dependency(asio)
     else()
-        find_path(MDNSPP_ASIO_INCLUDE_DIR NAMES asio.hpp)
-        if(MDNSPP_ASIO_INCLUDE_DIR)
-            set_property(TARGET mdnspp::asio APPEND PROPERTY
-                INTERFACE_INCLUDE_DIRECTORIES "${MDNSPP_ASIO_INCLUDE_DIR}"
-            )
-        endif()
+        find_package(asio QUIET)
+    endif()
+    list(POP_FRONT CMAKE_MODULE_PATH)
+    if(TARGET asio::asio)
+        target_link_libraries(mdnspp::asio INTERFACE asio::asio)
+    else()
+        set(mdnspp_asio_NOT_FOUND_MESSAGE
+            "asio was not found: install asio (system package, vcpkg, conan) or set asio_ROOT")
     endif()
 endif()
 
 set(mdnspp_mdnspp_FOUND TRUE)
 foreach(_mdnspp_component asio inproc testing encrypt)
-    if(TARGET mdnspp::${_mdnspp_component})
+    if(TARGET mdnspp::${_mdnspp_component} AND NOT DEFINED mdnspp_${_mdnspp_component}_NOT_FOUND_MESSAGE)
         set(mdnspp_${_mdnspp_component}_FOUND TRUE)
     else()
         set(mdnspp_${_mdnspp_component}_FOUND FALSE)
@@ -53,6 +49,5 @@ unset(_mdnspp_component)
 
 unset(_mdnspp_encrypt_exported)
 unset(_mdnspp_sodium_provider)
-unset(_mdnspp_asio_headers_installed)
 
 check_required_components(mdnspp)

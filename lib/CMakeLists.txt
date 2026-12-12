@@ -1,4 +1,3 @@
-set(MDNSPP_ASIO_HEADERS_INSTALLED OFF)
 set(MDNSPP_ENCRYPT_EXPORTED OFF)
 set(MDNSPP_ENCRYPT_SODIUM_PROVIDER "")
 
@@ -37,11 +36,12 @@ configure_package_config_file(
 
 write_basic_package_version_file(
     "${CMAKE_CURRENT_BINARY_DIR}/mdnsppConfigVersion.cmake"
-    COMPATIBILITY SameMajorVersion
+    COMPATIBILITY SameMinorVersion
 )
 
 install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/mdnsppConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/mdnsppConfigVersion.cmake"
+    "${PROJECT_SOURCE_DIR}/cmake/Findasio.cmake"
     DESTINATION ${mdnspp_INSTALL_CMAKEDIR}
 )

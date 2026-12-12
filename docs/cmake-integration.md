@@ -67,9 +67,25 @@ find_package(mdnspp CONFIG REQUIRED COMPONENTS asio encrypt inproc)
 
 Available components: `asio`, `encrypt`, `inproc`, `testing`. The core target `mdnspp::mdnspp` is always present.
 
+### Version
+
+The package version is the project version, currently 0.4.0, and the installed version file uses minor-version compatibility: a request for `0.4` or `0.4.0` is accepted by an installed 0.4.y, while a request for a newer patch release (`0.4.2` against an installed 0.4.0), an older minor (`0.3`) or a newer minor (`0.5`) is rejected.
+
+```cmake
+find_package(mdnspp 0.4 CONFIG REQUIRED)
+```
+
 ### asio and the installed package
 
-`mdnspp::asio` is header-only and the installed package does not bundle ASIO by default. The package config file resolves a system ASIO on a best-effort basis (CMake config package, then header search); otherwise the consumer must provide the ASIO headers through its own include paths. To bundle the FetchContent-vendored ASIO header tree into the install prefix, configure the install with `MDNSPP_INSTALL_VENDORED_ASIO=ON`; note that this installs `asio.hpp` and `asio/` into the prefix's include root, shadowing any ASIO already present there.
+`mdnspp::asio` is header-only and the installed package never contains asio headers. Consumers supply asio themselves: a system package, vcpkg, conan, or a directory passed as `asio_ROOT` (a tree that contains `include/asio.hpp`). The installed `Findasio.cmake` looks for an asio CMake config, then pkg-config, then the header, and links `asio::asio` into `mdnspp::asio`.
+
+How the `asio` component behaves:
+
+- `find_package(mdnspp CONFIG REQUIRED COMPONENTS asio)` fails at configure time with a message that names asio and `asio_ROOT` when asio cannot be found.
+- `find_package(mdnspp CONFIG REQUIRED OPTIONAL_COMPONENTS asio)` loads the package either way and sets `mdnspp_asio_FOUND` to `FALSE` when asio is missing.
+- A request without the component loads the package and looks for asio quietly; a missing asio is not an error.
+
+The asio fetched by `MDNSPP_CMAKE_FETCH_DEPS=ON` is 1.38.0. The adapters under `mdnspp::asio` need asio 1.22.1 or newer; the `asio_token` tests and the coroutine example need 1.31.0 or newer. These minimums were checked on Linux with GCC 16, and the build does not enforce them.
 
 ### encrypt and the installed package
 
@@ -96,7 +112,6 @@ On Apple platforms `mdnspp::mdnspp` adds the compile definition `__APPLE_USE_RFC
 | `MDNSPP_ENABLE_ASIO_POLICY` | `OFF` | Build the `mdnspp::asio` adapters (requires ASIO) |
 | `MDNSPP_ENABLE_ENCRYPT` | `OFF` | Build the `mdnspp::encrypt` library (requires libsodium) |
 | `MDNSPP_CMAKE_FETCH_DEPS` | `OFF` | Use FetchContent to download dependencies (ASIO, libsodium, Catch2) |
-| `MDNSPP_INSTALL_VENDORED_ASIO` | `OFF` | Install the FetchContent-vendored ASIO header tree into the install prefix |
 | `MDNSPP_BUILD_EXAMPLES` | `OFF` | Build example programs |
 | `MDNSPP_BUILD_TESTS` | `OFF` | Build the unit and compile test suites |
 | `MDNSPP_BUILD_FUZZ_TESTS` | `OFF` | Build libFuzzer harnesses (requires Clang) |

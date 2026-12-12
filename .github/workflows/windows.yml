@@ -60,7 +60,6 @@ jobs:
           cmake . -B build -A x64 `
             -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/install" `
             -DMDNSPP_ENABLE_ASIO_POLICY=ON `
-            -DMDNSPP_INSTALL_VENDORED_ASIO=ON `
             -DMDNSPP_CMAKE_FETCH_DEPS=ON
 
       - name: Build and install
@@ -71,7 +70,8 @@ jobs:
       - name: Build consumer
         run: |
           cmake tests/integration -B build-consumer -A x64 `
-            -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
+            -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install" `
+            -Dasio_ROOT="${{ github.workspace }}/build/_deps/asio-src/asio"
           cmake --build build-consumer --config Release
 
       - name: Run consumer test

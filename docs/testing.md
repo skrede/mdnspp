@@ -637,14 +637,39 @@ additional build flags.
 
 Validates the installed CMake package: the script builds and installs mdnspp
 into a temporary prefix, then configures a standalone consumer project with
-`find_package(mdnspp CONFIG REQUIRED COMPONENTS inproc testing)` and links
-`mdnspp::mdnspp`, `mdnspp::inproc`, `mdnspp::testing`, and — when the
-corresponding components were installed — `mdnspp::asio` and
+`find_package(mdnspp CONFIG REQUIRED COMPONENTS inproc testing OPTIONAL_COMPONENTS asio encrypt)`
+and links `mdnspp::mdnspp`, `mdnspp::inproc`, `mdnspp::testing`, and — when
+the corresponding components were found — `mdnspp::asio` and
 `mdnspp::encrypt`. The consumer deliberately sets no `CMAKE_CXX_STANDARD`:
 it must inherit `cxx_std_20` from the exported targets'
 `INTERFACE_COMPILE_FEATURES`. This catches export-name drift, dangling
 component references, and standard-propagation regressions that the build
 tree masks.
+
+### Package consumer test
+
+**Target:** `package_consumer` (ctest label `package`, timeout 300 s)
+**Driver:** `tests/integration/package_check.cmake`, probe project
+`tests/integration/package/`
+
+The test installs the current build tree into a work directory under the
+build tree and configures the probe project once per scenario, checking the
+exit status and an output pattern for each:
+
+- version requests: `0.4` and `0.4.0` are accepted; `0.4.2`, `0.3` and `0.5`
+  are rejected by the installed version file;
+- `COMPONENTS asio` without a visible asio fails with a message that names
+  `asio_ROOT`; `OPTIONAL_COMPONENTS asio` loads the package with
+  `mdnspp_asio_FOUND` false; a request without the component loads it;
+- `COMPONENTS asio` with a visible asio finds the component and links
+  `asio::asio` into `mdnspp::asio`;
+- the install holds exactly one `asio.h` (`include/mdnspp/asio.h`) and no
+  `asio.hpp`.
+
+System asio is hidden from a probe by ignoring `/usr/include`,
+`/usr/local/include` and `/opt/homebrew/include`. When the build fetched asio,
+the visible scenario receives that tree through `asio_ROOT`. The test runs
+with every ctest run that builds the tests; `ctest -L package` runs it alone.
 
 ## Fuzz tests
 

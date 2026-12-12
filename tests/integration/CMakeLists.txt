@@ -7,7 +7,7 @@ project(mdnspp_integration_test)
 set(MDNSPP_CONSUMER_CXX_STANDARD "" CACHE STRING
     "Language standard for the consumer; empty inherits cxx_std_20 from the exported targets")
 
-find_package(mdnspp CONFIG REQUIRED COMPONENTS inproc testing)
+find_package(mdnspp CONFIG REQUIRED COMPONENTS inproc testing OPTIONAL_COMPONENTS asio encrypt)
 
 add_executable(integration_test main.cpp)
 target_link_libraries(integration_test PRIVATE
@@ -23,12 +23,12 @@ if(MDNSPP_CONSUMER_CXX_STANDARD)
     )
 endif()
 
-if(TARGET mdnspp::asio)
+if(mdnspp_asio_FOUND)
     target_link_libraries(integration_test PRIVATE mdnspp::asio)
     target_compile_definitions(integration_test PRIVATE MDNSPP_HAS_ASIO=1)
 endif()
 
-if(TARGET mdnspp::encrypt)
+if(mdnspp_encrypt_FOUND)
     target_link_libraries(integration_test PRIVATE mdnspp::encrypt)
     target_compile_definitions(integration_test PRIVATE MDNSPP_HAS_ENCRYPT=1)
 endif()

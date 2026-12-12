@@ -1,8 +1,8 @@
 #include "mdnspp/inproc/inproc_bus.h"
 #include "mdnspp/inproc/inproc_timer.h"
-#include "mdnspp/inproc/inproc_policy.h"
 #include "mdnspp/inproc/inproc_socket.h"
 #include "mdnspp/inproc/inproc_executor.h"
+#include "mdnspp/inproc/inproc_test_policy.h"
 
 #include "mdnspp/policy.h"
 

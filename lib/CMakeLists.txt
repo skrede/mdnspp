@@ -8,11 +8,11 @@ if(MDNSPP_ENABLE_ASIO_POLICY)
     add_dependencies(mdnspp_asio mdnspp)
 endif()
 
-add_subdirectory(mdnspp-testing)
-add_dependencies(mdnspp_testing mdnspp)
-
 add_subdirectory(mdnspp-inproc)
 add_dependencies(mdnspp_inproc mdnspp)
+
+add_subdirectory(mdnspp-testing)
+add_dependencies(mdnspp_testing mdnspp)
 
 if(MDNSPP_ENABLE_ENCRYPT)
     add_subdirectory(mdnspp-encrypt)

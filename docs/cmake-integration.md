@@ -98,10 +98,10 @@ The asio fetched by `MDNSPP_CMAKE_FETCH_DEPS=ON` is 1.38.0. The adapters under `
 | `mdnspp::mdnspp` | default_policy with native sockets, all public headers; links `Threads::Threads`, and `ws2_32`/`iphlpapi` on Windows |
 | `mdnspp::asio` | asio_policy + async adapters; built when `MDNSPP_ENABLE_ASIO_POLICY=ON` |
 | `mdnspp::encrypt` | encrypted_policy with XChaCha20-Poly1305 transport encryption; built when `MDNSPP_ENABLE_ENCRYPT=ON` (requires libsodium) |
-| `mdnspp::inproc` | inproc_policy for in-process multicast simulation and deterministic testing |
-| `mdnspp::testing` | mock_policy and test utilities for unit testing without network access |
+| `mdnspp::inproc` | inproc_policy for in-process multicast simulation; links `mdnspp::mdnspp` only |
+| `mdnspp::testing` | mock_policy, test_clock, inproc_test_policy and inproc_harness for unit testing without network access; links `mdnspp::inproc` |
 
-Target names are identical for FetchContent/add_subdirectory and `find_package` consumers. Most users want `mdnspp::mdnspp`. Add `mdnspp::asio` if you need ASIO completion token support (futures, coroutines, deferred). Link `mdnspp::encrypt` for encrypted transport. Link `mdnspp::inproc` for in-process bus scenarios. Link `mdnspp::testing` in your test targets for mock_policy.
+Target names are identical for FetchContent/add_subdirectory and `find_package` consumers. Most users want `mdnspp::mdnspp`. Add `mdnspp::asio` if you need ASIO completion token support (futures, coroutines, deferred). Link `mdnspp::encrypt` for encrypted transport. Link `mdnspp::inproc` for in-process bus scenarios. Link `mdnspp::testing` in your test targets for mock_policy, `inproc_test_policy` and `inproc_harness`.
 
 On Apple platforms `mdnspp::mdnspp` adds the compile definition `__APPLE_USE_RFC_3542` to every target that links it, so `<netinet/in.h>` declares the RFC 3542 IPv6 socket options (`IPV6_RECVPKTINFO`, `IPV6_RECVHOPLIMIT`) the library uses to read the receiving interface and hop limit. The definition applies to whole translation units: consumer code that relies on the older RFC 2292 IPv6 socket option names must not use them in a translation unit that includes mdnspp headers.
 

@@ -6,6 +6,7 @@
 #include <mdnspp/inproc/inproc_policy.h>
 #include <mdnspp/default/default_policy.h>
 #include <mdnspp/resolved_service.h>
+#include <mdnspp/inproc/inproc_test_policy.h>
 
 #ifdef MDNSPP_HAS_ASIO
 #include <mdnspp/asio/asio_policy.h>

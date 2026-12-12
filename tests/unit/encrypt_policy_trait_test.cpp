@@ -5,6 +5,7 @@
 #include "mdnspp/default/default_policy.h"
 
 #include "mdnspp/inproc/inproc_policy.h"
+#include "mdnspp/inproc/inproc_test_policy.h"
 
 #ifdef MDNSPP_ENABLE_ENCRYPT
 #include "mdnspp/encrypt/encrypted_policy.h"

@@ -1,4 +1,4 @@
-#include "mdnspp/inproc/inproc_policy.h"
+#include "mdnspp/inproc/inproc_test_policy.h"
 
 #include "mdnspp/basic_nic_monitor.h"
 #include "mdnspp/network_interface.h"

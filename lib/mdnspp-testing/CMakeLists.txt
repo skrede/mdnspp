@@ -10,7 +10,7 @@ target_include_directories(mdnspp_testing INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/${INCLUDE_DIRECTORY}>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(mdnspp_testing INTERFACE mdnspp)
+target_link_libraries(mdnspp_testing INTERFACE mdnspp mdnspp::inproc)
 
 install(FILES
     ${INCLUDE_DIRECTORY}/mdnspp/testing/mock_policy.h
@@ -20,6 +20,12 @@ install(FILES
     ${INCLUDE_DIRECTORY}/mdnspp/testing/mock_timer.h
     ${INCLUDE_DIRECTORY}/mdnspp/testing/test_clock.h
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mdnspp/testing
+)
+
+install(FILES
+    ${INCLUDE_DIRECTORY}/mdnspp/inproc/inproc_harness.h
+    ${INCLUDE_DIRECTORY}/mdnspp/inproc/inproc_test_policy.h
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mdnspp/inproc
 )
 
 install(TARGETS mdnspp_testing EXPORT mdnsppTargets)

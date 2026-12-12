@@ -10,7 +10,7 @@ target_include_directories(mdnspp_inproc INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/${INCLUDE_DIRECTORY}>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(mdnspp_inproc INTERFACE mdnspp::mdnspp mdnspp::testing)
+target_link_libraries(mdnspp_inproc INTERFACE mdnspp::mdnspp)
 
 install(DIRECTORY ${INCLUDE_DIRECTORY}/mdnspp/inproc/
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mdnspp/inproc

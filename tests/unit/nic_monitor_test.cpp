@@ -1,7 +1,7 @@
 // The OS change-notification backends cannot run deterministically in CI, so the nic_monitor_options::enumerator
 // seam forces the polling path and substitutes a test-controlled interface list.
 
-#include "mdnspp/inproc/inproc_policy.h"
+#include "mdnspp/inproc/inproc_test_policy.h"
 
 #include "mdnspp/basic_nic_monitor.h"
 #include "mdnspp/network_interface.h"

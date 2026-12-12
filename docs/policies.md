@@ -316,8 +316,10 @@ networking.
 
 - Include: `#include <mdnspp/inproc/inproc_policy.h>`
 - CMake target: `mdnspp::inproc`
-- Type aliases: `mdnspp::inproc_policy` (steady_clock), `mdnspp::inproc_test_policy`
-  (test_clock — Catch2 tests only)
+- Type alias: `mdnspp::inproc_policy` (steady_clock)
+- Test alias: `mdnspp::inproc_test_policy` (test_clock) comes from
+  `#include <mdnspp/inproc/inproc_test_policy.h>` and the CMake target
+  `mdnspp::testing`, which links `mdnspp::inproc`
 - Executor: `mdnspp::inproc::inproc_executor<>`
 
 `inproc_policy` uses an explicit `inproc_bus` as the shared multicast medium.

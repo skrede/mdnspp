@@ -11,8 +11,6 @@
 
 #include "mdnspp/detail/compat.h"
 
-#include "mdnspp/testing/test_clock.h"
-
 #include <chrono>
 
 namespace mdnspp::inproc {
@@ -37,11 +35,7 @@ struct inproc_policy
 namespace mdnspp {
 
 using inproc_policy = inproc::inproc_policy<std::chrono::steady_clock>;
-using inproc_test_policy = inproc::inproc_policy<testing::test_clock>;
 
 }
-
-static_assert(mdnspp::policy_like<mdnspp::inproc_test_policy>,
-    "inproc_policy<test_clock> must satisfy policy_like — check socket/timer constructors");
 
 #endif

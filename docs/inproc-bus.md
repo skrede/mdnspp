@@ -206,8 +206,19 @@ target_link_libraries(your_target PRIVATE mdnspp::inproc)
 ```
 
 `mdnspp::inproc` is defined in `lib/mdnspp-inproc/CMakeLists.txt` and exports the
-`mdnspp/inproc/` include directory. You do not need to link `mdnspp::mdnspp`
-separately — `mdnspp::inproc` brings it in as a dependency.
+`mdnspp/inproc/` include directory. It links `mdnspp::mdnspp` and nothing else, so
+you do not need to link the core separately and no test-only code reaches a
+consumer of `inproc_policy`.
+
+`inproc_test_policy` and `inproc_harness` are part of `mdnspp::testing`, which
+links `mdnspp::inproc`:
+
+```cmake
+target_link_libraries(your_test PRIVATE mdnspp::testing)
+```
+
+Include `<mdnspp/inproc/inproc_test_policy.h>` for the alias and
+`<mdnspp/inproc/inproc_harness.h>` for the harness.
 
 ## When to use inproc_policy
 

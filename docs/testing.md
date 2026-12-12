@@ -576,7 +576,8 @@ would hide the rule rather than keep it.
 `tests/unit/inproc_legacy_unicast/` (compiled with the unit test suite; targets
 `inproc_bus_*_test`, `inproc_rfc_*_test` and `inproc_legacy_unicast_*_test`)
 **Framework:** Catch2
-**Policy:** `inproc_test_policy` (test_clock via `inproc_harness`)
+**Policy:** `inproc_test_policy` (test_clock via `inproc_harness`); both come from
+`mdnspp::testing` (`<mdnspp/inproc/inproc_test_policy.h>`), which links `mdnspp::inproc`
 
 These tests exercise multi-party mDNS scenarios end-to-end using the
 deterministic in-process bus. All network I/O stays in-process. `inproc_harness`
@@ -664,7 +665,10 @@ exit status and an output pattern for each:
 - `COMPONENTS asio` with a visible asio finds the component and links
   `asio::asio` into `mdnspp::asio`;
 - the install holds exactly one `asio.h` (`include/mdnspp/asio.h`) and no
-  `asio.hpp`.
+  `asio.hpp`;
+- `COMPONENTS inproc` configures with no `mdnspp::testing` in the
+  `INTERFACE_LINK_LIBRARIES` of `mdnspp::inproc`, and a program that includes
+  `mdnspp/inproc/inproc_policy.h` and links only `mdnspp::inproc` builds.
 
 System asio is hidden from a probe by ignoring `/usr/include`,
 `/usr/local/include` and `/opt/homebrew/include`. When the build fetched asio,
@@ -756,8 +760,8 @@ link. They verify:
   generated translation unit, one object library per library
   (`mdnspp_self_contained`, `mdnspp__testing_self_contained` and so on), with
   the project warning flags. The
-  `inproc_template_instantiation` object library explicitly instantiates
-  `inproc_executor`, `inproc_timer`, `inproc_bus` and `inproc_socket` for
+  `inproc_template_instantiation` object library, linked to
+  `mdnspp::testing`, explicitly instantiates `inproc_executor`, `inproc_timer`, `inproc_bus` and `inproc_socket` for
   `std::chrono::steady_clock` and `mdnspp::testing::test_clock`, each from its
   own header alone. A header that depends on being included after another
   breaks the build.

@@ -2,8 +2,8 @@
 #define HPP_GUARD_MDNSPP_INPROC_INPROC_HARNESS_H
 
 #include "mdnspp/inproc/inproc_bus.h"
-#include "mdnspp/inproc/inproc_policy.h"
 #include "mdnspp/inproc/inproc_executor.h"
+#include "mdnspp/inproc/inproc_test_policy.h"
 #include "mdnspp/inproc/inproc_socket_options.h"
 
 #include "mdnspp/mdns_options.h"

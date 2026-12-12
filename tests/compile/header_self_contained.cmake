@@ -50,4 +50,4 @@ foreach (template IN ITEMS inproc_executor inproc_timer inproc_bus inproc_socket
     mdnspp_inproc_template_unit(unit ${template})
     list(APPEND inproc_template_units "${unit}")
 endforeach ()
-mdnspp_add_unit_check(inproc_template_instantiation mdnspp::inproc ${inproc_template_units})
+mdnspp_add_unit_check(inproc_template_instantiation mdnspp::testing ${inproc_template_units})

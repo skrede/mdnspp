@@ -10,7 +10,7 @@ if (NOT CMAKE_CXX_FLAGS MATCHES "fsanitize=thread")
 endif ()
 
 make_subdir_test(receive_contract_buffered_test receive_contract/buffered.cpp)
-target_link_libraries(receive_contract_buffered_test PRIVATE mdnspp::inproc)
+target_link_libraries(receive_contract_buffered_test PRIVATE mdnspp::inproc mdnspp::testing)
 
 make_test(mock_receive_metadata_test)
 make_inproc_subdir_test(inproc_bus_destination_test inproc_bus/destination.cpp)
@@ -28,7 +28,7 @@ make_subdir_test(default_conformance_receive_metadata_multicast_test default_con
 set_tests_properties(default_conformance_receive_metadata_multicast_test PROPERTIES LABELS multicast_probe)
 
 make_subdir_test(receive_contract_default_test receive_contract/default.cpp)
-target_link_libraries(receive_contract_default_test PRIVATE mdnspp::inproc)
+target_link_libraries(receive_contract_default_test PRIVATE mdnspp::inproc mdnspp::testing)
 
 if (TARGET mdnspp::asio)
     make_asio_subdir_test(asio_receive_v6_only_test  asio_receive/v6_only.cpp)

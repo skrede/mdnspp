@@ -4,7 +4,7 @@
 #include "mdnspp/detail/on_link_table.h"
 #include "mdnspp/detail/ip_address_ops.h"
 
-#include "mdnspp/inproc/inproc_policy.h"
+#include "mdnspp/inproc/inproc_test_policy.h"
 
 #include "mdnspp/testing/test_clock.h"
 #include "mdnspp/testing/mock_policy.h"

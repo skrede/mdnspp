@@ -1,7 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_NIC_GROUP_FIXTURE_H
 #define HPP_GUARD_MDNSPP_NIC_GROUP_FIXTURE_H
 
-#include "mdnspp/inproc/inproc_policy.h"
+#include "mdnspp/inproc/inproc_test_policy.h"
 
 #include "mdnspp/ip_address.h"
 #include "mdnspp/service_info.h"

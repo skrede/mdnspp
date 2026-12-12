@@ -8,8 +8,6 @@
 #include <vector>
 #include <utility>
 
-using namespace mdnspp::test_support;
-
 TEMPLATE_LIST_TEST_CASE("value_or returns the held value or the fallback", "[expected_surface]", expected_families)
 {
     result_t<TestType, int> good(4);

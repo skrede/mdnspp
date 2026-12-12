@@ -2,6 +2,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 mdnspp::monitor_options ttl_refresh_log(reconfirm_log &log)

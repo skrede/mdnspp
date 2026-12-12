@@ -15,6 +15,9 @@
 #include <algorithm>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 std::vector<server_peer_options> server_opts(std::vector<std::string> names)

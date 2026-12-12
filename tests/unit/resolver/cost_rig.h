@@ -13,7 +13,6 @@
 
 namespace {
 
-using namespace mdnspp::test_support;
 using packet_records = std::vector<mdnspp::mdns_record_variant>;
 
 constexpr const char *http = "_http._tcp.local";
@@ -26,22 +25,25 @@ struct cost_rig
     {
         f.watch_and_start({http});
         for(std::size_t first = 0; first < instances; first += 25)
-            f.inject(response_packet(pointers(first, std::min<std::size_t>(25, instances - first))));
-        f.inject(response_packet({ptr_record(http, alpha, 4500), srv_record(alpha, "alpha.local", 8080, 4500),
-                                  a_record("alpha.local", "192.0.2.10", 4500)}));
+            f.inject(
+                mdnspp::test_support::response_packet(pointers(first, std::min<std::size_t>(25, instances - first))));
+        f.inject(
+            mdnspp::test_support::response_packet({mdnspp::test_support::ptr_record(http, alpha, 4500),
+                                                   mdnspp::test_support::srv_record(alpha, "alpha.local", 8080, 4500),
+                                                   mdnspp::test_support::a_record("alpha.local", "192.0.2.10", 4500)}));
         events = 0;
     }
 
     std::size_t reads_of(const packet_records &packet)
     {
         std::size_t before = f.mon.cache_reads_for_test();
-        f.inject(response_packet(packet));
+        f.inject(mdnspp::test_support::response_packet(packet));
         return f.mon.cache_reads_for_test() - before;
     }
 
     std::size_t reads_of_expiry_of(const mdnspp::mdns_record_variant &record)
     {
-        f.inject(response_packet({record}));
+        f.inject(mdnspp::test_support::response_packet({record}));
         std::size_t before = f.mon.cache_reads_for_test();
         f.tick_expired_after(std::chrono::seconds{11});
         return f.mon.cache_reads_for_test() - before;
@@ -72,7 +74,8 @@ private:
     {
         packet_records batch;
         for(std::size_t i = first; i < first + count; ++i)
-            batch.push_back(ptr_record(http, "Inst-" + std::to_string(i) + "._http._tcp.local", 4500));
+            batch.push_back(
+                mdnspp::test_support::ptr_record(http, "Inst-" + std::to_string(i) + "._http._tcp.local", 4500));
         return batch;
     }
 };

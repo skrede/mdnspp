@@ -10,6 +10,9 @@
 #include <cstdint>
 #include <utility>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 using address_list = std::vector<std::string>;

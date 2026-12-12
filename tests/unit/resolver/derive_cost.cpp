@@ -9,6 +9,8 @@
 #include <vector>
 #include <cstddef>
 
+using namespace mdnspp::test_support;
+
 using namespace mdnspp;
 
 namespace {

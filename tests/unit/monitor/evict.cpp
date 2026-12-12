@@ -1,5 +1,7 @@
 #include "evict_helpers.h"
 
+using namespace mdnspp::test_support;
+
 TEST_CASE("a capacity eviction of a published PTR reports nothing before the PTR's own deadline",
           "[monitor][eviction]")
 {

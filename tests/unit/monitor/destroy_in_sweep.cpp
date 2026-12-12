@@ -9,6 +9,8 @@
 #include <variant>
 #include <algorithm>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 std::size_t lost_count(const std::vector<std::string> &log)

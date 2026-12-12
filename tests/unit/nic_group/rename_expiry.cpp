@@ -7,6 +7,9 @@
 #include <cstdint>
 #include <optional>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 constexpr const char *original = "svc._test._tcp.local.";

@@ -15,6 +15,9 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 service_info make_auto_service(std::string_view instance)

@@ -53,9 +53,9 @@ inline mdnspp::mdns_options fixed_delay_options()
 
 inline std::vector<std::byte> complete_answer(const char *name = instance, uint32_t srv_ttl = 4500)
 {
-    using namespace mdnspp::test_support;
-    return response_packet({srv_record(name, host, 8080, srv_ttl), txt_record(name, {{"k", "v"}}, 4500),
-                            a_record(host, "192.0.2.5", 4500)});
+    return mdnspp::test_support::response_packet({mdnspp::test_support::srv_record(name, host, 8080, srv_ttl),
+                                                  mdnspp::test_support::txt_record(name, {{"k", "v"}}, 4500),
+                                                  mdnspp::test_support::a_record(host, "192.0.2.5", 4500)});
 }
 
 inline void start_and_query(monitor_fixture &f, const char *name = instance)

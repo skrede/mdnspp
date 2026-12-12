@@ -23,8 +23,8 @@ struct reported_error
     bool operator==(const reported_error &) const = default;
 };
 
-using dying_options = basic_nic_group_options<dying_policy>;
-using dying_monitor_group = basic_nic_group<dying_policy, basic_service_monitor>;
+using dying_options = mdnspp::basic_nic_group_options<dying_policy>;
+using dying_monitor_group = mdnspp::basic_nic_group<dying_policy, mdnspp::basic_service_monitor>;
 
 inline const std::error_code dead_socket = std::make_error_code(std::errc::bad_file_descriptor);
 inline const std::vector<reported_error> nic1_receive{{"nic1", dead_socket, "receive"}};
@@ -33,7 +33,7 @@ inline dying_options error_options(group_fixture &f, std::vector<reported_error>
 {
     dying_options opts;
     opts.monitor_opts = f.make_grp_opts().monitor_opts;
-    opts.on_error = [&errors](const network_interface &nic, std::error_code ec, std::string_view context)
+    opts.on_error = [&errors](const mdnspp::network_interface &nic, std::error_code ec, std::string_view context)
     {
         errors.push_back({nic.name, ec, std::string(context)});
     };
@@ -43,8 +43,8 @@ inline dying_options error_options(group_fixture &f, std::vector<reported_error>
 inline dying_options recording_options(group_fixture &f, std::vector<reported_error> &errors, found_list &found)
 {
     dying_options opts = error_options(f, errors);
-    opts.dedup = dedup_mode::per_interface;
-    opts.on_found = [&found](const network_interface &nic, const resolved_service &svc)
+    opts.dedup = mdnspp::dedup_mode::per_interface;
+    opts.on_found = [&found](const mdnspp::network_interface &nic, const mdnspp::resolved_service &svc)
     {
         found.emplace_back(nic.name, svc.instance_name.str());
     };

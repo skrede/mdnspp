@@ -37,24 +37,26 @@ struct rename_script
     {
     }
 
-    std::optional<std::string> answer(const conflict_info &info)
+    std::optional<std::string> answer(const mdnspp::conflict_info &info)
     {
-        if(info.type != conflict_type::name_conflict)
+        if(info.type != mdnspp::conflict_type::name_conflict)
             return std::nullopt;
-        if(info.owner == conflict_owner::hostname)
+        if(info.owner == mdnspp::conflict_owner::hostname)
             return "grp-" + std::to_string(++host_calls) + ".local.";
         return "svc-" + std::to_string(++instance_calls) + "._test._tcp.local.";
     }
 
-    std::vector<server_peer_options> servers(std::initializer_list<std::string_view> instances, std::string_view host)
+    std::vector<mdnspp::server_peer_options> servers(std::initializer_list<std::string_view> instances,
+                                                     std::string_view host)
     {
-        std::vector<server_peer_options> opts;
+        std::vector<mdnspp::server_peer_options> opts;
         for(std::string_view instance : instances)
         {
-            auto info = service_info::make(instance, "_test._tcp", 8080, {.hostname = std::string(host)});
+            auto info = mdnspp::service_info::make(instance, "_test._tcp", 8080, {.hostname = std::string(host)});
             REQUIRE(info.has_value());
-            opts.push_back(server_peer_options{.info = std::move(*info)});
-            opts.back().service.on_conflict = [this](const conflict_info &conflict) { return answer(conflict); };
+            opts.push_back(mdnspp::server_peer_options{.info = std::move(*info)});
+            opts.back().service.on_conflict = [this](const mdnspp::conflict_info &conflict)
+            { return answer(conflict); };
         }
         return opts;
     }
@@ -70,19 +72,20 @@ struct announced_names
         : instances()
         , withdrawn()
         , hosts()
-        , observer{f.executor, observer_options{.on_record = [this](const endpoint &sender,
-                                                                    const mdns_record_variant &record)
-                                                { note(sender.address, record); }},
+        , observer{f.executor,
+                   mdnspp::observer_options{
+                       .on_record = [this](const mdnspp::endpoint &sender, const mdnspp::mdns_record_variant &record)
+                       { note(sender.address, record); }},
                    sniffer_options(ipv4_group)}
     {
         observer.async_observe();
     }
 
-    void note(const std::string &sender, const mdns_record_variant &record)
+    void note(const std::string &sender, const mdnspp::mdns_record_variant &record)
     {
-        if(const auto *ptr = std::get_if<record_ptr>(&record); ptr && ptr->name.str() == "_test._tcp.local.")
+        if(const auto *ptr = std::get_if<mdnspp::record_ptr>(&record); ptr && ptr->name.str() == "_test._tcp.local.")
             (ptr->ttl == 0 ? withdrawn : instances)[sender].insert(ptr->ptr_name.str());
-        if(const auto *a = std::get_if<record_a>(&record))
+        if(const auto *a = std::get_if<mdnspp::record_a>(&record))
             hosts[sender].insert(a->name.str());
     }
 
@@ -106,7 +109,7 @@ struct announced_names
     names_by_sender instances;
     names_by_sender withdrawn;
     names_by_sender hosts;
-    basic_observer<inproc_test_policy> observer;
+    mdnspp::basic_observer<mdnspp::inproc_test_policy> observer;
 };
 
 // A standalone server on the group's bus that holds the contested name before the group starts.
@@ -119,12 +122,12 @@ struct standalone_owner
         f.advance_to_live();
     }
 
-    static service_info owner_info(std::string instance, std::string host)
+    static mdnspp::service_info owner_info(std::string instance, std::string host)
     {
-        service_info info = make_service(std::move(instance));
+        mdnspp::service_info info = make_service(std::move(instance));
         info.hostname = std::move(host);
         info.port = 9090;
-        info.addresses = {make_ip_address("192.168.1.9")};
+        info.addresses = {mdnspp::make_ip_address("192.168.1.9")};
         return info;
     }
 
@@ -141,10 +144,11 @@ struct conflict_injector
 
     void inject(std::string instance)
     {
-        service_info info = make_service(std::move(instance));
+        mdnspp::service_info info = make_service(std::move(instance));
         info.port = 9091;
-        const auto packet = test_support::build_dns_response(info, dns_type::srv, service_options{});
-        socket.send(endpoint{ipv4_group, 5353}, packet);
+        const auto packet =
+            mdnspp::test_support::build_dns_response(info, mdnspp::dns_type::srv, mdnspp::service_options{});
+        socket.send(mdnspp::endpoint{ipv4_group, 5353}, packet);
     }
 
     mdnspp::inproc::inproc_socket<test_clock> socket;

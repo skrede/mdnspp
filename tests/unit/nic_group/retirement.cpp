@@ -12,6 +12,8 @@
 #include <utility>
 #include <system_error>
 
+using namespace mdnspp;
+
 namespace {
 
 using retirement = detail::retired_servers<inproc_test_policy>;

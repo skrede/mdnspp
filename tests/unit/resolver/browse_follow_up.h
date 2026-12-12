@@ -13,21 +13,20 @@
 
 namespace browse_support {
 
-using namespace mdnspp::test_support;
-
 inline std::vector<std::byte> ptr_only()
 {
-    return response_packet({ptr_record(http, instance, 4500)});
+    return mdnspp::test_support::response_packet({mdnspp::test_support::ptr_record(http, instance, 4500)});
 }
 
 inline std::vector<std::byte> srv_and_txt()
 {
-    return response_packet({srv_record(instance, host, 8080, 4500), txt_record(instance, {{"k", "v"}}, 4500)});
+    return mdnspp::test_support::response_packet({mdnspp::test_support::srv_record(instance, host, 8080, 4500),
+                                                  mdnspp::test_support::txt_record(instance, {{"k", "v"}}, 4500)});
 }
 
 inline std::vector<std::byte> address()
 {
-    return response_packet({a_record(host, "192.0.2.5", 4500)});
+    return mdnspp::test_support::response_packet({mdnspp::test_support::a_record(host, "192.0.2.5", 4500)});
 }
 
 inline void fire_follow_up_after(browse_rig &rig, std::chrono::milliseconds delay)

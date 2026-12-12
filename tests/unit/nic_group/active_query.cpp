@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("nic_group started after a server went live finds it by querying on every NIC", "[nic_group]")
 {
     group_fixture f;

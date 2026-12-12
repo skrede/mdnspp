@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 constexpr const char *type = "_http._tcp.local";

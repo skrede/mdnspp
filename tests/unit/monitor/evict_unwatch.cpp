@@ -5,6 +5,8 @@
 #include <memory>
 #include <system_error>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 struct recording_reconciler

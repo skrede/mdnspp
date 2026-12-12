@@ -1,5 +1,7 @@
 #include "evict_helpers.h"
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 constexpr const char *subtype = "_printer._sub._http._tcp.local";

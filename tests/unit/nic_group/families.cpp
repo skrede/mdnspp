@@ -7,6 +7,8 @@
 #include <vector>
 #include <utility>
 
+using namespace mdnspp;
+
 namespace {
 
 void use_only(group_fixture &f, network_interface nic)

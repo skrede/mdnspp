@@ -8,8 +8,6 @@
 #include <memory>
 #include <utility>
 
-using namespace mdnspp::test_support;
-
 TEMPLATE_LIST_TEST_CASE("value on an error throws a bad access carrying the error", "[expected_surface]",
                         expected_families)
 {

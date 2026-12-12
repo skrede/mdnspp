@@ -13,6 +13,9 @@
 #include <algorithm>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("a NIC group removes and reports the interface whose monitor socket fails", "[nic_group][member_fatal]")
 {
     group_fixture f;

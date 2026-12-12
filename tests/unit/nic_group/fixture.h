@@ -27,60 +27,59 @@
 #include <system_error>
 #include <initializer_list>
 
-using namespace mdnspp;
-using namespace std::chrono_literals;
 using mdnspp::testing::test_clock;
 using mdnspp::inproc::inproc_bus;
 using mdnspp::inproc::inproc_executor;
 
-using inproc_server = basic_service_server<inproc_test_policy>;
-using monitor_group = basic_nic_group<inproc_test_policy, basic_service_monitor>;
-using server_group = basic_nic_group<inproc_test_policy, basic_service_server>;
-using observer_group = basic_nic_group<inproc_test_policy, basic_observer>;
-using group_options = basic_nic_group_options<inproc_test_policy>;
+using inproc_server = mdnspp::basic_service_server<mdnspp::inproc_test_policy>;
+using monitor_group = mdnspp::basic_nic_group<mdnspp::inproc_test_policy, mdnspp::basic_service_monitor>;
+using server_group = mdnspp::basic_nic_group<mdnspp::inproc_test_policy, mdnspp::basic_service_server>;
+using observer_group = mdnspp::basic_nic_group<mdnspp::inproc_test_policy, mdnspp::basic_observer>;
+using group_options = mdnspp::basic_nic_group_options<mdnspp::inproc_test_policy>;
 using found_list = std::vector<std::pair<std::string, std::string>>;
 
-inline network_interface make_nic(uint32_t index, std::string name, std::initializer_list<std::string_view> addresses)
+inline mdnspp::network_interface make_nic(uint32_t index, std::string name,
+                                          std::initializer_list<std::string_view> addresses)
 {
-    network_interface nic;
+    mdnspp::network_interface nic;
     nic.name = std::move(name);
     for(std::string_view text : addresses)
     {
-        const ip_address address = *detail::parse_ip_address(text);
-        nic.addresses.push_back({address, uint8_t(address.family == address_family::ipv6 ? 64 : 24)});
+        const mdnspp::ip_address address = *mdnspp::detail::parse_ip_address(text);
+        nic.addresses.push_back({address, uint8_t(address.family == mdnspp::address_family::ipv6 ? 64 : 24)});
     }
     nic.index = index;
     nic.is_up = true;
     return nic;
 }
 
-inline network_interface make_nic(uint32_t index, std::string name, std::string_view address)
+inline mdnspp::network_interface make_nic(uint32_t index, std::string name, std::string_view address)
 {
     return make_nic(index, std::move(name), {address});
 }
 
-inline service_info make_service(std::string name)
+inline mdnspp::service_info make_service(std::string name)
 {
-    service_info info;
+    mdnspp::service_info info;
     info.service_name = std::move(name);
     info.service_type = "_test._tcp.local.";
     info.hostname = "host.local.";
     info.port = 8080;
-    info.addresses = {make_ip_address("192.168.1.1")};
+    info.addresses = {mdnspp::make_ip_address("192.168.1.1")};
     return info;
 }
 
-inline std::vector<monitor_options> one_monitor()
+inline std::vector<mdnspp::monitor_options> one_monitor()
 {
-    std::vector<monitor_options> opts;
-    opts.push_back(monitor_options{});
+    std::vector<mdnspp::monitor_options> opts;
+    opts.push_back(mdnspp::monitor_options{});
     return opts;
 }
 
-inline std::vector<server_peer_options> one_server()
+inline std::vector<mdnspp::server_peer_options> one_server()
 {
-    std::vector<server_peer_options> opts;
-    opts.push_back(server_peer_options{.info = make_service("svc._test._tcp.local.")});
+    std::vector<mdnspp::server_peer_options> opts;
+    opts.push_back(mdnspp::server_peer_options{.info = make_service("svc._test._tcp.local.")});
     return opts;
 }
 
@@ -101,7 +100,7 @@ struct group_fixture
         : clock_scope{}
         , bus{}
         , executor{bus}
-        , nics{std::make_shared<std::vector<network_interface>>()}
+        , nics{std::make_shared<std::vector<mdnspp::network_interface>>()}
     {
         nics->push_back(make_nic(1, "nic1", "10.0.0.1"));
         nics->push_back(make_nic(2, "nic2", "10.0.1.1"));
@@ -110,7 +109,7 @@ struct group_fixture
     group_options make_grp_opts()
     {
         group_options opts;
-        opts.monitor_opts.poll_interval = 100ms;
+        opts.monitor_opts.poll_interval = std::chrono::milliseconds{100};
         opts.monitor_opts.enumerator = [nics = nics](std::error_code &ec)
         {
             ec.clear();
@@ -122,7 +121,7 @@ struct group_fixture
     group_options recording_grp_opts(found_list &found)
     {
         group_options opts = make_grp_opts();
-        opts.on_found = [&found](const network_interface &nic, const resolved_service &svc)
+        opts.on_found = [&found](const mdnspp::network_interface &nic, const mdnspp::resolved_service &svc)
         {
             found.emplace_back(nic.name, svc.instance_name.str());
         };
@@ -147,9 +146,9 @@ struct group_fixture
     void advance_to_live()
     {
         for(int32_t i = 0; i < 4; ++i)
-            advance(250ms);
-        advance(1000ms);
-        advance(1000ms);
+            advance(std::chrono::milliseconds{250});
+        advance(std::chrono::milliseconds{1000});
+        advance(std::chrono::milliseconds{1000});
     }
 
     void start_watching(monitor_group &grp)
@@ -162,7 +161,7 @@ struct group_fixture
     mdnspp::testing::scoped_test_clock clock_scope;
     inproc_bus<test_clock> bus;
     inproc_executor<test_clock> executor;
-    std::shared_ptr<std::vector<network_interface>> nics;
+    std::shared_ptr<std::vector<mdnspp::network_interface>> nics;
 };
 
 struct announced_service

@@ -21,7 +21,6 @@ namespace {
 
 using std::chrono::milliseconds;
 using std::chrono::seconds;
-using namespace mdnspp::test_support;
 
 enum class destroy_on
 {
@@ -118,12 +117,13 @@ inline mdnspp::monitor_options destroying_options(destroyable_monitor &owner, st
 inline std::vector<std::byte> two_instances(uint32_t ptr_ttl, uint32_t srv_ttl)
 {
     const char *const type = "_http._tcp.local";
-    return response_packet({ptr_record(type, "Alpha._http._tcp.local", ptr_ttl),
-                            srv_record("Alpha._http._tcp.local", "alpha.local", 8080, srv_ttl),
-                            a_record("alpha.local", "192.0.2.10", 4500),
-                            ptr_record(type, "Beta._http._tcp.local", ptr_ttl),
-                            srv_record("Beta._http._tcp.local", "beta.local", 8080, srv_ttl),
-                            a_record("beta.local", "192.0.2.11", 4500)});
+    return mdnspp::test_support::response_packet(
+        {mdnspp::test_support::ptr_record(type, "Alpha._http._tcp.local", ptr_ttl),
+         mdnspp::test_support::srv_record("Alpha._http._tcp.local", "alpha.local", 8080, srv_ttl),
+         mdnspp::test_support::a_record("alpha.local", "192.0.2.10", 4500),
+         mdnspp::test_support::ptr_record(type, "Beta._http._tcp.local", ptr_ttl),
+         mdnspp::test_support::srv_record("Beta._http._tcp.local", "beta.local", 8080, srv_ttl),
+         mdnspp::test_support::a_record("beta.local", "192.0.2.11", 4500)});
 }
 
 }

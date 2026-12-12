@@ -7,6 +7,9 @@
 #include <vector>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("nic_group fires interface-stamped on_found once per NIC", "[nic_group]")
 {
     group_fixture f;

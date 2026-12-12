@@ -6,6 +6,8 @@
 
 #include <chrono>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 using mdnspp::monitor_mode;

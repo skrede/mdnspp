@@ -7,6 +7,8 @@
 #include <vector>
 #include <cstdint>
 
+using namespace mdnspp;
+
 namespace {
 
 struct factory_calls

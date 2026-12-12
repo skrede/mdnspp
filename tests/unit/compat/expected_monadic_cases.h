@@ -8,8 +8,6 @@
 #include <string>
 #include <utility>
 
-using namespace mdnspp::test_support;
-
 TEMPLATE_LIST_TEST_CASE("and_then chains on a value and keeps the error", "[expected_surface]", expected_families)
 {
     auto stringify = [](int v) { return result_t<TestType, std::string>(std::to_string(v)); };

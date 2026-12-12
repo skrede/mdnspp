@@ -7,8 +7,6 @@
 
 #include <utility>
 
-using namespace mdnspp::test_support;
-
 TEMPLATE_LIST_TEST_CASE("expected void holds success or an error", "[expected_surface]", expected_families)
 {
     result_t<TestType, void> good;

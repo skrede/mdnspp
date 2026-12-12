@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 TEST_CASE("members of one interface failing together are reported once", "[nic_group][member_fatal]")
 {
     group_fixture f;

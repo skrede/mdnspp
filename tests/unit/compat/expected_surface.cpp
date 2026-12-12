@@ -1,3 +1,7 @@
+#include "compat/expected_family.h"
+
+using namespace mdnspp::test_support;
+
 #include "compat/expected_cases.h"
 #include "compat/expected_swap_cases.h"
 #include "compat/expected_void_cases.h"

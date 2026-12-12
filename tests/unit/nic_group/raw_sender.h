@@ -32,20 +32,20 @@ struct raw_service
     uint16_t weight{0};
 };
 
-inline std::vector<std::byte> response_for(const raw_service &svc, dns_type qtype)
+inline std::vector<std::byte> response_for(const raw_service &svc, mdnspp::dns_type qtype)
 {
-    service_info info = make_service("svc._test._tcp.local.");
+    mdnspp::service_info info = make_service("svc._test._tcp.local.");
     info.addresses.clear();
     if(svc.ipv4.has_value())
-        info.addresses.push_back(make_ip_address(*svc.ipv4));
+        info.addresses.push_back(mdnspp::make_ip_address(*svc.ipv4));
     if(svc.ipv6.has_value())
-        info.addresses.push_back(make_ip_address(*svc.ipv6));
+        info.addresses.push_back(mdnspp::make_ip_address(*svc.ipv6));
     info.priority = svc.priority;
     info.weight = svc.weight;
-    service_options opts;
+    mdnspp::service_options opts;
     opts.srv_ttl = svc.srv_ttl;
     opts.ptr_ttl = svc.ptr_ttl;
-    return test_support::build_dns_response(info, qtype, opts);
+    return mdnspp::test_support::build_dns_response(info, qtype, opts);
 }
 
 struct group_sender
@@ -56,12 +56,12 @@ struct group_sender
     {
     }
 
-    void send(const raw_service &svc, dns_type qtype = dns_type::ptr)
+    void send(const raw_service &svc, mdnspp::dns_type qtype = mdnspp::dns_type::ptr)
     {
         socket.send(destination, response_for(svc, qtype));
     }
 
-    endpoint destination;
+    mdnspp::endpoint destination;
     mdnspp::inproc::inproc_socket<test_clock> socket;
 };
 

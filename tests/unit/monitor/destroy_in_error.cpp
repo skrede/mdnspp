@@ -12,6 +12,8 @@
 #include <string_view>
 #include <system_error>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 using mdnspp::testing::mock_socket;

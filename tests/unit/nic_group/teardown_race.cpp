@@ -13,6 +13,9 @@
 #include <cstdint>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 constexpr const char *instance = "svc._test._tcp.local.";

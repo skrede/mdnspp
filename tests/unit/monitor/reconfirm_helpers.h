@@ -21,7 +21,6 @@ namespace {
 
 using std::chrono::milliseconds;
 using std::chrono::seconds;
-using namespace mdnspp::test_support;
 
 struct reconfirm_log
 {
@@ -73,14 +72,16 @@ inline std::string instance_of(std::string_view label)
 inline std::vector<std::byte> instance_packet(std::string_view label, uint32_t srv_ttl)
 {
     auto host = std::string{label} + ".local";
-    return response_packet({ptr_record("_http._tcp.local", instance_of(label), 4500),
-                           srv_record(instance_of(label), host, 8080, srv_ttl),
-                           a_record(host, "192.0.2.10", 4500)});
+    return mdnspp::test_support::response_packet(
+        {mdnspp::test_support::ptr_record("_http._tcp.local", instance_of(label), 4500),
+         mdnspp::test_support::srv_record(instance_of(label), host, 8080, srv_ttl),
+         mdnspp::test_support::a_record(host, "192.0.2.10", 4500)});
 }
 
 inline std::vector<std::byte> ptr_answer(std::string_view label, uint32_t ttl)
 {
-    return response_packet({ptr_record("_http._tcp.local", instance_of(label), ttl)});
+    return mdnspp::test_support::response_packet(
+        {mdnspp::test_support::ptr_record("_http._tcp.local", instance_of(label), ttl)});
 }
 
 inline bool lists_instance(const mdnspp::testing::sent_packet &packet, std::string_view label)
@@ -103,8 +104,9 @@ inline void start_expiring(monitor_fixture &f, std::string_view label = "Alpha")
 
 inline bool asks_ptr(const mdnspp::testing::sent_packet &packet)
 {
-    auto query = decode_query(packet.data);
-    return std::ranges::any_of(query.questions, [](const sent_question &q) { return q.type == mdnspp::dns_type::ptr; });
+    auto query = mdnspp::test_support::decode_query(packet.data);
+    return std::ranges::any_of(query.questions, [](const mdnspp::test_support::sent_question &q)
+                               { return q.type == mdnspp::dns_type::ptr; });
 }
 
 inline std::vector<mdnspp::testing::sent_packet> ptr_queries(monitor_fixture &f)

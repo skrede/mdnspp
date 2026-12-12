@@ -4,6 +4,8 @@
 
 #include <cstddef>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 constexpr std::size_t bound = 4;

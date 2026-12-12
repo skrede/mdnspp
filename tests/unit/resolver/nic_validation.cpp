@@ -12,6 +12,8 @@
 #include <vector>
 #include <system_error>
 
+using namespace mdnspp;
+
 namespace {
 
 using dynamic_group = basic_dynamic_nic_group<inproc_test_policy>;

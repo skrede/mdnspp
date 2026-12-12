@@ -21,6 +21,9 @@
 #include <variant>
 #include <system_error>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 struct srv_ttl_listener

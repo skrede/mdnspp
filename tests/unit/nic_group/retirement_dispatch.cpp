@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <utility>
 
+using namespace mdnspp;
+
 namespace {
 
 thread_local bool on_executor_thread = false;

@@ -4,6 +4,8 @@
 #include <string>
 #include <variant>
 
+using namespace mdnspp::test_support;
+
 namespace {
 
 using mdnspp::cache_entry;

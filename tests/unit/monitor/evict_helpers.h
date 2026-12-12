@@ -16,7 +16,6 @@
 namespace {
 
 using std::chrono::seconds;
-using namespace mdnspp::test_support;
 
 constexpr const char *type = "_http._tcp.local";
 constexpr const char *instance = "Held._http._tcp.local";
@@ -67,14 +66,17 @@ inline mdnspp::cache_options above_total()
 inline void establish(monitor_fixture &f)
 {
     f.watch_and_start({type});
-    f.inject(response_packet({ptr_record(type, instance, 100), srv_record(instance, host, 8080, 4500),
-                              txt_record(instance, {}, 4500), a_record(host, "192.0.2.10", 4500)}));
+    f.inject(mdnspp::test_support::response_packet({mdnspp::test_support::ptr_record(type, instance, 100),
+                                                    mdnspp::test_support::srv_record(instance, host, 8080, 4500),
+                                                    mdnspp::test_support::txt_record(instance, {}, 4500),
+                                                    mdnspp::test_support::a_record(host, "192.0.2.10", 4500)}));
     REQUIRE(f.mon.services().size() == 1);
 }
 
 inline void evict_the_ptr_with(monitor_fixture &f, uint32_t second_a_ttl)
 {
-    f.inject(response_packet({a_record(host, "192.0.2.11", second_a_ttl, false)}));
+    f.inject(mdnspp::test_support::response_packet(
+        {mdnspp::test_support::a_record(host, "192.0.2.11", second_a_ttl, false)}));
 }
 
 }

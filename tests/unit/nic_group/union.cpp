@@ -11,6 +11,9 @@
 #include <utility>
 #include <algorithm>
 
+using namespace mdnspp;
+using namespace std::chrono_literals;
+
 namespace {
 
 using address_list = std::vector<std::string>;

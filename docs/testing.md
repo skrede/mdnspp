@@ -686,7 +686,7 @@ with every ctest run that builds the tests; `ctest -L package` runs it alone.
 **Location:** `cmake/checks/`, registered by `tests/unit/conventions_tests.cmake`
 **Label:** `conventions` (`ctest -L conventions`)
 
-Four ctest tests run CMake scripts (`cmake -P`) over the tracked source tree and behave the same on Linux, macOS and
+Five ctest tests run CMake scripts (`cmake -P`) over the tracked source tree and behave the same on Linux, macOS and
 Windows. They only read the tree, so they give the same verdict serially and under `ctest -j`.
 
 | Test | Fails on |
@@ -694,12 +694,15 @@ Windows. They only read the tree, so they give the same verdict serially and und
 | `conventions_planning_ids` | a planning identifier, planning-tool marker or planning-directory path in a tracked file |
 | `conventions_nodiscard` | the `nodiscard` attribute in a `.h`, `.hpp`, `.cpp` or `.cc` file under `lib`, `tests` or `examples` |
 | `conventions_using_namespace` | a using-directive in a tracked `.h` file, at any scope |
+| `conventions_include_order` | an include block in a `.h`, `.hpp`, `.cpp` or `.cc` file under `lib`, `tests` or `examples` that breaks the include order of the coding conventions |
 | `conventions_self_test` | a guard that does not fail on its generated fixture |
 
 The self-test writes one fixture tree per guard under the build directory, each with exactly one violation, and
 requires the guard to exit with an error that names the violating `path:line`. A guard that stops matching is therefore
 reported on every run. The only planning-directory lines the identifier guard admits are the ignore-file entry and the
-workflow `paths-ignore` entries.
+workflow `paths-ignore` entries. The include-order guard checks the leading include block of each file, which ends at
+the first line that is not an include, a blank line, a comment or a preprocessor directive; comments and conditional
+sections inside the block split it into separately checked runs.
 
 ## Fuzz tests
 

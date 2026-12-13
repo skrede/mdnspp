@@ -33,3 +33,6 @@ self_test_expect(using_namespace lib/bad.h 2)
 string(CONCAT requirement "PKG" "-01")
 self_test_fixture(planning_ids docs/bad.md "first line\nsecond line\nsee ${requirement} for the rationale\n")
 self_test_expect(planning_ids docs/bad.md 3)
+
+self_test_fixture(include_order examples/bad.cpp "#include \"mdnspp/aa.h\"\n\n#include \"mdnspp/b.h\"\n")
+self_test_expect(include_order examples/bad.cpp 3)

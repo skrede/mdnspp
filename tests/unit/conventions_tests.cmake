@@ -1,6 +1,6 @@
 set(conventions_checks ${mdnspp_SOURCE_DIR}/cmake/checks)
 
-foreach (guard planning_ids nodiscard using_namespace)
+foreach (guard planning_ids nodiscard using_namespace include_order)
     add_test(NAME conventions_${guard}
         COMMAND ${CMAKE_COMMAND} -DROOT=${mdnspp_SOURCE_DIR} -P ${conventions_checks}/${guard}.cmake
     )

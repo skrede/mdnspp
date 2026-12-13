@@ -231,8 +231,10 @@ orders the members within the leading private data block, subject to the initial
 - The conventions guards are CMake scripts under `cmake/checks/`, registered as ctest tests with the label
   `conventions` and run by every ctest invocation (`ctest -L conventions` runs them alone). They fail on a planning
   identifier or a planning-tool marker in any tracked file, on the `nodiscard` attribute in `lib`, `tests` or
-  `examples`, and on a using-directive in any tracked `.h`. A self-test generates one violation per guard and requires
-  each guard to fail on it. `.clang-tidy` disables `modernize-use-nodiscard` for the same reason as the attribute rule.
+  `examples`, on a using-directive in any tracked `.h`, and on an include block under `lib`, `tests` or `examples` that
+  breaks the include order above (the leading block of each file is checked, up to its first line of code). A self-test
+  generates one violation per guard and requires each guard to fail on it. `.clang-tidy` disables
+  `modernize-use-nodiscard` for the same reason as the attribute rule.
 
 ### Shape (readability guidelines, not rigid rules)
 

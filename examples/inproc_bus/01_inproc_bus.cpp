@@ -14,14 +14,13 @@
 
 #include <mdnspp/inproc/inproc_bus.h>
 #include <mdnspp/inproc/inproc_timer.h>
-#include <mdnspp/inproc/inproc_policy.h>
-#include <mdnspp/inproc/inproc_executor.h>
-
 #include <mdnspp/mdns_options.h>
 #include <mdnspp/service_info.h>
 #include <mdnspp/basic_querier.h>
+#include <mdnspp/inproc/inproc_policy.h>
 #include <mdnspp/query_options.h>
 #include <mdnspp/socket_options.h>
+#include <mdnspp/inproc/inproc_executor.h>
 #include <mdnspp/monitor_options.h>
 #include <mdnspp/service_options.h>
 #include <mdnspp/basic_service_server.h>

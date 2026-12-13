@@ -85,6 +85,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Source address association (section 15.2) | The source endpoint is the key; with the legacy port excluded it equals the source IP |
 | Implemented | State discard when the server stops answering queries | Sequences are held while the server answers queries (live, or announcing with `respond_while_announcing`); a rename, a re-probe and a stop discard every pending sequence and cancel its timer |
 | Implemented | `on_tc_continuation` and `on_query` | Both fire once per sequence in which a question matches a record of the service, `on_tc_continuation` first; a sequence of only enumeration or subtype questions is answered without either |
+| Implemented | TC bit on received responses (section 18.5) | A response with the TC bit set is processed like one without it |
 | Implemented | Querier-side TC splitting (section 7.2) | The service monitor splits every query whose known answers exceed `max_query_payload` (PTR queries, instance and refresh queries, follow-ups): each packet but the last of a chain sets TC; continuation packets carry no questions |
 | Implemented | Querier-side continuation timing (section 7.2) | A continuation follows its truncated packet after `tc_continuation_delay`, zero by default, which sends it back to back as the section 7.2 MUST (immediately) asks; a non-zero delay is a library choice, and independent question packets are never delayed |
 

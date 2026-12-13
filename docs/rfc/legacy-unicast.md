@@ -42,7 +42,7 @@ int main()
 
     // Control the TTL cap for legacy unicast responses via mdns_options
     mdnspp::mdns_options mdns_opts{
-        .legacy_unicast_ttl = std::chrono::seconds{10},  // RFC default
+        .legacy_unicast_ttl = std::chrono::seconds{10},  // RFC cap
     };
 
     mdnspp::service_server srv{ctx, std::move(info), std::move(opts), {}, mdns_opts};

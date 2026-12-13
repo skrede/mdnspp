@@ -52,7 +52,7 @@ exists for that name.
 | Implemented | Group members | A `nic_group` member sends no hostname NSEC unless its records hold both address families |
 | Implemented | Legacy unicast replies | Carry NSEC records like multicast replies |
 | Implemented | Authoritative scope | Only generated for names the server is authoritative for |
-| Implemented | Never suppressed (§6.1) | NSEC assertions are exempt from known-answer suppression |
+| Implemented | Never suppressed | NSEC assertions are exempt from known-answer suppression (library behavior) |
 | Not implemented | Querier-side NSEC consumption | Received NSEC records are not used to suppress querier retries |
 
 ## In-Depth
@@ -103,8 +103,8 @@ families. A standalone server keeps the NSEC for a missing family.
 
 ### Interaction with known-answer suppression
 
-NSEC assertions are never suppressed by known-answer suppression (RFC 6762
-§7.1 suppression applies to the positive answer records only). Conversely,
+NSEC assertions are never suppressed by known-answer suppression, which
+applies to the positive answer records only (library behavior). Conversely,
 mdnspp's queriers do not currently consume received NSEC records to suppress
 their own retries.
 

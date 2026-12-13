@@ -622,7 +622,9 @@ The core scenarios:
 | Duplicate answer suppression across queriers | `inproc_rfc/duplicate_answer.cpp` |
 | Observer captures all traffic — probes, announces, queries, responses | `inproc_bus/routing.cpp` |
 | TC bit multi-packet accumulation end-to-end, each source answered at its own deadline | `inproc_rfc/tc_accumulation.cpp`, `inproc_rfc/tc_timing.cpp` |
+| A response with the TC bit set is processed like one without it | `inproc_rfc/tc_response.cpp` |
 | Cache-flush propagation across monitors | `inproc_rfc/cache_flush.cpp` |
+| Default record TTLs on the wire and in the options | `inproc_rfc/default_ttls.cpp` |
 | Query backoff convergence — exponential backoff on repeated queries | `inproc_bus/routing_backoff.cpp` |
 | Multiple service types — type-specific monitors see only their type | `inproc_bus/routing.cpp` |
 | Goodbye with delayed expiry — `on_lost` does not fire before grace period | `inproc_bus/discovery.cpp` |

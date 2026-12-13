@@ -6,7 +6,7 @@ interval between the first two queries to be at least one second (MUST) and each
 further interval to grow by at least a factor of two (MUST); the library's default
 schedule is 1 s, then 2 s, 4 s, 8 s, and so on up to a 60-minute ceiling, which
 section 5.2 allows as a cap (MAY). Additionally, records of active interest close to
-expiry trigger TTL refresh queries once 80%, 85%, 90%, and 95% of their TTL has
+expiry trigger TTL refresh queries once 80%, 85%, 90%, and 95% of the record lifetime has
 elapsed, each offset by a small random jitter to desynchronize simultaneous
 queriers. Section 5.2 recommends that strategy and the 2% variation (lowercase
 "should plan", "should be added"); neither is a MUST.

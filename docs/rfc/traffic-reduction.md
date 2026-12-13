@@ -68,7 +68,10 @@ into a single aggregated response.
 
 Responses consisting solely of unique, probe-verified records (SRV, TXT,
 A/AAAA) are sent immediately, as section 6 permits. Unicast responses are
-also sent immediately without delay.
+also sent immediately without delay. Section 5.4 describes unicast replies as
+subject to the same randomized delays, except when defending a unique name
+against a probe; mdnspp departs from that text because a unicast reply goes to
+the one querier that asked for it.
 
 ### Duplicate question suppression (section 7.3)
 
@@ -94,7 +97,7 @@ suppression purposes.
 These mechanisms are always on per RFC 6762 and cannot be disabled. The
 delay range is configurable via `mdns_options::response_delay_min` and
 `mdns_options::response_delay_max` (defaults 20 ms and 120 ms, the
-RFC-mandated range); the same range is used for the QM query delay and the
+range RFC 6762 recommends); the same range is used for the QM query delay and the
 multicast response delay.
 
 ## See Also

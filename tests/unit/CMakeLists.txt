@@ -1,3 +1,9 @@
+# Test sources call std::min and std::max freely; the library headers stay macro-safe and the header compile tests
+# check them without this definition.
+if (WIN32)
+    add_compile_definitions(NOMINMAX)
+endif ()
+
 include("${CMAKE_CURRENT_LIST_DIR}/test_helpers.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/socket_tests.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/receive_tests.cmake")

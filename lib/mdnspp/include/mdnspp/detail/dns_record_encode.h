@@ -48,7 +48,7 @@ inline address_family address_record_family(dns_type rtype) noexcept
 inline ip_address decode_address_rdata(address_family family, std::span<const std::byte> rdata)
 {
     ip_address address{.family = family};
-    std::ranges::copy(rdata.first(std::min(rdata.size(), address_width(family))), address.bytes.begin());
+    std::ranges::copy(rdata.first((std::min)(rdata.size(), address_width(family))), address.bytes.begin());
     return address;
 }
 

@@ -45,7 +45,7 @@ inline bool invalid_backoff(const mdns_options &opts) noexcept
     const double multiplier = opts.backoff_multiplier;
     return !duration_in_range(opts.max_interval, milliseconds{1}, option_duration_limit)
         || !duration_in_range(opts.initial_interval, milliseconds{1}, opts.max_interval)
-        || !(multiplier >= 1.0 && multiplier <= std::numeric_limits<double>::max());
+        || !(multiplier >= 1.0 && multiplier <= (std::numeric_limits<double>::max)());
 }
 
 inline bool invalid_fraction(double fraction) noexcept

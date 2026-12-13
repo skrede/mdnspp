@@ -166,7 +166,7 @@ private:
         if(!due)
             return;
 
-        const auto wait = std::max(*due - now, typename time_point::duration{});
+        const auto wait = (std::max)(*due - now, typename time_point::duration{});
         m_ctx.delay_timer.expires_after(std::chrono::ceil<std::chrono::milliseconds>(wait));
         m_ctx.delay_timer.async_wait(
             [this](std::error_code ec)

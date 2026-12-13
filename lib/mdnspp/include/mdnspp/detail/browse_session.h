@@ -139,7 +139,7 @@ private:
             return;
         }
         auto wait = std::chrono::ceil<std::chrono::milliseconds>(*next - clock_type::now());
-        m_timer.expires_after(std::max(wait, std::chrono::milliseconds{0}));
+        m_timer.expires_after((std::max)(wait, std::chrono::milliseconds{0}));
         m_timer.async_wait([this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
         {
             if(ec || !guard.lock() || m_stopped.load(std::memory_order_acquire))

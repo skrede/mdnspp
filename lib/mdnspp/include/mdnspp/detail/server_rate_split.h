@@ -35,7 +35,7 @@ struct rate_split
         limited.merge(part);
         if(probe_defense)
             limited_probe.merge(part);
-        due = due ? std::min(*due, at) : at;
+        due = due ? (std::min)(*due, at) : at;
     }
 };
 

@@ -228,6 +228,11 @@ orders the members within the leading private data block, subject to the initial
   runs it over the compile-test translation units, which include the whole public header surface, and reports its
   findings without failing the build.
 - Stream output ends lines with `std::endl` (`.clang-tidy` disables `performance-avoid-endl` for this reason).
+- The conventions guards are CMake scripts under `cmake/checks/`, registered as ctest tests with the label
+  `conventions` and run by every ctest invocation (`ctest -L conventions` runs them alone). They fail on a planning
+  identifier or a planning-tool marker in any tracked file, on the `nodiscard` attribute in `lib`, `tests` or
+  `examples`, and on a using-directive in any tracked `.h`. A self-test generates one violation per guard and requires
+  each guard to fail on it. `.clang-tidy` disables `modernize-use-nodiscard` for the same reason as the attribute rule.
 
 ### Shape (readability guidelines, not rigid rules)
 

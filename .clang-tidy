@@ -10,6 +10,8 @@
 #       -Wsign-conversion, which are already enabled
 #   performance-avoid-endl                -- project convention mandates
 #       std::endl for stream output
+#   modernize-use-nodiscard               -- project convention forbids
+#       [[nodiscard]]; the conventions test guards the tree against it
 Checks: >
   -*,
   clang-analyzer-*,
@@ -21,6 +23,7 @@ Checks: >
   misc-definitions-in-headers,
   performance-*,
   -performance-avoid-endl,
+  -modernize-use-nodiscard,
   readability-identifier-naming
 
 WarningsAsErrors: ''

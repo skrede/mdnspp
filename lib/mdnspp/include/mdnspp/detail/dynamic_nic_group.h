@@ -34,6 +34,7 @@ public:
     basic_dynamic_nic_group &operator=(const basic_dynamic_nic_group &) = delete;
     basic_dynamic_nic_group(basic_dynamic_nic_group &&) = delete;
     basic_dynamic_nic_group &operator=(basic_dynamic_nic_group &&) = delete;
+    ~basic_dynamic_nic_group() = default;
 
     explicit basic_dynamic_nic_group(executor_type ex, basic_nic_group_options<P> opts = {})
         : m_executor(ex)

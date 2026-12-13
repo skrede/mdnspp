@@ -28,6 +28,8 @@ public:
 
     executor_claim(const executor_claim &) = delete;
     executor_claim &operator=(const executor_claim &) = delete;
+    executor_claim(executor_claim &&) = delete;
+    executor_claim &operator=(executor_claim &&) = delete;
 
 private:
     std::atomic<std::thread::id> &m_thread;
@@ -78,6 +80,8 @@ public:
 
     executor_claim(const executor_claim &) = delete;
     executor_claim &operator=(const executor_claim &) = delete;
+    executor_claim(executor_claim &&) = delete;
+    executor_claim &operator=(executor_claim &&) = delete;
 };
 
 class executor_owner

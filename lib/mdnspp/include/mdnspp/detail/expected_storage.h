@@ -3,7 +3,6 @@
 
 #include "mdnspp/detail/bad_expected_access.h"
 
-#include <memory>
 #include <cstddef>
 #include <utility>
 #include <variant>
@@ -27,13 +26,13 @@ public:
     constexpr bool has_value() const noexcept { return m_storage.index() == 0; }
     constexpr explicit operator bool() const noexcept { return has_value(); }
 
-    constexpr const T *operator->() const noexcept { return std::addressof(std::get<0>(m_storage)); }
-    constexpr T *operator->() noexcept { return std::addressof(std::get<0>(m_storage)); }
+    constexpr const T *operator->() const noexcept { return std::get_if<0>(&m_storage); }
+    constexpr T *operator->() noexcept { return std::get_if<0>(&m_storage); }
 
-    constexpr const T &operator*() const & noexcept { return std::get<0>(m_storage); }
-    constexpr T &operator*() & noexcept { return std::get<0>(m_storage); }
-    constexpr const T &&operator*() const && noexcept { return std::get<0>(std::move(m_storage)); }
-    constexpr T &&operator*() && noexcept { return std::get<0>(std::move(m_storage)); }
+    constexpr const T &operator*() const & noexcept { return *std::get_if<0>(&m_storage); }
+    constexpr T &operator*() & noexcept { return *std::get_if<0>(&m_storage); }
+    constexpr const T &&operator*() const && noexcept { return std::move(*std::get_if<0>(&m_storage)); }
+    constexpr T &&operator*() && noexcept { return std::move(*std::get_if<0>(&m_storage)); }
 
     constexpr const T &value() const &
     {
@@ -59,10 +58,10 @@ public:
         return std::get<0>(std::move(m_storage));
     }
 
-    constexpr const E &error() const & noexcept { return std::get<1>(m_storage); }
-    constexpr E &error() & noexcept { return std::get<1>(m_storage); }
-    constexpr const E &&error() const && noexcept { return std::get<1>(std::move(m_storage)); }
-    constexpr E &&error() && noexcept { return std::get<1>(std::move(m_storage)); }
+    constexpr const E &error() const & noexcept { return *std::get_if<1>(&m_storage); }
+    constexpr E &error() & noexcept { return *std::get_if<1>(&m_storage); }
+    constexpr const E &&error() const && noexcept { return std::move(*std::get_if<1>(&m_storage)); }
+    constexpr E &&error() && noexcept { return std::move(*std::get_if<1>(&m_storage)); }
 
     template <typename U = std::remove_cv_t<T>>
     constexpr T value_or(U &&fallback) const &
@@ -104,6 +103,7 @@ protected:
     constexpr expected_storage(expected_storage &&) = default;
     constexpr expected_storage &operator=(const expected_storage &) = default;
     constexpr expected_storage &operator=(expected_storage &&) = default;
+    ~expected_storage() = default;
 
     constexpr storage_t &storage() noexcept { return m_storage; }
     constexpr const storage_t &storage() const noexcept { return m_storage; }

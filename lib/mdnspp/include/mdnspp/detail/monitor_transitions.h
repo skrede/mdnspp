@@ -13,15 +13,10 @@
 
 namespace mdnspp::detail {
 
-inline bool complete(const derived_instance &derived)
-{
-    return derived.service && has_address(*derived.service);
-}
-
 inline void publish_if_resolved(monitor_published &published, const dns_name &instance, const dns_name &type,
                                 const derived_instance &derived, std::vector<monitor_event> &events)
 {
-    if(!complete(derived))
+    if(!derived.service || !has_address(*derived.service))
         return;
     published.publish(instance, published_instance{type, *derived.service, true, derived.service->hostname});
     queue_found(events, *derived.service);
@@ -57,7 +52,7 @@ inline void update_published(monitor_published &published, const dns_name &insta
                              const derived_instance &derived, std::vector<monitor_event> &events)
 {
     const auto *entry = published.find(instance);
-    if(!complete(derived))
+    if(!derived.service || !has_address(*derived.service))
         hide_instance(published, instance, derived, events);
     else
     {

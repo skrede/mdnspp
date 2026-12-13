@@ -31,6 +31,7 @@ public:
 
     constexpr expected(const expected &) = default;
     constexpr expected(expected &&) = default;
+    ~expected() = default;
 
     template <typename U, typename G>
         requires(std::is_void_v<U> && std::is_constructible_v<E, const G &> &&

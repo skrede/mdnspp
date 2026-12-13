@@ -84,6 +84,8 @@ public:
 
     key_ring(const key_ring &) = delete;
     key_ring &operator=(const key_ring &) = delete;
+    key_ring(key_ring &&) = delete;
+    key_ring &operator=(key_ring &&) = delete;
 
     ~key_ring()
     {

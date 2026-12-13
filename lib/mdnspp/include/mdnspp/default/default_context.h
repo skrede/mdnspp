@@ -58,6 +58,7 @@ public:
     default_context &operator=(const default_context &) = delete;
     default_context(default_context &&) = delete;
     default_context &operator=(default_context &&) = delete;
+    ~default_context() = default;
 
     void run(std::error_code &ec)
     {

@@ -37,6 +37,9 @@ public:
 
     encrypted_receiver(const encrypted_receiver &) = delete;
     encrypted_receiver &operator=(const encrypted_receiver &) = delete;
+    encrypted_receiver(encrypted_receiver &&) = delete;
+    encrypted_receiver &operator=(encrypted_receiver &&) = delete;
+    ~encrypted_receiver() = default;
 
     void arm(receive_handler handler)
     {

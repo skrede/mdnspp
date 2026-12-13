@@ -44,6 +44,11 @@ public:
     {
     }
 
+    nic_family_union(const nic_family_union &) = delete;
+    nic_family_union &operator=(const nic_family_union &) = delete;
+    nic_family_union(nic_family_union &&) = delete;
+    nic_family_union &operator=(nic_family_union &&) = delete;
+
     ~nic_family_union()
     {
         *m_alive = false;
@@ -75,7 +80,8 @@ public:
         if(after)
             return forward(before, *after);
         m_services.erase(it);
-        m_lost_cb(*before, reason);
+        if(before)
+            m_lost_cb(*before, reason);
     }
 
 private:
@@ -95,7 +101,8 @@ private:
         family_views &views = m_services[svc.instance_name.comparison_key()];
         const std::optional<resolved_service> before = united(views);
         views[family_slot(family)] = std::move(view);
-        forward(before, *united(views));
+        if(const std::optional<resolved_service> after = united(views))
+            forward(before, *after);
     }
 
     std::optional<resolved_service> family_state(address_family family, const resolved_service &svc)

@@ -44,6 +44,9 @@ public:
 
     query_deadline(const query_deadline &) = delete;
     query_deadline &operator=(const query_deadline &) = delete;
+    query_deadline(query_deadline &&) = delete;
+    query_deadline &operator=(query_deadline &&) = delete;
+    ~query_deadline() = default;
 
     const timer_type &timer() const noexcept { return m_timer; }
     timer_type &timer() noexcept { return m_timer; }

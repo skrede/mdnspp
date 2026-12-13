@@ -51,6 +51,9 @@ public:
 
     querier_sender(const querier_sender &) = delete;
     querier_sender &operator=(const querier_sender &) = delete;
+    querier_sender(querier_sender &&) = delete;
+    querier_sender &operator=(querier_sender &&) = delete;
+    ~querier_sender() = default;
 
     const timer_type &timer() const noexcept { return m_timer; }
     timer_type &timer() noexcept { return m_timer; }

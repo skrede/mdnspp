@@ -1,7 +1,7 @@
 ---
-# Deliberate project configuration. Advisory in CI (no WarningsAsErrors yet);
-# the goal is full clang-analyzer/bugprone/concurrency coverage plus
-# mechanical enforcement of the project naming conventions.
+# Deliberate project configuration. Every warning is an error; the goal is
+# full clang-analyzer/bugprone/concurrency coverage plus mechanical
+# enforcement of the project naming conventions.
 #
 # Deliberately disabled:
 #   bugprone-easily-swappable-parameters  -- noisy; adjacent same-type
@@ -12,6 +12,10 @@
 #       std::endl for stream output
 #   modernize-use-nodiscard               -- project convention forbids
 #       [[nodiscard]]; the conventions test guards the tree against it
+#   bugprone-signed-bitwise               -- the findings are integer
+#       promotions of unsigned byte operands, which the wire code relies on
+#   performance-enum-size                 -- the project uses the default
+#       underlying type unless the wire format fixes one
 Checks: >
   -*,
   clang-analyzer-*,
@@ -24,9 +28,11 @@ Checks: >
   performance-*,
   -performance-avoid-endl,
   -modernize-use-nodiscard,
+  -bugprone-signed-bitwise,
+  -performance-enum-size,
   readability-identifier-naming
 
-WarningsAsErrors: ''
+WarningsAsErrors: '*'
 
 HeaderFilterRegex: 'lib/mdnspp[^/]*/include/mdnspp/'
 

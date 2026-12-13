@@ -69,7 +69,10 @@ public:
             auto heaviest = largest_origin(m_held, origin);
             if(heaviest == origin)
                 return false;
-            on_shed(*take([&](const std::string &held) { return held == heaviest; }, std::ranges::greater{}));
+            auto shed = take([&](const std::string &held) { return held == heaviest; }, std::ranges::greater{});
+            if(!shed)
+                return false;
+            on_shed(*shed);
         }
         m_kept.emplace(kept_question{instance, question, origin}, m_next++);
         ++m_held[origin];

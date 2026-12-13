@@ -47,6 +47,8 @@ public:
 
     scoped_flag(const scoped_flag &) = delete;
     scoped_flag &operator=(const scoped_flag &) = delete;
+    scoped_flag(scoped_flag &&) = delete;
+    scoped_flag &operator=(scoped_flag &&) = delete;
 
     ~scoped_flag() { m_flag = false; }
 

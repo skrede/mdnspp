@@ -59,6 +59,7 @@ public:
 
     constexpr unexpected &operator=(const unexpected &) = default;
     constexpr unexpected &operator=(unexpected &&) = default;
+    ~unexpected() = default;
 
     constexpr const E &error() const & noexcept { return m_error; }
     constexpr E &error() & noexcept { return m_error; }

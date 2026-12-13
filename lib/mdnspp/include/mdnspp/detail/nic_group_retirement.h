@@ -45,6 +45,11 @@ public:
     {
     }
 
+    retired_servers(const retired_servers &) = delete;
+    retired_servers &operator=(const retired_servers &) = delete;
+    retired_servers(retired_servers &&) = delete;
+    retired_servers &operator=(retired_servers &&) = delete;
+
     ~retired_servers()
     {
         m_alive.reset();

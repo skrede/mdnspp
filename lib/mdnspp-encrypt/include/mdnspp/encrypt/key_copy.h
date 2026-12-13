@@ -24,7 +24,13 @@ struct key_copy
     {
     }
 
+    key_copy(key_copy &&other)
+        : bytes(other.bytes)
+    {
+    }
+
     key_copy &operator=(const key_copy &) = delete;
+    key_copy &operator=(key_copy &&) = delete;
 
     ~key_copy()
     {

@@ -15,7 +15,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
-#include <optional>
 #include <algorithm>
 #include <unordered_map>
 
@@ -84,7 +83,7 @@ public:
     // The monitor wakes at least once a second to sweep expired records, even when a query or refresh is due later.
     time_point next_wakeup(monitor_mode mode, time_point now) const
     {
-        std::optional<time_point> next;
+        time_point next = now + std::chrono::seconds{1};
         if(mode == monitor_mode::discover)
         {
             for(const auto &[svc_type, ws] : m_watches)
@@ -98,8 +97,7 @@ public:
                     keep_earliest(next, sched.fire_at[sched.next_idx]);
             }
         }
-        keep_earliest(next, now + std::chrono::seconds{1});
-        return *next;
+        return next;
     }
 
     std::vector<dns_name> take_due_watches(monitor_mode mode, time_point now, const mdns_options &opts)
@@ -160,9 +158,9 @@ private:
     std::unordered_map<dns_name, watched_type_state> m_watches;
     std::unordered_map<record_name_type, ttl_refresh_schedule<Clock>, record_name_type_hash> m_refresh_schedules;
 
-    static void keep_earliest(std::optional<time_point> &next, time_point candidate)
+    static void keep_earliest(time_point &next, time_point candidate)
     {
-        if(!next || candidate < *next)
+        if(candidate < next)
             next = candidate;
     }
 };

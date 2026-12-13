@@ -61,6 +61,7 @@ public:
     inproc_bus &operator=(const inproc_bus &) = delete;
     inproc_bus(inproc_bus &&) = delete;
     inproc_bus &operator=(inproc_bus &&) = delete;
+    ~inproc_bus() = default;
 
     endpoint register_socket(inproc_receiver &receiver, const inproc_socket_options &opts)
     {

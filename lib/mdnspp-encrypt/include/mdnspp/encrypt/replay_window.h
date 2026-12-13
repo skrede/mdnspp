@@ -47,6 +47,9 @@ public:
 
     replay_window(const replay_window &) = delete;
     replay_window &operator=(const replay_window &) = delete;
+    replay_window(replay_window &&) = delete;
+    replay_window &operator=(replay_window &&) = delete;
+    ~replay_window() = default;
 
     // Only for authenticated packets: a forged sequence number would advance the window.
     std::optional<encrypt_error> check_and_record(uint32_t sender_id, uint64_t session_id, uint64_t sequence);

@@ -31,6 +31,10 @@ struct scoped_test_clock
     scoped_test_clock(const scoped_test_clock &) = delete;
 
     scoped_test_clock &operator=(const scoped_test_clock &) = delete;
+
+    scoped_test_clock(scoped_test_clock &&) = delete;
+
+    scoped_test_clock &operator=(scoped_test_clock &&) = delete;
 };
 
 }

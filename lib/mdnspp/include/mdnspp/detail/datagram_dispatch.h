@@ -43,6 +43,8 @@ class datagram_dispatcher
 
         depth_guard(const depth_guard &) = delete;
         depth_guard &operator=(const depth_guard &) = delete;
+        depth_guard(depth_guard &&) = delete;
+        depth_guard &operator=(depth_guard &&) = delete;
 
     private:
         uint32_t &m_depth;

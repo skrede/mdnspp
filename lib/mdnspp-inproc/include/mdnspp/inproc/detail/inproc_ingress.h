@@ -27,6 +27,7 @@ public:
     inproc_ingress &operator=(const inproc_ingress &) = delete;
     inproc_ingress(inproc_ingress &&) = delete;
     inproc_ingress &operator=(inproc_ingress &&) = delete;
+    ~inproc_ingress() = default;
 
     void push(move_only_function<void()> fn)
     {

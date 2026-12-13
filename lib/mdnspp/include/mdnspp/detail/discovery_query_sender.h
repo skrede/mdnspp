@@ -53,6 +53,9 @@ public:
 
     discovery_query_sender(const discovery_query_sender &) = delete;
     discovery_query_sender &operator=(const discovery_query_sender &) = delete;
+    discovery_query_sender(discovery_query_sender &&) = delete;
+    discovery_query_sender &operator=(discovery_query_sender &&) = delete;
+    ~discovery_query_sender() = default;
 
     const timer_type &timer() const noexcept { return m_timer; }
     timer_type &timer() noexcept { return m_timer; }

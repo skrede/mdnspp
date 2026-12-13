@@ -71,6 +71,9 @@ public:
 
     encrypted_socket(const encrypted_socket &) = delete;
     encrypted_socket &operator=(const encrypted_socket &) = delete;
+    encrypted_socket(encrypted_socket &&) = delete;
+    encrypted_socket &operator=(encrypted_socket &&) = delete;
+    ~encrypted_socket() = default;
 
     void close()
     {

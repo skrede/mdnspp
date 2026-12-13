@@ -140,7 +140,7 @@ private:
     detail::nic_group_faults<P, Peers...> m_faults;
     detail::nic_group_seed<P, Peers...> m_seed;
 
-    void watch_nic_changes(std::weak_ptr<bool> weak)
+    void watch_nic_changes(const std::weak_ptr<bool> &weak)
     {
         m_monitor.on_added([this, weak](const network_interface &nic)
         {

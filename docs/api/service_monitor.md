@@ -40,7 +40,7 @@ using timer_type    = typename P::timer_type;
 ```cpp
 explicit basic_service_monitor(executor_type ex,
                                monitor_options opts = {},
-                               policy_socket_options_t<P> sock_opts = {},
+                               const policy_socket_options_t<P> &sock_opts = {},
                                mdns_options mdns_opts = {},
                                cache_options copts = {});
 ```
@@ -56,7 +56,7 @@ Options are invalid when `copts.goodbye_grace` is not positive, when `copts.max_
 ```cpp
 basic_service_monitor(executor_type ex,
                       monitor_options opts,
-                      policy_socket_options_t<P> sock_opts,
+                      const policy_socket_options_t<P> &sock_opts,
                       mdns_options mdns_opts,
                       cache_options copts,
                       std::error_code &ec);

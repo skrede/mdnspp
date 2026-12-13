@@ -205,15 +205,23 @@ jobs:
 
   clang-tidy:
     runs-on: ubuntu-24.04
-    continue-on-error: true
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install clang-tidy
+      # The LLVM apt key is accepted only as the single key with the fingerprint published on https://apt.llvm.org.
+      - name: Install clang-tidy 23
         run: |
+          wanted=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+          curl -fsSL -o llvm-snapshot.gpg.key https://apt.llvm.org/llvm-snapshot.gpg.key
+          [ "$(gpg --show-keys --with-colons llvm-snapshot.gpg.key | awk -F: '$1=="pub"{n++} END{print n}')" = 1 ]
+          [ "$(gpg --show-keys --with-colons llvm-snapshot.gpg.key | awk -F: '$1=="fpr"{print $10; exit}')" = "$wanted" ]
+          sudo install -d -m 0755 /etc/apt/keyrings
+          sudo install -m 0644 llvm-snapshot.gpg.key /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm-23.list
           sudo apt-get update
-          sudo apt-get install -y clang-18 clang-tidy-18
+          sudo apt-get install -y clang-23 clang-tidy-23
 
       - name: Cache FetchContent sources
         uses: actions/cache@v4
@@ -223,8 +231,8 @@ jobs:
 
       - name: Configure
         env:
-          CC: clang-18
-          CXX: clang++-18
+          CC: clang-23
+          CXX: clang++-23
         run: |
           cmake . -B build -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
@@ -234,12 +242,16 @@ jobs:
             -DMDNSPP_ENABLE_ENCRYPT=ON \
             -DMDNSPP_CMAKE_FETCH_DEPS=ON
 
-      # Advisory for now: the codebase has not been tidied yet. The compile
-      # test TUs include the full public header surface; HeaderFilterRegex in
-      # .clang-tidy restricts diagnostics to lib/ headers.
+      # The compile test TUs include the full public header surface; HeaderFilterRegex in .clang-tidy restricts
+      # diagnostics to the library headers, and WarningsAsErrors there makes any finding fail the job. The report is
+      # written first and the exit status is kept, so the step fails exactly when run-clang-tidy does.
       - name: Run clang-tidy
         run: |
-          run-clang-tidy-18 -p build -quiet 'tests/compile/.*\.cpp$' 2>/dev/null | tee clang-tidy-report.txt
+          status=0
+          run-clang-tidy-23 -clang-tidy-binary clang-tidy-23 -p build -quiet 'tests/compile/.*\.cpp$' \
+            > clang-tidy-report.txt 2>&1 || status=$?
+          cat clang-tidy-report.txt
+          exit "$status"
 
       - name: Upload report
         if: always()

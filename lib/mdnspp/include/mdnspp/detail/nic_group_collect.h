@@ -61,7 +61,7 @@ std::vector<resolved_service> collect_services(const Slots &slots, dedup_mode mo
             // (RFC 6762 section 16).
             std::string key = svc.instance_name.comparison_key();
             if(mode == dedup_mode::per_interface)
-                key = std::to_string(nic.index) + '/' + key;
+                key.insert(0, std::to_string(nic.index) + '/');
             svc.source_interface = nic;
             services.add(key, std::move(svc));
         }

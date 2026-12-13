@@ -137,6 +137,7 @@ public:
 
     friend bool operator==(const move_only_function &fn, std::nullptr_t) noexcept { return !fn; }
 
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): the signature mirrors std::move_only_function
     R operator()(Args... args) { return m_ops->invoke(m_buffer, std::forward<Args>(args)...); }
 
     void swap(move_only_function &other) noexcept

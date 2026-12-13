@@ -50,9 +50,9 @@ public:
     }
 
     explicit basic_observer(executor_type ex, observer_options opts = {},
-                            policy_socket_options_t<P> sock_opts = {},
+                            const policy_socket_options_t<P> &sock_opts = {},
                             mdns_options mdns_opts = {})
-        : base(ex, std::move(sock_opts), std::move(mdns_opts))
+        : base(ex, sock_opts, std::move(mdns_opts))
         , m_record_cb(std::move(opts.on_record))
         , m_completion_cb()
     {
@@ -61,9 +61,9 @@ public:
     }
 
     basic_observer(executor_type ex, observer_options opts,
-                   policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
+                   const policy_socket_options_t<P> &sock_opts, mdns_options mdns_opts,
                    std::error_code &ec)
-        : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
+        : base(ex, sock_opts, std::move(mdns_opts), ec)
         , m_record_cb(std::move(opts.on_record))
         , m_completion_cb()
     {
@@ -126,7 +126,7 @@ private:
         detail::walk_dns_frame(
             std::span<const std::byte>(data.data(), data.size()),
             sender,
-            [this, sender](mdns_record_variant rec)
+            [this, sender](const mdns_record_variant &rec)
             {
                 if(!this->m_stopped.load(std::memory_order_acquire) && m_record_cb)
                     m_record_cb(sender, rec);

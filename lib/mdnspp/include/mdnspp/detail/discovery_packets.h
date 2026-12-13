@@ -92,7 +92,7 @@ inline bool append_admitted(const endpoint &sender, std::vector<mdns_record_vari
 
 inline bool collect_discovered(const endpoint &sender, std::span<const std::byte> data, const dns_name &type,
                                record_callback &on_record, std::vector<mdns_record_variant> &results,
-                               origin_quota &quota, std::weak_ptr<bool> alive)
+                               origin_quota &quota, const std::weak_ptr<bool> &alive)
 {
     if(!is_response_packet(data))
         return false;
@@ -103,7 +103,7 @@ inline bool collect_discovered(const endpoint &sender, std::span<const std::byte
 template <typename Session>
 bool collect_browsed(const endpoint &sender, std::span<const std::byte> data, Session &session,
                      record_callback &on_record, std::vector<mdns_record_variant> &results,
-                     std::weak_ptr<bool> alive)
+                     const std::weak_ptr<bool> &alive)
 {
     if(!is_response_packet(data))
         return false;
@@ -119,7 +119,7 @@ inline bool collect_enumerated(const endpoint &sender, std::span<const std::byte
     if(!is_response_packet(data))
         return false;
     bool found = false;
-    walk_dns_frame(data, sender, [&types, &found, &sender](mdns_record_variant rec)
+    walk_dns_frame(data, sender, [&types, &found, &sender](const mdns_record_variant &rec)
     {
         if(types.add(rec, sender.address))
             found = true;

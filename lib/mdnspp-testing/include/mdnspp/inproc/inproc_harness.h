@@ -48,39 +48,39 @@ struct inproc_harness
 
     basic_service_server<inproc_test_policy> make_server(service_info info,
                                                        service_options opts = {},
-                                                       inproc_socket_options sock_opts = {},
+                                                       const inproc_socket_options &sock_opts = {},
                                                        mdns_options mdns_opts = {})
     {
         return basic_service_server<inproc_test_policy>{
             executor, std::move(info), std::move(opts),
-            std::move(sock_opts), std::move(mdns_opts)};
+            sock_opts, std::move(mdns_opts)};
     }
 
     basic_service_monitor<inproc_test_policy, testing::test_clock>
     make_monitor(monitor_options opts = {},
-                 inproc_socket_options sock_opts = {},
+                 const inproc_socket_options &sock_opts = {},
                  mdns_options mdns_opts = {},
                  cache_options copts = {})
     {
         return basic_service_monitor<inproc_test_policy, testing::test_clock>{
-            executor, std::move(opts), std::move(sock_opts),
+            executor, std::move(opts), sock_opts,
             std::move(mdns_opts), std::move(copts)};
     }
 
     basic_querier<inproc_test_policy> make_querier(query_options opts = {},
-                                                 inproc_socket_options sock_opts = {},
+                                                 const inproc_socket_options &sock_opts = {},
                                                  mdns_options mdns_opts = {})
     {
         return basic_querier<inproc_test_policy>{
-            executor, std::move(opts), std::move(sock_opts), std::move(mdns_opts)};
+            executor, std::move(opts), sock_opts, std::move(mdns_opts)};
     }
 
     basic_observer<inproc_test_policy> make_observer(observer_options opts = {},
-                                                   inproc_socket_options sock_opts = {},
+                                                   const inproc_socket_options &sock_opts = {},
                                                    mdns_options mdns_opts = {})
     {
         return basic_observer<inproc_test_policy>{
-            executor, std::move(opts), std::move(sock_opts), std::move(mdns_opts)};
+            executor, std::move(opts), sock_opts, std::move(mdns_opts)};
     }
 
     // The maximum initial delay fires the first probe whatever the random draw; probe_count probe intervals then

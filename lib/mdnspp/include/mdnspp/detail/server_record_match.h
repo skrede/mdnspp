@@ -81,17 +81,17 @@ inline bool record_matches_ours(const mdns_record_variant &rec, const service_in
 {
     return std::visit([&](const auto &r) -> bool
     {
-        using T = std::decay_t<decltype(r)>;
-        if constexpr(std::is_same_v<T, record_ptr>)
+        using record_type = std::decay_t<decltype(r)>;
+        if constexpr(std::is_same_v<record_type, record_ptr>)
             return ptr_matches_ours(r, info) || enumeration_matches_ours(r, info)
                 || !subtype_matching_ours(r, info).empty();
-        else if constexpr(std::is_same_v<T, record_srv>)
+        else if constexpr(std::is_same_v<record_type, record_srv>)
             return srv_matches_ours(r, info);
-        else if constexpr(std::is_same_v<T, record_txt>)
+        else if constexpr(std::is_same_v<record_type, record_txt>)
             return txt_matches_ours(r, info);
-        else if constexpr(std::is_same_v<T, record_a>)
+        else if constexpr(std::is_same_v<record_type, record_a>)
             return a_matches_ours(r, info);
-        else if constexpr(std::is_same_v<T, record_aaaa>)
+        else if constexpr(std::is_same_v<record_type, record_aaaa>)
             return aaaa_matches_ours(r, info);
         else
             return false;
@@ -104,16 +104,12 @@ inline bool record_conflicts_ours(const mdns_record_variant &rec, const service_
 {
     return std::visit([&](const auto &r) -> bool
     {
-        using T = std::decay_t<decltype(r)>;
-        if constexpr(std::is_same_v<T, record_ptr>)
-        {
-            return false;
-        }
-        else if constexpr(std::is_same_v<T, record_srv> || std::is_same_v<T, record_txt>)
+        using record_type = std::decay_t<decltype(r)>;
+        if constexpr(std::is_same_v<record_type, record_srv> || std::is_same_v<record_type, record_txt>)
         {
             return r.name == info.service_name && !record_matches_ours(rec, info);
         }
-        else if constexpr(std::is_same_v<T, record_a> || std::is_same_v<T, record_aaaa>)
+        else if constexpr(std::is_same_v<record_type, record_a> || std::is_same_v<record_type, record_aaaa>)
         {
             return owns_host(info) && r.name == info.hostname && !record_matches_ours(rec, info);
         }

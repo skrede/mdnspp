@@ -47,7 +47,7 @@ using error_handler      = mdnspp::error_handler;               // void(std::err
 ```cpp
 explicit basic_observer(executor_type ex,
                         observer_options opts = {},
-                        policy_socket_options_t<P> sock_opts = {},
+                        const policy_socket_options_t<P> &sock_opts = {},
                         mdns_options mdns_opts = {});
 ```
 
@@ -58,7 +58,7 @@ Constructs the observer from an executor (or context), optional [`observer_optio
 ```cpp
 basic_observer(executor_type ex,
                observer_options opts,
-               policy_socket_options_t<P> sock_opts,
+               const policy_socket_options_t<P> &sock_opts,
                mdns_options mdns_opts,
                std::error_code &ec);
 ```

@@ -48,21 +48,21 @@ public:
 
     explicit basic_service_monitor(executor_type ex,
                                    monitor_options opts = {},
-                                   policy_socket_options_t<P> sock_opts = {},
+                                   const policy_socket_options_t<P> &sock_opts = {},
                                    mdns_options mdns_opts = {},
                                    cache_options copts = {})
-        : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(copts))
+        : base(ex, std::move(opts), sock_opts, std::move(mdns_opts), std::move(copts))
     {
         this->m_relay->attach([this] { stop(); });
     }
 
     basic_service_monitor(executor_type ex,
                           monitor_options opts,
-                          policy_socket_options_t<P> sock_opts,
+                          const policy_socket_options_t<P> &sock_opts,
                           mdns_options mdns_opts,
                           cache_options copts,
                           std::error_code &ec)
-        : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(copts), ec)
+        : base(ex, std::move(opts), sock_opts, std::move(mdns_opts), std::move(copts), ec)
     {
         this->m_relay->attach([this] { stop(); });
     }

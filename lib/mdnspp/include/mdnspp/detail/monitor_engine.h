@@ -38,16 +38,16 @@ class monitor_engine : protected basic_mdns_peer_base<P>
     using base = basic_mdns_peer_base<P>;
 
 protected:
-    monitor_engine(typename base::executor_type ex, monitor_options opts, policy_socket_options_t<P> sock_opts,
+    monitor_engine(typename base::executor_type ex, monitor_options opts, const policy_socket_options_t<P> &sock_opts,
                    mdns_options mdns_opts, cache_options copts)
-        : monitor_engine(checked{}, ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts),
+        : monitor_engine(checked{}, ex, std::move(opts), sock_opts, std::move(mdns_opts),
                          std::move(copts), std::error_code{})
     {
     }
 
-    monitor_engine(typename base::executor_type ex, monitor_options opts, policy_socket_options_t<P> sock_opts,
+    monitor_engine(typename base::executor_type ex, monitor_options opts, const policy_socket_options_t<P> &sock_opts,
                    mdns_options mdns_opts, cache_options copts, std::error_code &ec)
-        : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
+        : base(ex, sock_opts, std::move(mdns_opts), ec)
         , m_opts(std::move(opts))
         , m_done_cb()
         , m_cache_ec()
@@ -136,9 +136,9 @@ private:
     };
 
     monitor_engine(checked, typename base::executor_type ex, monitor_options opts,
-                   policy_socket_options_t<P> sock_opts, mdns_options mdns_opts, cache_options copts,
+                   const policy_socket_options_t<P> &sock_opts, mdns_options mdns_opts, cache_options copts,
                    std::error_code ec)
-        : monitor_engine(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(copts), ec)
+        : monitor_engine(ex, std::move(opts), sock_opts, std::move(mdns_opts), std::move(copts), ec)
     {
         throw_on_error(ec);
     }

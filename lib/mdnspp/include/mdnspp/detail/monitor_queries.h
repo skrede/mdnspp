@@ -46,6 +46,7 @@ inline std::vector<mdns_record_variant> select_known_answers(const std::vector<c
         kept.erase(kept.begin() + static_cast<std::ptrdiff_t>(opts.max_known_answers), kept.end());
     }
     std::vector<mdns_record_variant> known_answers;
+    known_answers.reserve(kept.size());
     for(const cache_entry &e : kept)
         known_answers.push_back(e.record);
     return known_answers;

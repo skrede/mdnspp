@@ -61,6 +61,7 @@ public:
     std::vector<dns_name> instances() const
     {
         std::vector<dns_name> names;
+        names.reserve(m_entries.size());
         for(const auto &[instance, entry] : m_entries)
             names.push_back(instance);
         return names;

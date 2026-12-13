@@ -49,7 +49,7 @@ using error_handler      = mdnspp::error_handler;                // void(std::er
 ```cpp
 explicit basic_service_discovery(executor_type ex,
                                  query_options opts = {},
-                                 policy_socket_options_t<P> sock_opts = {},
+                                 const policy_socket_options_t<P> &sock_opts = {},
                                  mdns_options mdns_opts = {});
 ```
 
@@ -60,7 +60,7 @@ Constructs the service discovery from an executor, optional [`query_options`](qu
 ```cpp
 basic_service_discovery(executor_type ex,
                         query_options opts,
-                        policy_socket_options_t<P> sock_opts,
+                        const policy_socket_options_t<P> &sock_opts,
                         mdns_options mdns_opts,
                         std::error_code &ec);
 ```

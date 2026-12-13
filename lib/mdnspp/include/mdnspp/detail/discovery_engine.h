@@ -37,9 +37,9 @@ class discovery_engine : protected basic_mdns_peer_base<P>
     using base = basic_mdns_peer_base<P>;
 
 protected:
-    discovery_engine(typename base::executor_type ex, query_options opts, policy_socket_options_t<P> sock_opts,
+    discovery_engine(typename base::executor_type ex, query_options opts, const policy_socket_options_t<P> &sock_opts,
                      mdns_options mdns_opts)
-        : base(ex, std::move(sock_opts), std::move(mdns_opts))
+        : base(ex, sock_opts, std::move(mdns_opts))
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
         , m_error_cb(std::move(opts.on_error))
@@ -53,9 +53,9 @@ protected:
         throw_on_error(validate());
     }
 
-    discovery_engine(typename base::executor_type ex, query_options opts, policy_socket_options_t<P> sock_opts,
+    discovery_engine(typename base::executor_type ex, query_options opts, const policy_socket_options_t<P> &sock_opts,
                      mdns_options mdns_opts, std::error_code &ec)
-        : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
+        : base(ex, sock_opts, std::move(mdns_opts), ec)
         , m_silence_timeout(opts.silence_timeout)
         , m_max_duration(opts.max_duration)
         , m_error_cb(std::move(opts.on_error))

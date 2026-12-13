@@ -108,7 +108,9 @@ public:
         return monadic::transform_error(static_cast<const Self &&>(*this), std::forward<F>(f));
     }
 
-protected:
+private:
+    friend Derived;
+
     expected_monadic_ops() = default;
 };
 

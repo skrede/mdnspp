@@ -224,9 +224,12 @@ orders the members within the leading private data block, subject to the initial
   the existing tree has not been reformatted to it; a format run over existing code still reports hand-kept shapes
   (wrapped parameter lists, hand-aligned enumerator values and designated initializers, collapsed or expanded short
   functions). Do not reformat code a change does not otherwise touch.
-- `.clang-tidy` is the linter: clang-analyzer, bugprone, concurrency and performance checks plus the naming rules. CI
-  runs it over the compile-test translation units, which include the whole public header surface, and reports its
-  findings without failing the build.
+- `.clang-tidy` is the linter: clang-analyzer, bugprone, concurrency and performance checks plus the naming rules, and
+  it fails on any warning. Run it with clang-tidy 23 (CI installs 23.1.x; the tree was cleaned locally
+  with 23.1.4) over the compile-test translation units, which include the whole public header surface:
+  `run-clang-tidy -p <build dir> -quiet 'tests/compile/.*\.cpp$'`, with the build directory configured with
+  `CMAKE_EXPORT_COMPILE_COMMANDS=ON` inside the repository so the file applies. CI runs the same command and fails the
+  job on any finding. A suppression is `NOLINTNEXTLINE(<check>)` with its reason on the same line, above the code.
 - Stream output ends lines with `std::endl` (`.clang-tidy` disables `performance-avoid-endl` for this reason).
 - The conventions guards are CMake scripts under `cmake/checks/`, registered as ctest tests with the label
   `conventions` and run by every ctest invocation (`ctest -L conventions` runs them alone). They fail on a planning

@@ -24,7 +24,7 @@ struct key_copy
     {
     }
 
-    key_copy(key_copy &&other)
+    key_copy(key_copy &&other) noexcept
         : bytes(other.bytes)
     {
     }

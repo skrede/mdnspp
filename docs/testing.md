@@ -798,6 +798,13 @@ link. They verify:
 Compile tests run as part of the standard build and are included in `ctest`;
 the self-containment check has no `ctest` entry, the build is the check.
 
+The compile-test translation units are also the input of the `clang-tidy` job
+of the Linux workflow, which runs `run-clang-tidy-23` with the repository's
+`.clang-tidy` (every warning is an error) over them and fails the job on any
+finding. The job installs clang-tidy 23 from the LLVM apt repository after
+checking the repository key's fingerprint, and uploads the report whether or
+not the run passed.
+
 ## Network namespace tests (Linux)
 
 **Location:** `tests/unit/netns/` (targets `netns_*_test`, ctest label `netns`),

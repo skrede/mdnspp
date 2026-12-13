@@ -49,7 +49,7 @@ using error_handler      = mdnspp::error_handler;      // void(std::error_code, 
 ```cpp
 explicit basic_querier(executor_type ex,
                        query_options opts = {},
-                       policy_socket_options_t<P> sock_opts = {},
+                       const policy_socket_options_t<P> &sock_opts = {},
                        mdns_options mdns_opts = {});
 ```
 
@@ -60,7 +60,7 @@ Constructs the querier from an executor, optional [`query_options`](query_option
 ```cpp
 basic_querier(executor_type ex,
               query_options opts,
-              policy_socket_options_t<P> sock_opts,
+              const policy_socket_options_t<P> &sock_opts,
               mdns_options mdns_opts,
               std::error_code &ec);
 ```

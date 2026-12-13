@@ -49,7 +49,7 @@ using error_handler      = mdnspp::error_handler;             // void(std::error
 ```cpp
 explicit basic_service_server(executor_type ex, service_info info,
                               service_options opts = {},
-                              policy_socket_options_t<P> sock_opts = {},
+                              const policy_socket_options_t<P> &sock_opts = {},
                               mdns_options mdns_opts = {});
 ```
 
@@ -75,7 +75,7 @@ Socket construction failure also throws.
 
 ```cpp
 basic_service_server(executor_type ex, service_info info,
-                     service_options opts, policy_socket_options_t<P> sock_opts,
+                     service_options opts, const policy_socket_options_t<P> &sock_opts,
                      mdns_options mdns_opts,
                      std::shared_ptr<detail::sibling_records> siblings, std::size_t element);
 ```
@@ -86,7 +86,7 @@ Same as the throwing constructor. [`basic_nic_group`](nic_group.md) uses it for 
 
 ```cpp
 basic_service_server(executor_type ex, service_info info,
-                     service_options opts, policy_socket_options_t<P> sock_opts,
+                     service_options opts, const policy_socket_options_t<P> &sock_opts,
                      mdns_options mdns_opts, std::error_code &ec);
 ```
 
@@ -96,7 +96,7 @@ Same as the throwing constructor, but sets `ec` instead of throwing — both for
 
 ```cpp
 basic_service_server(executor_type ex, service_info info,
-                     service_options opts, policy_socket_options_t<P> sock_opts,
+                     service_options opts, const policy_socket_options_t<P> &sock_opts,
                      mdns_options mdns_opts,
                      std::shared_ptr<detail::sibling_records> siblings, std::size_t element,
                      std::error_code &ec);

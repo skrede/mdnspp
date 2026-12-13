@@ -35,8 +35,9 @@ inline bool parse_zone(std::string_view zone, uint32_t &scope)
 {
     if(zone.empty())
         return false;
-    const char *const end = zone.data() + zone.size();
-    const auto [ptr, ec] = std::from_chars(zone.data(), end, scope);
+    const char *const begin = zone.data();
+    const char *const end = begin + zone.size();
+    const auto [ptr, ec] = std::from_chars(begin, end, scope);
     if(ec == std::errc{} && ptr == end)
         return true;
     std::array<char, IF_NAMESIZE> name{};

@@ -17,6 +17,7 @@ struct test_clock
     static void advance(duration d) noexcept { s_now += d; }
     static void reset() noexcept { s_now = time_point{}; }
 
+    // NOLINTNEXTLINE(bugprone-throwing-static-initialization): the default constructor is constexpr and cannot throw
     static inline time_point s_now{};
 };
 

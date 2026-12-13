@@ -36,6 +36,7 @@ struct cached_record
 };
 
 template <typename TimePoint>
+// NOLINTNEXTLINE(performance-unnecessary-value-param): moved into the slot; the check misses designated initializers
 record_cache_slot<TimePoint> make_slot(mdns_record_variant rec, endpoint origin, TimePoint now, uint64_t generation)
 {
     auto flush = extract_cache_flush(rec);

@@ -57,16 +57,16 @@ public:
                               std::make_error_code(std::errc::operation_canceled), std::move(this->m_results));
     }
 
-    explicit basic_querier(executor_type ex, query_options opts = {}, policy_socket_options_t<P> sock_opts = {},
+    explicit basic_querier(executor_type ex, query_options opts = {}, const policy_socket_options_t<P> &sock_opts = {},
                            mdns_options mdns_opts = {})
-        : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts))
+        : base(ex, std::move(opts), sock_opts, std::move(mdns_opts))
     {
         this->m_relay->attach([this] { stop(); });
     }
 
-    basic_querier(executor_type ex, query_options opts, policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
-                  std::error_code &ec)
-        : base(ex, std::move(opts), std::move(sock_opts), std::move(mdns_opts), ec)
+    basic_querier(executor_type ex, query_options opts, const policy_socket_options_t<P> &sock_opts,
+                  mdns_options mdns_opts, std::error_code &ec)
+        : base(ex, std::move(opts), sock_opts, std::move(mdns_opts), ec)
     {
         this->m_relay->attach([this] { stop(); });
     }

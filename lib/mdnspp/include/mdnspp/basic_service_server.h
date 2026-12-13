@@ -70,34 +70,34 @@ public:
 
     explicit basic_service_server(executor_type ex, service_info info,
                                   service_options opts = {},
-                                  policy_socket_options_t<P> sock_opts = {},
+                                  const policy_socket_options_t<P> &sock_opts = {},
                                   mdns_options mdns_opts = {})
-        : basic_service_server(ex, std::move(info), std::move(opts), std::move(sock_opts), std::move(mdns_opts),
+        : basic_service_server(ex, std::move(info), std::move(opts), sock_opts, std::move(mdns_opts),
                                nullptr, 0)
     {
     }
 
     basic_service_server(executor_type ex, service_info info, service_options opts,
-                         policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
+                         const policy_socket_options_t<P> &sock_opts, mdns_options mdns_opts,
                          std::shared_ptr<detail::sibling_records> siblings, std::size_t element)
-        : base(ex, std::move(info), std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(siblings),
+        : base(ex, std::move(info), std::move(opts), sock_opts, std::move(mdns_opts), std::move(siblings),
                element)
     {
         this->m_relay->attach([this] { stop(); });
     }
 
     basic_service_server(executor_type ex, service_info info,
-                         service_options opts, policy_socket_options_t<P> sock_opts,
+                         service_options opts, const policy_socket_options_t<P> &sock_opts,
                          mdns_options mdns_opts, std::error_code &ec)
-        : basic_service_server(ex, std::move(info), std::move(opts), std::move(sock_opts), std::move(mdns_opts),
+        : basic_service_server(ex, std::move(info), std::move(opts), sock_opts, std::move(mdns_opts),
                                nullptr, 0, ec)
     {
     }
 
     basic_service_server(executor_type ex, service_info info, service_options opts,
-                         policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
+                         const policy_socket_options_t<P> &sock_opts, mdns_options mdns_opts,
                          std::shared_ptr<detail::sibling_records> siblings, std::size_t element, std::error_code &ec)
-        : base(ex, std::move(info), std::move(opts), std::move(sock_opts), std::move(mdns_opts), std::move(siblings),
+        : base(ex, std::move(info), std::move(opts), sock_opts, std::move(mdns_opts), std::move(siblings),
                element, ec)
     {
         this->m_relay->attach([this] { stop(); });

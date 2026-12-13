@@ -90,7 +90,7 @@ inline bool is_duplicate_question(std::span<const std::byte> data, const dns_nam
 
 inline bool take_relevant_response(std::span<const std::byte> data, const endpoint &sender, const dns_name &name,
                                    record_callback &on_record, std::vector<mdns_record_variant> &results,
-                                   origin_quota &quota, std::weak_ptr<bool> alive)
+                                   origin_quota &quota, const std::weak_ptr<bool> &alive)
 {
     if(!is_response_packet(data))
         return false;

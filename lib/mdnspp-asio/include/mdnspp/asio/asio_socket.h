@@ -106,7 +106,9 @@ public:
         if(m_socket.is_open())
         {
             std::error_code ec;
+            // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
             m_socket.cancel(ec);
+            // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
             m_socket.close(ec);
         }
         m_token = std::make_shared<char>();
@@ -115,6 +117,7 @@ public:
     void cancel_receive_for_test()
     {
         std::error_code ec;
+        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
         m_socket.cancel(ec);
     }
 

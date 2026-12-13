@@ -44,7 +44,7 @@ protected:
     using completion_handler = server_completion_handler;
 
     server_engine(typename base::executor_type ex, service_info info, service_options opts,
-                  policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
+                  const policy_socket_options_t<P> &sock_opts, mdns_options mdns_opts,
                   std::shared_ptr<sibling_records> siblings, std::size_t element)
         : base(ex, sock_opts, std::move(mdns_opts))
         , m_ctx(ex, std::move(info), std::move(opts), extract_interface_binding(sock_opts), this->m_socket,
@@ -64,7 +64,7 @@ protected:
     }
 
     server_engine(typename base::executor_type ex, service_info info, service_options opts,
-                  policy_socket_options_t<P> sock_opts, mdns_options mdns_opts,
+                  const policy_socket_options_t<P> &sock_opts, mdns_options mdns_opts,
                   std::shared_ptr<sibling_records> siblings, std::size_t element, std::error_code &ec)
         : base(ex, sock_opts, std::move(mdns_opts), ec)
         , m_ctx(ex, std::move(info), std::move(opts), extract_interface_binding(sock_opts), this->m_socket,

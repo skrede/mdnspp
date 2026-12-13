@@ -37,9 +37,9 @@ class querier_engine : protected basic_mdns_peer_base<P>
     using base = basic_mdns_peer_base<P>;
 
 protected:
-    querier_engine(typename base::executor_type ex, query_options opts, policy_socket_options_t<P> sock_opts,
+    querier_engine(typename base::executor_type ex, query_options opts, const policy_socket_options_t<P> &sock_opts,
                    mdns_options mdns_opts)
-        : base(ex, std::move(sock_opts), std::move(mdns_opts))
+        : base(ex, sock_opts, std::move(mdns_opts))
         , m_query_type(dns_type::none)
         , m_query_mode(response_mode::multicast)
         , m_silence_timeout(opts.silence_timeout)
@@ -54,9 +54,9 @@ protected:
         throw_on_error(validate());
     }
 
-    querier_engine(typename base::executor_type ex, query_options opts, policy_socket_options_t<P> sock_opts,
+    querier_engine(typename base::executor_type ex, query_options opts, const policy_socket_options_t<P> &sock_opts,
                    mdns_options mdns_opts, std::error_code &ec)
-        : base(ex, std::move(sock_opts), std::move(mdns_opts), ec)
+        : base(ex, sock_opts, std::move(mdns_opts), ec)
         , m_query_type(dns_type::none)
         , m_query_mode(response_mode::multicast)
         , m_silence_timeout(opts.silence_timeout)

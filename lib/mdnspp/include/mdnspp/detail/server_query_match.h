@@ -73,7 +73,7 @@ inline bool has_record_type(dns_type qtype, const service_info &info)
     case dns_type::aaaa: return owns_host(info) && has_family(info.addresses, address_family::ipv6);
     case dns_type::ptr:
     case dns_type::srv:
-    case dns_type::txt:  return true;
+    case dns_type::txt:
     case dns_type::any:  return true;
     default:             return false;
     }

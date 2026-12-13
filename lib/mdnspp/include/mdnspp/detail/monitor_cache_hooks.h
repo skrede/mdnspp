@@ -93,6 +93,7 @@ cache_options wrap_cache_options(cache_options user, Reconciler &reconciler, con
     user.on_expired = [&reconciler, token = std::weak_ptr<bool>(alive),
                        user_cb = std::move(user.on_expired)](std::vector<cache_entry> expired) mutable
     {
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): expire() may destroy this closure and its token
         const std::weak_ptr<bool> guard = token;
         reconciler.expire(expired);
         if(!guard.expired() && user_cb)

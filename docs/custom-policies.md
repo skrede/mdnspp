@@ -9,8 +9,8 @@ Four built-in policies cover most use cases:
 
 | Policy | Header | Use case |
 |--------|--------|----------|
-| `default_policy` | `<mdnspp/defaults.h>` | Standalone, no external dependencies |
-| `asio_policy` | `<mdnspp/asio.h>` | Integration with ASIO (Boost.Asio or standalone Asio) |
+| `default_policy` | `<mdnspp/defaults.h>` | Standalone, no third-party dependencies |
+| `asio_policy` | `<mdnspp/asio.h>` | Integration with standalone Asio |
 | `mock_policy` | `<mdnspp/testing/mock_policy.h>` | Unit testing without network access |
 | `inproc_policy` | `<mdnspp/inproc/inproc_policy.h>` | In-process multicast simulation |
 

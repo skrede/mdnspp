@@ -22,7 +22,7 @@ Reduce `txt_ttl` when:
 
 Increase `txt_ttl` when:
 
-- Metadata is static and you want to minimise re-query traffic.
+- Metadata is static and you want to minimize re-query traffic.
 
 ## Danger
 

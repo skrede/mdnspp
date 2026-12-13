@@ -12,7 +12,7 @@
 
 When the tiebreaking comparison defined in RFC 6762 §8.2 indicates that the remote probe wins, the local node must defer and restart its probe sequence. `probe_defer_delay` is the pause between losing the tiebreak and beginning the new probe sequence.
 
-The `on_conflict` callback is invoked with `conflict_type::tiebreak_deferred` before the defer delay begins, giving the application an opportunity to rename the service or abort.
+The `on_conflict` callback is invoked with `conflict_type::tiebreak_deferred` before the defer delay begins, for observability only: its return value is ignored and the server re-probes the same names after the delay. Calling `stop()` from the callback ends the server instead.
 
 RFC 6762 §8.2 specifies approximately 1 second as the recommended deferral duration. The default of 1000 ms matches the RFC.
 
@@ -21,11 +21,11 @@ RFC 6762 §8.2 specifies approximately 1 second as the recommended deferral dura
 Reduce `probe_defer_delay` when:
 
 - Fast service startup is critical and the application operates in a controlled environment where simultaneous probe storms are unlikely.
-- Rename-and-retry latency must be minimised.
+- Rename-and-retry latency must be minimized.
 
 Increase `probe_defer_delay` when:
 
-- Multiple nodes start simultaneously and more aggressive desynchronisation of their retry waves is needed.
+- Multiple nodes start simultaneously and more aggressive desynchronization of their retry waves is needed.
 - Re-probe storms after bulk simultaneous startup must be dampened.
 
 ## Danger

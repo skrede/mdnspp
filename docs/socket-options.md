@@ -4,9 +4,9 @@
 
 `socket_options` lets you control which network interface mDNS operates on,
 set the multicast TTL, and enable or disable multicast loopback. By default,
-mdnspp binds to all interfaces (`INADDR_ANY`). When you need to isolate mDNS
-traffic to a specific NIC &mdash; for example on a multi-homed server or an
-embedded device with separate management and data networks &mdash; construct your
+mdnspp binds to all interfaces (`INADDR_ANY`). When you need to bind mDNS
+to a specific NIC &mdash; for example on a multi-homed host with separate
+management and data networks &mdash; construct your
 mdnspp types with a `socket_options` value. The interface can be selected by
 OS index (`interface_index`), by name (`interface_name`), or by address
 (`interface_address`).
@@ -47,7 +47,7 @@ struct socket_options
 | `interface_address` | `std::string` | `""` (empty) | Address of the NIC to bind, in the family of `multicast_group.address` (see below). With all three binding fields unset or empty the socket binds to all interfaces (`INADDR_ANY` / `in6addr_any`). |
 | `interface_name` | `std::optional<std::string>` | `std::nullopt` | OS interface name of the NIC to bind (e.g. `"eth0"`, `"en0"`). Resolved at socket open via `enumerate_interfaces()`. |
 | `interface_index` | `std::optional<uint32_t>` | `std::nullopt` | OS interface index of the NIC to bind. Resolved at socket open via `enumerate_interfaces()`. |
-| `multicast_group` | `endpoint` | `{"224.0.0.251", 5353}` | Multicast group address and port. Change this to isolate mDNS traffic to a custom namespace. |
+| `multicast_group` | `endpoint` | `{"224.0.0.251", 5353}` | Multicast group address and port. Change this to use a separate multicast namespace by convention (see [Multicast Group and Port](#multicast-group-and-port)). |
 | `multicast_loopback` | `loopback_mode` | `loopback_mode::enabled` | Whether multicast packets are looped back to the sending host. Enabled by default so that services and clients on the same machine can communicate. |
 | `multicast_ttl` | `std::optional<std::uint8_t>` | `std::nullopt` | TTL (IPv4) or hop limit (IPv6) of sent packets, multicast and unicast alike. `std::nullopt`: the native and Asio sockets send with 255, as RFC 6762 Section 11 recommends for responses (SHOULD), not with the OS default. |
 
@@ -143,7 +143,7 @@ reproduced with a plain C program, so it does not depend on how the library
 joins the group. The kernel source shows the same selection in Linux 6.6 and
 later; other kernel versions were not tested. On IPv6, `IPV6_MULTICAST_ALL`
 (Linux 4.20 and later) limits delivery to groups the socket joined, but the
-kernel compares the group only, not the interface, so it cannot isolate
+kernel compares the group only, not the interface, so it cannot separate
 interfaces. macOS filters multicast by the interface a socket joined on.
 
 Linux, IPv4 and IPv6: verified end to end by the network namespace tests,
@@ -353,9 +353,12 @@ The `multicast_group` field controls which multicast address and port mdnspp
 joins and transmits on. The default is the IANA-assigned mDNS group
 `224.0.0.251:5353` (IPv4) or `[ff02::fb]:5353` (IPv6, Link-Local).
 
-Changing the group lets you create isolated namespaces &mdash; for example, a test
-environment that does not interfere with production mDNS traffic on the same
-segment.
+Changing the group lets you use a separate namespace by convention &mdash; for example, a test
+environment whose peers do not see production mDNS traffic on the same
+segment. This is a naming convention, not security isolation: any host on the
+segment can join the same group and port, and only the encrypt policy
+authenticates packets. A peer bound to one interface additionally drops
+multicast received on another; see [Receive interface attribution](#receive-interface-attribution).
 
 The address must be an IPv4 multicast address (`224.0.0.0/4`) or an IPv6
 multicast address (`ff00::/8`). Any other address, including an empty or
@@ -370,22 +373,22 @@ cannot be set, construction fails with the `setsockopt` error.
 
 ### Recommended address ranges
 
-**IPv4 &mdash; isolated namespaces**
+**IPv4 &mdash; separate namespaces**
 
 | Range | Scope | Notes |
 |-------|-------|-------|
 | `239.0.0.0/8` | Organization-Local (RFC 2365) | Preferred for private mDNS namespaces; routers do not forward this range by default |
 | `224.0.0.251` | Link-Local (IANA mDNS) | Standard mDNS group; use only for RFC 6762 production traffic |
 
-**IPv6 &mdash; isolated namespaces**
+**IPv6 &mdash; separate namespaces**
 
 | Range | Scope | Notes |
 |-------|-------|-------|
 | `ff02::fb` | Link-Local | Standard mDNS group (IANA assigned) |
 | `ff05::/16` | Site-Local | Contained within a site; not forwarded by border routers |
-| `ff08::/16` | Organization-Local | Contained within an organisation |
+| `ff08::/16` | Organization-Local | Contained within an organization |
 
-### Port isolation
+### Custom ports
 
 Custom ports (e.g. `5354`) require **all** participants to use the same port.
 A node using `5354` and a node using the default `5353` cannot see each other
@@ -400,7 +403,7 @@ int main()
 {
     mdnspp::context ctx;
 
-    // Use an organisation-local group on a non-standard port.
+    // Use an organization-local group on a non-standard port.
     // All peers must be configured identically.
     mdnspp::socket_options opts{
         .multicast_group = {"239.1.2.3", 5354},

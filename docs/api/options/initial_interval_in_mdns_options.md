@@ -20,7 +20,7 @@ The default of 1 second works well for most networks. Reasons to reduce it:
 
 Reasons to increase it:
 
-- **Congested or power-constrained links** — on battery-operated sensors or saturated Wi-Fi, delaying the second query reduces early burst traffic at startup.
+- **Links where traffic volume matters** — on a saturated Wi-Fi link, delaying the second query reduces early burst traffic at startup.
 
 ## Danger
 

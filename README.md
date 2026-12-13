@@ -7,15 +7,15 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 
-**mdnspp** is a C++20 mDNS/DNS-SD library with a policy-based architecture. The library is fully standalone -- no Boost dependency and no hidden threads. The policy design lets it compose naturally with any executor or event loop: use the built-in native sockets for standalone applications, or plug in ASIO for completion token support. Cross-platform on Linux, macOS, and Windows.
+**mdnspp** is a C++20 mDNS/DNS-SD library with a policy-based architecture. The library is fully standalone -- no Boost dependency -- and creates no threads of its own. Two platform notification backends run on operating-system threads and post to your executor: on macOS the NIC monitor receives path updates on a private serial dispatch queue, and on Windows the interface-change callback runs on an operating-system thread. The policy design lets it compose with any executor that models the policy concepts: the built-in default, standalone Asio, the in-process bus, or your own. Use the built-in native sockets for standalone applications, or plug in Asio for completion token support. Cross-platform on Linux, macOS, and Windows.
 
 ## Features
 
 - **Cross-platform** &mdash; Linux, macOS, and Windows.
-- **Standalone native networking** &mdash; no external dependencies for the default policy.
+- **Standalone native networking** &mdash; no third-party dependencies for the default policy (system libraries only).
 - **Network interface selection** &mdash; run mDNS services on any NIC or bind to a specific NIC.
-- **Multi-NIC orchestration** &mdash; `nic_group` and `dynamic_nic_group` manage peer instances across all active interfaces automatically; `nic_monitor` detects interface changes at runtime (the macOS and Windows notification backends use system threads, marshalled onto your executor).
-- **Receive-side TTL verification** &mdash; an optional hardening check on the IP TTL of responses (RFC 6762 §11 only asks responders to send TTL 255) via `recv_metadata::ttl` with platform-native extraction (`IP_RECVTTL`, `IP_PKTINFO`, `WSARecvMsg`).
+- **Multi-NIC orchestration** &mdash; `nic_group` and `dynamic_nic_group` manage peer instances across all active interfaces automatically; `nic_monitor` detects interface changes at runtime (on Linux the netlink socket is polled on your executor; the macOS and Windows backends deliver on operating-system threads and post to your executor).
+- **Receive-side TTL verification** &mdash; a hardening check on the IP TTL of responses, on by default (`receive_ttl_minimum` = 255; RFC 6762 §11 only asks responders to send TTL 255, it does not require receivers to check) via `recv_metadata::ttl` with platform-native extraction (`IP_RECVTTL`, `IP_PKTINFO`, `WSARecvMsg`).
 - **Thread-safe service updates** &mdash; safely modify the records of a running mDNS service server from any thread.
 - **Policy-based architecture** &mdash; swap socket/timer/executor implementations at compile time.
 - **Optional ASIO support** &mdash; networking and completion token support (callbacks, futures, coroutines, and deferred operations), with per-operation cancellation via cancellation slots (`asio::cancel_after`).

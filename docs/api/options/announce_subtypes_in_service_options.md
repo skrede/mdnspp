@@ -24,7 +24,7 @@ Set `announce_subtypes = true` when:
 Keep `announce_subtypes = false` (the default) when:
 
 - No subtypes are configured (the default has no effect in that case).
-- Minimising announcement packet size is important.
+- Minimizing announcement packet size is important.
 
 ## Danger
 

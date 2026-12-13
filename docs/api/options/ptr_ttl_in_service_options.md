@@ -28,4 +28,4 @@ Increase `ptr_ttl` when:
 
 - **Reducing shortens how long queriers retain the service discovery entry, increasing re-query frequency.** On large networks with many queriers this can amplify query traffic.
 - Changing TTLs mid-operation (by restarting the service with different settings) can leave stale entries in remote caches with different expiry times — queriers that cached under the old TTL will hold records longer than intended.
-- Very short TTLs (seconds or less) cause continuous re-queries from all active queriers; this is effectively a query storm and violates the RFC's intent of traffic minimisation.
+- Very short TTLs (seconds or less) cause continuous re-queries from all active queriers; this is effectively a query storm and violates the RFC's intent of traffic minimization.

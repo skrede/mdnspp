@@ -3,7 +3,7 @@
 > **Warning: The defaults in `mdns_options` follow RFC 6762 where it specifies or
 > recommends a value; `receive_ttl_minimum` and `unknown_ttl_policy` are hardening
 > beyond the RFC. This struct exists for non-standard mDNS use cases such as
-> traffic isolation, custom namespaces, embedded environments, and testing.
+> custom multicast namespaces, tuned timing, and testing.
 > Changing a field that follows the RFC can mean departing from an RFC 6762
 > requirement or recommendation and may break interoperability with standard mDNS
 > implementations (Apple Bonjour, Avahi, Windows mDNS, etc.).**

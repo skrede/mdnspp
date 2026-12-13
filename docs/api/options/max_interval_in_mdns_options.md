@@ -17,7 +17,7 @@ The default of 1 hour reflects the RFC recommendation for steady-state querying 
 
 Reasons to reduce it:
 
-- **Dense, fast-changing networks** — robotics middleware where services appear and disappear frequently (e.g., sensor nodes joining/leaving a fleet) benefits from a lower cap such as 30–60 seconds so re-queries catch up with topology changes faster.
+- **Dense, fast-changing networks** — robotics middleware where services appear and disappear frequently (e.g., nodes joining and leaving a fleet) benefits from a lower cap such as 30–60 seconds so re-queries catch up with topology changes faster.
 - **Interactive user interfaces** — a service browser that must reflect live topology may cap at 30 seconds for a responsive feel.
 
 Reasons to increase it:

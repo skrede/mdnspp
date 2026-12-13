@@ -20,11 +20,11 @@ The 10-second default follows the RFC recommendation to prevent aggressive cachi
 Reasons to change it:
 
 - **Reduce further** — in an environment where legacy queries must receive extremely fresh data (e.g., a proxy that bridges DNS to mDNS and wants to force frequent re-queries), setting to 1–5 seconds increases DNS re-query frequency from legacy clients.
-- **Increase** — if the deployed legacy resolvers are known to be well-behaved (e.g., a custom embedded DNS client that handles TTL expiry correctly), a higher TTL reduces re-query load from those clients while still being lower than the full mDNS TTL.
+- **Increase** — if the deployed legacy resolvers are known to be well-behaved (e.g., a custom DNS client that handles TTL expiry correctly), a higher TTL reduces re-query load from those clients while still being lower than the full mDNS TTL.
 
 ## Danger
 
-Increasing this allows legacy clients to cache records longer but violates the RFC recommendation to minimise non-mDNS cache pollution. A standard DNS resolver caching a record for 600 seconds will serve stale IPs and ports for up to 10 minutes after a service change, with no mechanism to invalidate the cache entry short of a negative response.
+Increasing this allows legacy clients to cache records longer but violates the RFC recommendation to minimize non-mDNS cache pollution. A standard DNS resolver caching a record for 600 seconds will serve stale IPs and ports for up to 10 minutes after a service change, with no mechanism to invalidate the cache entry short of a negative response.
 
 The one-hour bound is a sanity limit, not an RFC figure; RFC 6762 §6.7 asks for at most ten seconds.
 

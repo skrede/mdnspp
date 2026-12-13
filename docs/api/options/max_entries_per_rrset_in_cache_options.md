@@ -22,7 +22,7 @@ A PTR set is not capped. RFC 6762 section 10.2: "The cache-flush bit MUST NOT ev
 
 The value is a library choice, not an RFC value. A unique record set is one host's set, and 32 leaves room for several interfaces and for the one-second overlap of a cache-flush replacement. The cap bounds the work of a derivation: at most 32 TXT variants of an instance and 32 addresses per family of a host are read, however many were announced.
 
-Raise it when one host legitimately announces more than 32 addresses of one family. Lower it to keep derivations cheaper on a constrained device.
+Raise it when one host legitimately announces more than 32 addresses of one family. Lower it to keep derivations cheaper on a host with little memory or CPU to spare.
 
 ## Danger
 

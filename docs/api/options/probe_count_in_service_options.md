@@ -17,7 +17,7 @@ RFC 6762 §8.1 specifies three probe packets as the default. The default of `3` 
 
 Reduce `probe_count` when:
 
-- Startup latency must be minimised (e.g., embedded devices with constrained timing budgets).
+- Startup latency must be minimized (e.g., a host with a short startup budget).
 - The network segment is well-managed and name conflicts are essentially impossible.
 
 Increase `probe_count` when:

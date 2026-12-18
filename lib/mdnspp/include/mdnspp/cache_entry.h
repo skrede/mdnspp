@@ -16,6 +16,7 @@ struct cache_entry
     bool cache_flush{false};
     uint32_t wire_ttl{0};
     std::chrono::nanoseconds ttl_remaining{};
+    bool goodbye{false};
 };
 
 }

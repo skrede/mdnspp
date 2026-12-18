@@ -1,34 +1,38 @@
 #ifndef HPP_GUARD_MDNSPP_INPROC_INPROC_TIMER_H
 #define HPP_GUARD_MDNSPP_INPROC_INPROC_TIMER_H
 
-#include "mdnspp/detail/compat.h"
 #include "mdnspp/inproc/inproc_executor.h"
 
+#include "mdnspp/detail/compat.h"
+
 #include <chrono>
+#include <utility>
 #include <system_error>
 
 namespace mdnspp::inproc {
 
 template <typename Clock = std::chrono::steady_clock>
-class inproc_timer
+class inproc_timer : public inproc_timer_base<Clock>
 {
 public:
     explicit inproc_timer(inproc_executor<Clock> &ex)
-        : m_exec(&ex)
+        : m_active{false}
+        , m_exec(ex)
+        , m_expiry{}
+        , m_pending_cb()
     {
-        m_exec->register_timer(this);
+        m_exec.register_timer(*this);
     }
 
     explicit inproc_timer(inproc_executor<Clock> &ex, std::error_code &)
-        : m_exec(&ex)
+        : inproc_timer(ex)
     {
-        m_exec->register_timer(this);
     }
 
-    ~inproc_timer()
+    ~inproc_timer() override
     {
-        if(m_exec)
-            m_exec->deregister_timer(this);
+        m_exec.deregister_timer(*this);
+        abort_pending();
     }
 
     inproc_timer(const inproc_timer &) = delete;
@@ -38,54 +42,53 @@ public:
 
     void expires_after(std::chrono::milliseconds d)
     {
+        abort_pending();
         m_expiry = Clock::now() + d;
-        // Cancel any pending handler
-        if(m_handler)
-        {
-            auto h = std::exchange(m_handler, nullptr);
-            h(std::make_error_code(std::errc::operation_canceled));
-        }
         m_active = true;
     }
 
     void async_wait(detail::move_only_function<void(std::error_code)> handler)
     {
-        m_handler = std::move(handler);
+        m_pending_cb = std::move(handler);
     }
 
     void cancel()
     {
-        ++m_cancel_count;
+        abort_pending();
         m_active = false;
-        if(m_handler)
-        {
-            auto h = std::exchange(m_handler, nullptr);
-            h(std::make_error_code(std::errc::operation_canceled));
-        }
     }
 
-    bool try_fire(typename Clock::time_point now)
+    bool try_fire(typename Clock::time_point now) override
     {
-        if(!m_active || !m_handler)
+        if(!m_active || !m_pending_cb)
             return false;
         if(now < m_expiry)
             return false;
 
         m_active = false;
-        auto h = std::exchange(m_handler, nullptr);
+        auto h = std::exchange(m_pending_cb, nullptr);
         h(std::error_code{});
         return true;
     }
 
-    [[nodiscard]] bool has_pending() const noexcept { return m_handler != nullptr; }
-    [[nodiscard]] typename Clock::time_point expiry() const noexcept { return m_expiry; }
+    bool has_pending() const noexcept { return m_pending_cb != nullptr; }
+    typename Clock::time_point expiry() const noexcept { return m_expiry; }
 
 private:
-    inproc_executor<Clock> *m_exec;
-    typename Clock::time_point m_expiry{};
-    detail::move_only_function<void(std::error_code)> m_handler;
-    bool m_active{false};
-    int m_cancel_count{0};
+    bool m_active;
+    inproc_executor<Clock> &m_exec;
+    typename Clock::time_point m_expiry;
+    detail::move_only_function<void(std::error_code)> m_pending_cb;
+
+    void abort_pending()
+    {
+        if(!m_pending_cb)
+            return;
+        m_exec.post([handler = std::exchange(m_pending_cb, nullptr)]() mutable
+        {
+            handler(std::make_error_code(std::errc::operation_canceled));
+        });
+    }
 };
 
 }

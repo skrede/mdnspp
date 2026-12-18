@@ -12,7 +12,11 @@
 
 Natural expiry differs from goodbye eviction: a record expires naturally when its TTL counts down to zero without a goodbye packet being received. Records received with TTL=0 (goodbye records) are held for `goodbye_grace` before eviction and delivered via `on_expired` after the grace period.
 
+A record flushed by a cache-flush record (RFC 6762 §10.2) arrives here one second after the flush, together with the other entries that expire in the same sweep. [`on_cache_flush`](on_cache_flush_in_cache_options.md) reports the marking, `on_expired` the removal.
+
 The callback is invoked from the executor thread.
+
+Given to a service monitor, the callback is called after the monitor's own expiry handling (`on_lost`, and `on_updated` with `update_event::removed`), with the same entries.
 
 ## Why
 

@@ -1,9 +1,9 @@
-// tests/dns_test.cpp
-
 #include "mdnspp/dns.h"
 
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <string>
 #include <sstream>
 
 using mdnspp::dns_type;
@@ -29,33 +29,18 @@ SCENARIO("dns_type streams known values as plain uppercase names", "[dns][dns_ty
     {
         WHEN("streamed to an ostream")
         {
-            THEN("dns_type::none streams as 'none'")
+            const auto [type, name] = GENERATE(table<dns_type, std::string>({
+                {dns_type::none, "none"},
+                {dns_type::a, "A"},
+                {dns_type::ptr, "PTR"},
+                {dns_type::txt, "TXT"},
+                {dns_type::aaaa, "AAAA"},
+                {dns_type::srv, "SRV"},
+                {dns_type::any, "ANY"},
+            }));
+            THEN("it streams as the plain name")
             {
-                REQUIRE(stream_str(dns_type::none) == "none");
-            }
-            THEN("dns_type::a streams as 'A'")
-            {
-                REQUIRE(stream_str(dns_type::a) == "A");
-            }
-            THEN("dns_type::ptr streams as 'PTR'")
-            {
-                REQUIRE(stream_str(dns_type::ptr) == "PTR");
-            }
-            THEN("dns_type::txt streams as 'TXT'")
-            {
-                REQUIRE(stream_str(dns_type::txt) == "TXT");
-            }
-            THEN("dns_type::aaaa streams as 'AAAA'")
-            {
-                REQUIRE(stream_str(dns_type::aaaa) == "AAAA");
-            }
-            THEN("dns_type::srv streams as 'SRV'")
-            {
-                REQUIRE(stream_str(dns_type::srv) == "SRV");
-            }
-            THEN("dns_type::any streams as 'ANY'")
-            {
-                REQUIRE(stream_str(dns_type::any) == "ANY");
+                REQUIRE(stream_str(type) == name);
             }
         }
     }

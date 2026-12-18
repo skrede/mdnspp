@@ -15,9 +15,12 @@ on:
       - ".planning/**"
   workflow_dispatch:
 
+# No FetchContent cache: asio/include in the asio repository is a symlink, which the cache does not restore on Windows.
 jobs:
   build:
     runs-on: windows-2022
+    env:
+      MDNSPP_REQUIRE_NETWORK: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -27,14 +30,14 @@ jobs:
             -DMDNSPP_BUILD_TESTS=ON `
             -DMDNSPP_BUILD_EXAMPLES=ON `
             -DMDNSPP_ENABLE_ASIO_POLICY=ON `
-            -DMDNSPP_CMAKE_FETCH_DEPS=ON `
-            '-DCMAKE_CXX_FLAGS=/std:c++latest'
+            -DMDNSPP_ENABLE_ENCRYPT=ON `
+            -DMDNSPP_CMAKE_FETCH_DEPS=ON
 
       - name: Build
         run: cmake --build build --config Release
 
       - name: Test
-        run: cd build && ctest -C Release --output-on-failure --timeout 30
+        run: cd build && ctest -C Release --output-on-failure --timeout 60
 
   install-test:
     runs-on: windows-2022
@@ -46,8 +49,7 @@ jobs:
           cmake . -B build -A x64 `
             -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/install" `
             -DMDNSPP_ENABLE_ASIO_POLICY=ON `
-            -DMDNSPP_CMAKE_FETCH_DEPS=ON `
-            '-DCMAKE_CXX_FLAGS=/std:c++latest'
+            -DMDNSPP_CMAKE_FETCH_DEPS=ON
 
       - name: Build and install
         run: |
@@ -58,7 +60,7 @@ jobs:
         run: |
           cmake tests/integration -B build-consumer -A x64 `
             -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install" `
-            '-DCMAKE_CXX_FLAGS=/std:c++latest'
+            -Dasio_ROOT="${{ github.workspace }}/build/_deps/asio-src/asio"
           cmake --build build-consumer --config Release
 
       - name: Run consumer test

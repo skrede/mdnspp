@@ -4,6 +4,7 @@
 |---|---|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `250` (250 ms) |
+| **Range** | Above zero and at most one hour (3 600 000 ms). Other values fail construction with `mdns_error::invalid_argument`. |
 | **RFC** | RFC 6762 §8.1 |
 | **One-liner** | Interval between successive probe packets during the probe phase. |
 
@@ -17,7 +18,7 @@ RFC 6762 §8.1 specifies 250 ms as the inter-probe interval. The default matches
 
 Reduce `probe_interval` when:
 
-- Startup latency must be minimised and the network is reliable enough to deliver conflict responses quickly.
+- Startup latency must be minimized and the network is reliable enough to deliver conflict responses quickly.
 - Operating in a controlled local environment with minimal propagation delay.
 
 Increase `probe_interval` when:

@@ -4,13 +4,14 @@
 |-----------|-------|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `120` ms |
+| **Validation** | Must be at least `response_delay_min` and at most one hour (3 600 000 ms); otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Maximum random delay before sending a multicast response |
 
 ## What
 
 `response_delay_max` defines the upper bound of the random response delay window described in RFC 6762 §6. The actual delay before each multicast response is sent is uniformly sampled from `[response_delay_min, response_delay_max]`. The 100 ms spread (`120 - 20`) ensures responses from different nodes are distributed across a meaningful window rather than arriving in a tight burst.
 
-See `response_delay_min` for the full description of the delay mechanism.
+It is also the upper bound of the delay before the first multicast query of the querier, service discovery and each service monitor watch. See `response_delay_min` for the full description of both uses.
 
 ## Why
 
@@ -25,4 +26,4 @@ Increasing lengthens individual response latency. A querier that waits 200 ms fo
 
 Decreasing may cause response collisions on dense networks. Below 30 ms the spread between minimum and maximum is too narrow on networks with many simultaneous responders — all responses may arrive within a single MAC-layer collision window, degrading delivery reliability.
 
-`response_delay_max` must always be greater than or equal to `response_delay_min`. If the constraint is violated the sampling range is invalid.
+`response_delay_max` must always be greater than or equal to `response_delay_min`, and must not exceed one hour (3 600 000 ms). A value outside that range is rejected when the object is constructed.

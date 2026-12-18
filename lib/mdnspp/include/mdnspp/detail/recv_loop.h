@@ -1,53 +1,63 @@
-#ifndef HPP_GUARD_MDNSPP_RECV_LOOP_H
-#define HPP_GUARD_MDNSPP_RECV_LOOP_H
+#ifndef HPP_GUARD_MDNSPP_DETAIL_RECV_LOOP_H
+#define HPP_GUARD_MDNSPP_DETAIL_RECV_LOOP_H
+
+#include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/recv_filter.h"
+#include "mdnspp/detail/policy_clock.h"
+#include "mdnspp/detail/silence_deadline.h"
 
 #include "mdnspp/policy.h"
-#include "mdnspp/mdns_options.h"
-#include "mdnspp/detail/compat.h"
 
 #include <span>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <cstdint>
 
-namespace mdnspp {
+namespace mdnspp::detail {
 
-template <Policy P>
+inline constexpr std::chrono::milliseconds infinite_silence_timeout =
+    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::hours(24 * 365));
+
+template <policy_like P>
 class recv_loop
 {
 public:
     using socket_type = typename P::socket_type;
     using timer_type = typename P::timer_type;
 
-    // Returns true if the packet was relevant (resets silence timer),
-    // false to ignore (timer continues counting down).
-    using packet_handler = detail::move_only_function<bool(const recv_metadata &, std::span<std::byte>)>;
+    // true marks the packet relevant and restarts the silence wait; false leaves the wait counting down.
+    using packet_handler = move_only_function<bool(const recv_metadata &, std::span<std::byte>)>;
+
+    // Invoked when the socket reports a fatal receive error; the loop stops re-arming.
+    using error_handler = move_only_function<void(std::error_code)>;
 
     recv_loop(
         socket_type &socket,
         timer_type &timer,
         std::chrono::milliseconds silence_timeout,
         packet_handler on_packet,
-        detail::move_only_function<void()> on_silence,
-        uint32_t receive_ttl_minimum = 0,
-        ttl_unknown_policy unknown_ttl_policy = ttl_unknown_policy::accept)
-        : m_receive_ttl_minimum(receive_ttl_minimum)
-        , m_ttl_unknown_policy(unknown_ttl_policy)
+        move_only_function<void()> on_silence,
+        error_handler on_error = nullptr)
+        : m_transient_failures(0)
+        , m_alive(std::make_shared<bool>(true))
         , m_stopped(false)
-        , m_silence_timeout(silence_timeout)
+        , m_silence(silence_timeout)
         , m_socket(socket)
         , m_timer(timer)
-        , m_on_silence(std::move(on_silence))
-        , m_on_packet(std::move(on_packet))
+        , m_silence_cb(std::move(on_silence))
+        , m_packet_cb(std::move(on_packet))
+        , m_error_cb(std::move(on_error))
     {
     }
 
     ~recv_loop()
     {
+        *m_alive = false;
         stop();
     }
 
-    // Non-copyable, non-movable (owns async callbacks by address)
+    // Pending async callbacks capture this.
     recv_loop(const recv_loop &) = delete;
     recv_loop &operator=(const recv_loop &) = delete;
     recv_loop(recv_loop &&) = delete;
@@ -62,69 +72,113 @@ public:
     void stop()
     {
         if(m_stopped.exchange(true))
-        {
-            return; // already stopped — idempotent
-        }
+            return;
         m_timer.cancel();
         m_socket.close();
     }
 
 private:
+    // The packet, silence and error callbacks may stop the loop re-entrantly,
+    // so every function that arms the socket or the timer checks m_stopped first.
+    // A backend may still run a handler it queued with success before the loop was destroyed,
+    // so every handler checks the loop's weak token before touching it.
     void arm_receive()
     {
         if(m_stopped.load(std::memory_order_acquire))
-        {
             return;
-        }
         m_socket.async_receive(
-            [this](const recv_metadata &meta, std::span<std::byte> data)
+            [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec, const recv_metadata &meta,
+                                                         std::span<std::byte> data)
             {
-                if(m_stopped.load(std::memory_order_acquire))
-                {
+                if(guard.expired() || m_stopped.load(std::memory_order_acquire))
                     return;
-                }
-                if(meta.ttl.has_value())
-                {
-                    if(static_cast<uint32_t>(*meta.ttl) < m_receive_ttl_minimum)
-                    {
-                        arm_receive();
-                        return;
-                    }
-                }
-                else if(m_ttl_unknown_policy == ttl_unknown_policy::reject)
-                {
-                    arm_receive();
-                    return;
-                }
-                bool relevant = m_on_packet(meta, data);
-                if(relevant)
-                    arm_silence_timer();
-                arm_receive();
+                if(ec)
+                    on_receive_error(ec);
+                else
+                    on_receive(meta, data);
             });
+    }
+
+    void on_receive_error(std::error_code ec)
+    {
+        if(is_fatal_receive_error(ec))
+        {
+            if(m_error_cb)
+                m_error_cb(ec);
+        }
+        else if(++m_transient_failures > 1)
+            defer_rearm();
+        else
+            arm_receive();
+    }
+
+    // The packet handler may destroy the owner of this loop.
+    void on_receive(const recv_metadata &meta, std::span<std::byte> data)
+    {
+        m_transient_failures = 0;
+        const std::shared_ptr<bool> alive = m_alive;
+        const bool relevant = m_packet_cb(meta, data);
+        if(!*alive)
+            return;
+        if(relevant)
+            arm_silence_timer();
+        arm_receive();
     }
 
     void arm_silence_timer()
     {
-        m_timer.expires_after(m_silence_timeout);
+        if(m_silence.restart())
+            wait_silence(m_silence.timeout());
+    }
+
+    // A canceled wait's completion is posted and may run after the next wait is armed, so it leaves m_silence to
+    // whoever canceled the wait; a success that arrives once the wait is no longer armed is ignored likewise.
+    void wait_silence(std::chrono::milliseconds delay)
+    {
+        if(m_stopped.load(std::memory_order_acquire))
+            return;
+        m_silence.arm();
+        m_timer.expires_after(delay);
         m_timer.async_wait(
-            [this](std::error_code ec)
+            [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
             {
-                if(ec || m_stopped.load(std::memory_order_acquire))
-                {
+                if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire) || !m_silence.armed())
                     return;
-                }
-                m_on_silence();
+                if(const std::chrono::milliseconds rest = m_silence.expire(); rest > std::chrono::milliseconds::zero())
+                    wait_silence(rest);
+                else
+                    m_silence_cb();
             });
     }
 
-    uint32_t m_receive_ttl_minimum;
-    ttl_unknown_policy m_ttl_unknown_policy;
+    // The backoff borrows the timer: an owed silence wait resumes afterwards for the rest of its deadline, and no
+    // receive is armed meanwhile to move that deadline.
+    void defer_rearm()
+    {
+        if(m_stopped.load(std::memory_order_acquire))
+            return;
+        m_silence.suspend();
+        m_timer.expires_after(transient_backoff_delay(m_transient_failures));
+        m_timer.async_wait(
+            [this, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
+            {
+                if(guard.expired() || ec || m_stopped.load(std::memory_order_acquire))
+                    return;
+                if(m_silence.owed())
+                    wait_silence(m_silence.remaining());
+                arm_receive();
+            });
+    }
+
+    uint32_t m_transient_failures;
+    std::shared_ptr<bool> m_alive;
     std::atomic<bool> m_stopped;
-    std::chrono::milliseconds m_silence_timeout;
+    silence_deadline<policy_clock_t<P>> m_silence;
     socket_type &m_socket;
     timer_type &m_timer;
-    detail::move_only_function<void()> m_on_silence;
-    packet_handler m_on_packet;
+    move_only_function<void()> m_silence_cb;
+    packet_handler m_packet_cb;
+    error_handler m_error_cb;
 };
 
 }

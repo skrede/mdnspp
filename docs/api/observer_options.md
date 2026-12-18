@@ -5,7 +5,8 @@
 `observer_options` controls the behavior of an observer: an optional
 per-record callback invoked as mDNS records are received. Construct with
 `observer_options{}` for a silent observer, or provide a callback to process
-records as they arrive.
+records as they arrive. The observer reports a fatal receive error through
+the `async_observe` completion handler, so the options carry no error hook.
 
 **Header:**
 
@@ -55,7 +56,7 @@ mdnspp::observer_options opts{
                     const mdnspp::mdns_record_variant &rec)
     {
         std::visit([&](const auto &r) {
-            std::cout << sender << " -> " << r << "\n";
+            std::cout << sender << " -> " << r << std::endl;
         }, rec);
     }
 };
@@ -85,7 +86,7 @@ mdnspp::observer obs{ctx,
                          const mdnspp::mdns_record_variant &rec)
         {
             std::visit([&](const auto &r) {
-                std::cout << sender << " -> " << r << "\n";
+                std::cout << sender << " -> " << r << std::endl;
             }, rec);
 
             if (++count >= 5)

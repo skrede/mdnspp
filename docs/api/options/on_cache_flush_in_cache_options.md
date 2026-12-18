@@ -4,16 +4,22 @@
 |---|---|
 | **Type** | `void(const cache_entry&, std::vector<cache_entry>)` |
 | **Default** | `{}` (empty — no notification) |
-| **One-liner** | Fired when a DNS Cache Flush (CF) bit triggers eviction of records that conflict with a newly received authoritative record. |
+| **One-liner** | Fired once when a record with the cache-flush bit shortens the lifetime of older records of its name, type and class. |
 
 ## What
 
-`on_cache_flush` is a `move_only_function` callback invoked when the library processes a record with the DNS Cache Flush bit set (RFC 6762 §11.3). When a flush-flagged record is received, any existing cached records of the same name and type from a different source are evicted. This callback delivers:
+`on_cache_flush` is a `move_only_function` callback invoked when a record with the cache-flush bit set (RFC 6762 §10.2) shortens the lifetime of records already in the cache. RFC 6762 §10.2 says:
 
-- The newly received authoritative record (first argument, `const cache_entry&`)
-- The vector of evicted records that were displaced by it (second argument, `std::vector<cache_entry>`)
+> all old records with that name, rrtype, and rrclass that were received more than one second ago are declared invalid, and marked to expire from the cache in one second.
 
-Cache flushes occur when a host re-announces its address or other authoritative records after an address change, ensuring stale records are purged from caches network-wide.
+The rule has no origin qualifier: the older records are flushed whichever host sent them, the sender of the flush-bit record included. A record with the same name, type, class and rdata is a refresh of the stored record and is never flushed. The callback delivers:
+
+- `authoritative` (first argument, `const cache_entry&`): the record that carried the bit, as just inserted or just refreshed.
+- `affected` (second argument, `std::vector<cache_entry>`): the entries of the same name, type and class received more than one second ago whose lifetime this flush shortened to one second. An entry that already expires within the second, or that an earlier flush already marked, is not in the list. Every entry reports `ttl_remaining` of at most one second.
+
+The callback fires once per inserted record, when the marks are set, and only when `affected` is not empty. The removal itself is reported one second later through [`on_expired`](on_expired_in_cache_options.md). It does not fire for a record with TTL 0, and the bit is ignored on a PTR record, which is a shared record (RFC 6762 §10.2: "The cache-flush bit MUST NOT ever be set in any shared resource record").
+
+Cache flushes occur when a host re-announces its address or other unique records, ensuring stale records are purged from caches network-wide.
 
 ## Why
 
@@ -27,5 +33,6 @@ Use `on_cache_flush` when:
 
 - **Blocking inside the callback is unsafe.** The callback runs on the executor thread.
 - **Throwing inside the callback propagates the exception through the executor.** Wrap callback bodies in `try/catch`.
-- The evicted records vector may be empty if the incoming flush record was genuinely new and no existing records were displaced.
-- A malicious or malfunctioning host can send flush-flagged records to force cache evictions across the network. `on_cache_flush` will fire for each such event regardless of the record's legitimacy.
+- The callback does not fire when the incoming flush record displaced nothing: no older record of its key, only records younger than one second, or only records that expire sooner than the flush would.
+- The callback runs with the cache lock released, so it may read the cache.
+- Any on-link host can send flush-flagged records for any name and expire other hosts' records of that key one second later; that is the RFC behavior. `on_cache_flush` fires for each such event regardless of the record's legitimacy.

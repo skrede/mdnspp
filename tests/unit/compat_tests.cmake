@@ -18,3 +18,8 @@ if (NOT CMAKE_CXX_FLAGS MATCHES "fsanitize=thread")
         "${CMAKE_CURRENT_LIST_DIR}/compat/move_only_function_storage.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/../support/alloc_counter.cpp")
 endif ()
+
+make_subdir_test(executor_layout_test compat/executor_layout.cpp)
+target_sources(executor_layout_test PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}/compat/executor_layout_debug.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/compat/executor_layout_release.cpp")

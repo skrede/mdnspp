@@ -1,15 +1,11 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_EXECUTOR_OWNER_H
 #define HPP_GUARD_MDNSPP_DETAIL_EXECUTOR_OWNER_H
 
-#ifndef NDEBUG
-#  include <atomic>
-#  include <thread>
-#  include <cassert>
-#endif
+#include <atomic>
+#include <thread>
+#include <cassert>
 
 namespace mdnspp::detail {
-
-#ifndef NDEBUG
 
 class executor_claim
 {
@@ -36,6 +32,7 @@ private:
     bool m_claimed;
 };
 
+// The thread is tracked in every build so debug and release units share one layout; only the assertion differs.
 class executor_owner
 {
 public:
@@ -55,49 +52,18 @@ public:
 
     void assert_current() const noexcept
     {
-        const std::thread::id owner = m_thread.load(std::memory_order_acquire);
-        assert((owner == std::thread::id{} || owner == std::this_thread::get_id())
-               && "executor state used from a thread other than the one running the loop");
+        assert(idle_or_current() && "executor state used from a thread other than the one running the loop");
     }
 
 private:
     std::atomic<std::thread::id> m_thread;
-};
 
-#else
-
-class executor_claim
-{
-public:
-    // User-provided so that a held but unused claim does not trigger an unused-variable warning.
-    executor_claim() noexcept
+    bool idle_or_current() const noexcept
     {
-    }
-
-    ~executor_claim()
-    {
-    }
-
-    executor_claim(const executor_claim &) = delete;
-    executor_claim &operator=(const executor_claim &) = delete;
-    executor_claim(executor_claim &&) = delete;
-    executor_claim &operator=(executor_claim &&) = delete;
-};
-
-class executor_owner
-{
-public:
-    executor_claim claim() noexcept
-    {
-        return executor_claim{};
-    }
-
-    void assert_current() const noexcept
-    {
+        const std::thread::id owner = m_thread.load(std::memory_order_acquire);
+        return owner == std::thread::id{} || owner == std::this_thread::get_id();
     }
 };
-
-#endif
 
 }
 

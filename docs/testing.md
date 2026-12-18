@@ -529,7 +529,9 @@ Unit tests cover:
 - C++20/C++23 compatibility shims: `expected` and `move_only_function` surface
   and storage, and ODR agreement between the two standards (tests/unit/compat/:
   expected_surface_test and its C++23 build, move_only_function_test,
-  compat_odr_test)
+  compat_odr_test); agreement of the executor types between a translation
+  unit built with `NDEBUG` and one built without it, and a context created
+  by one and run by the other (executor_layout_test)
 - Fuzz harness input decoding (fuzz_input_test)
 
 Some targets depend on the platform or build options:

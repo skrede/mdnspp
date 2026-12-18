@@ -25,6 +25,7 @@
 
 #include <span>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <random>
 #include <vector>
@@ -59,8 +60,9 @@ public:
 
     server_context(executor_type ex, service_info service, service_options options, interface_binding bound_to,
                    socket_type &socket, const endpoint &multicast, const mdns_options &mdns,
-                   const std::atomic<bool> &stopped_flag, qu_history<policy_clock_t<P>> &history,
-                   std::shared_ptr<sibling_records> registry, std::size_t element)
+                   const std::atomic<bool> &stopped_flag, const std::shared_ptr<bool> &alive,
+                   qu_history<policy_clock_t<P>> &history, std::shared_ptr<sibling_records> registry,
+                   std::size_t element)
         : response_timer(ex)
         , delay_timer(ex)
         , tc_timer(ex)
@@ -77,6 +79,7 @@ public:
         , m_socket(socket)
         , m_multicast(multicast)
         , m_stopped(stopped_flag)
+        , m_alive(alive)
         , m_history(history)
     {
     }
@@ -87,6 +90,21 @@ public:
     {
         const server_state state = pa_state.state;
         return state == server_state::live || (state == server_state::announcing && opts.respond_while_announcing);
+    }
+
+    // A backend may run a completion it queued before the server was destroyed, so the handler runs only while
+    // the server's token is alive.
+    template <typename Handler>
+    void wait(timer_type &timer, std::chrono::milliseconds delay, Handler handler)
+    {
+        timer.expires_after(delay);
+        timer.async_wait(
+            [guard = std::weak_ptr<bool>(m_alive), handler = std::move(handler)](std::error_code ec) mutable
+            {
+                if(ec || guard.expired())
+                    return;
+                handler();
+            });
     }
 
     qu_history<policy_clock_t<P>> &history() noexcept { return m_history; }
@@ -152,6 +170,7 @@ private:
     socket_type &m_socket;
     const endpoint &m_multicast;
     const std::atomic<bool> &m_stopped;
+    const std::shared_ptr<bool> &m_alive;
     qu_history<policy_clock_t<P>> &m_history;
 };
 

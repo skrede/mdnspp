@@ -13,11 +13,11 @@
 #include "mdnspp/service_info.h"
 #include "mdnspp/service_options.h"
 
+#include <chrono>
 #include <string>
 #include <vector>
 #include <cstdint>
 #include <utility>
-#include <system_error>
 
 namespace mdnspp::detail {
 
@@ -102,11 +102,11 @@ private:
     void arm_next(send_function send)
     {
         const service_options &opts = m_ctx.opts;
-        m_ctx.response_timer.expires_after(
-            announce_wait(opts.announce_interval, opts.announce_growth_factor, m_ctx.pa_state.announce_count));
-        m_ctx.response_timer.async_wait([this, send, round = m_round](std::error_code ec)
+        const std::chrono::milliseconds delay =
+            announce_wait(opts.announce_interval, opts.announce_growth_factor, m_ctx.pa_state.announce_count);
+        m_ctx.wait(m_ctx.response_timer, delay, [this, send, round = m_round]
         {
-            if(ec || round != m_round) return;
+            if(round != m_round) return;
             (this->*send)();
         });
     }

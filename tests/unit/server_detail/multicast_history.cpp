@@ -57,8 +57,9 @@ struct goodbye_rig
         , group{"224.0.0.251", 5353}
         , mdns()
         , stopped(false)
+        , alive(std::make_shared<bool>(true))
         , qu(1s)
-        , ctx(ex, make_test_info(), service_options{}, {}, socket, group, mdns, stopped, qu,
+        , ctx(ex, make_test_info(), service_options{}, {}, socket, group, mdns, stopped, alive, qu,
               std::make_shared<sibling_records>(), 0)
         , multicast(ctx)
     {
@@ -73,6 +74,7 @@ struct goodbye_rig
     endpoint group;
     mdns_options mdns;
     std::atomic<bool> stopped;
+    std::shared_ptr<bool> alive;
     qu_history<test_clock> qu;
     server_context<mock_policy> ctx;
     server_multicast<mock_policy> multicast;

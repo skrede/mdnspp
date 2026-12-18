@@ -61,10 +61,9 @@ public:
         m_ctx.siblings.publish(m_ctx.info);
         m_multicast.reset();
         m_tc.clear();
-        m_ctx.response_timer.expires_after(first_probe_delay());
-        m_ctx.response_timer.async_wait([this](std::error_code ec)
+        m_ctx.wait(m_ctx.response_timer, first_probe_delay(), [this]
         {
-            if(ec || m_ctx.pa_state.state != server_state::probing) return;
+            if(m_ctx.pa_state.state != server_state::probing) return;
             if(m_ctx.stopped()) return;
             send_probe();
         });
@@ -148,10 +147,9 @@ private:
 
     void schedule_after_probe(bool more)
     {
-        m_ctx.response_timer.expires_after(m_ctx.opts.probe_interval);
-        m_ctx.response_timer.async_wait([this, more](std::error_code wait_ec)
+        m_ctx.wait(m_ctx.response_timer, m_ctx.opts.probe_interval, [this, more]
         {
-            if(wait_ec || m_ctx.pa_state.state != server_state::probing) return;
+            if(m_ctx.pa_state.state != server_state::probing) return;
             if(m_ctx.stopped()) return;
             if(more)
                 send_probe();
@@ -184,10 +182,9 @@ private:
 
     void defer_and_reprobe()
     {
-        m_ctx.response_timer.expires_after(m_ctx.opts.probe_defer_delay);
-        m_ctx.response_timer.async_wait([this](std::error_code ec)
+        m_ctx.wait(m_ctx.response_timer, m_ctx.opts.probe_defer_delay, [this]
         {
-            if(ec || m_ctx.stopped()) return;
+            if(m_ctx.stopped()) return;
             start_probing();
         });
     }

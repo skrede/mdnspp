@@ -32,7 +32,6 @@
 #include <optional>
 #include <algorithm>
 #include <string_view>
-#include <system_error>
 
 namespace mdnspp::detail {
 
@@ -167,13 +166,7 @@ private:
             return;
 
         const auto wait = (std::max)(*due - now, typename time_point::duration{});
-        m_ctx.delay_timer.expires_after(std::chrono::ceil<std::chrono::milliseconds>(wait));
-        m_ctx.delay_timer.async_wait(
-            [this](std::error_code ec)
-            {
-                if(!ec)
-                    on_delay_timer();
-            });
+        m_ctx.wait(m_ctx.delay_timer, std::chrono::ceil<std::chrono::milliseconds>(wait), [this] { on_delay_timer(); });
     }
 };
 

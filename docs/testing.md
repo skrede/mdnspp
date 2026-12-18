@@ -443,7 +443,12 @@ Unit tests cover:
   `expire()` still runs with success after a re-arm
   (timer_contract_reschedule_test). An in-process server destroyed with its
   response delay pending is not touched by the delay timer's completion
-  (timer_contract_server_delay_destroy_test)
+  (timer_contract_server_delay_destroy_test). A completion that a backend
+  queued with success before a server was destroyed does nothing at each of
+  the server's six timer sites (timer_contract_server_late_timer_test), and
+  over asio the same holds for a server and for a monitor's continuation chain
+  destroyed by an earlier timer of the same pass
+  (timer_contract_asio_late_timer_test)
 - asio backend: IPv6 interface binding (asio_ipv6_interface_test), peer
   destruction with a pending receive (asio_peer_destroy_test), completion
   tokens (tests/unit/asio_token/: asio_token_*_test), and the translation of

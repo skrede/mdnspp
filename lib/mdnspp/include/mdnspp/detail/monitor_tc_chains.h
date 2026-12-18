@@ -130,11 +130,11 @@ private:
     {
         auto &chain = m_chains.find(id)->second;
         chain.timer.expires_after(chain.delay);
-        chain.timer.async_wait([this, id](std::error_code ec)
+        chain.timer.async_wait([this, id, guard = std::weak_ptr<bool>(m_alive)](std::error_code ec)
         {
-            // ec is checked first and alone: on cancellation (stop teardown or destruction) the chain
-            // entry may already be gone.
-            if(ec)
+            // The error code and the token are checked before any member: on cancellation (stop teardown or
+            // destruction) the chains may already be gone, and a completion queued earlier still reports success.
+            if(ec || guard.expired())
                 return;
             if(m_stopped.load(std::memory_order_acquire))
                 return;

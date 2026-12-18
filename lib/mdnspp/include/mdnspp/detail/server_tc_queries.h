@@ -18,7 +18,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <algorithm>
-#include <system_error>
 
 namespace mdnspp::detail {
 
@@ -100,10 +99,9 @@ private:
 
         m_armed = true;
         m_deadline = *next;
-        m_ctx.tc_timer.expires_after(delay_until(*next));
-        m_ctx.tc_timer.async_wait([this, due = *next](std::error_code ec)
+        m_ctx.wait(m_ctx.tc_timer, delay_until(*next), [this, due = *next]
         {
-            if(ec || m_ctx.stopped())
+            if(m_ctx.stopped())
                 return;
             on_expired(due);
         });

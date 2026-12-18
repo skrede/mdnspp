@@ -343,7 +343,9 @@ Unit tests cover:
   default_poll_errors_test, default_reentrant_poll_test,
   default_nested_receive_test, wakeup_fd_test, default_context_construct_test,
   post_queue_seam_test, post_stress_test; post_queue_seam_test also pins that
-  `restart()` keeps work posted before it)
+  `restart()` keeps work posted before it; default_idle_poll_no_alloc_test
+  counts the allocations of polls with nothing due and is not built under
+  ThreadSanitizer)
 - Multi-NIC orchestration: group instance lifecycle, dynamic builder, and
   interface monitoring (tests/unit/nic_group/: nic_group_server_test (grouped servers probe
   without the unicast-response bit in each family),

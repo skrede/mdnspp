@@ -125,6 +125,13 @@ inline int default_context::compute_next_timeout_ms(std::chrono::steady_clock::t
 inline void default_context::fire_expired_timers()
 {
     m_owner.assert_current();
+    const auto now = std::chrono::steady_clock::now();
+    const bool any_due = std::ranges::any_of(m_timers, [now](const default_timer *t)
+    {
+        return t->has_pending() && now >= t->deadline();
+    });
+    if(!any_due)
+        return;
     // A handler may destroy or register timers, so each snapshot entry is re-checked before dispatch.
     const std::vector<default_timer *> timers = m_timers;
     for(default_timer *t : timers)

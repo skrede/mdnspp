@@ -39,13 +39,25 @@ public:
     explicit inproc_executor(inproc_bus<Clock> &bus)
         : m_bus(bus)
         , m_stopped{false}
+        , m_timers()
         , m_ingress()
         , m_posted_cbs()
-        , m_timers()
     {
     }
 
-    ~inproc_executor() = default;
+    // Discarded work may own timers and peers of this executor, and destroying it may post more, so repeat until both
+    // queues are empty; the closures are destroyed outside the queues and with no ingress lock held.
+    ~inproc_executor()
+    {
+        for(;;)
+        {
+            m_ingress.drain_into(m_posted_cbs);
+            if(m_posted_cbs.empty())
+                return;
+            std::deque<detail::move_only_function<void()>> discarded;
+            discarded.swap(m_posted_cbs);
+        }
+    }
 
     inproc_executor(const inproc_executor &) = delete;
     inproc_executor &operator=(const inproc_executor &) = delete;
@@ -144,9 +156,9 @@ public:
 private:
     inproc_bus<Clock> &m_bus;
     std::atomic<bool> m_stopped;
+    std::vector<std::reference_wrapper<inproc_timer_base<Clock>>> m_timers;
     detail::inproc_ingress m_ingress;
     std::deque<detail::move_only_function<void()>> m_posted_cbs;
-    std::vector<std::reference_wrapper<inproc_timer_base<Clock>>> m_timers;
 };
 
 }

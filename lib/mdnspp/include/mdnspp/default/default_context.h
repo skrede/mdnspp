@@ -1,8 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_DEFAULT_DEFAULT_CONTEXT_H
 #define HPP_GUARD_MDNSPP_DEFAULT_DEFAULT_CONTEXT_H
 
-// compute_next_timeout_ms() and fire_expired_timers() are defined in default_timer.h
-// because they dereference default_timer, which is incomplete here.
+// The timer-dependent members are defined in default_timer.h, where default_timer is complete.
 
 #include "mdnspp/policy.h"
 #include "mdnspp/endpoint.h"
@@ -43,12 +42,12 @@ public:
         : m_wsa{ec}
         , m_stopped{false}
         , m_wakeup{}
-        , m_post_queue{[this] { m_wakeup.notify(); }}
         , m_sockets{}
         , m_poll{}
         , m_owner{}
         , m_timers{}
         , m_receiver{m_sockets}
+        , m_post_queue{[this] { m_wakeup.notify(); }}
     {
         if(!ec)
             m_wakeup.create(ec);
@@ -158,12 +157,13 @@ private:
     winsock_guard m_wsa;
     std::atomic<bool> m_stopped;
     detail::wakeup_fd m_wakeup;
-    detail::post_queue<> m_post_queue;
     detail::socket_registry m_sockets;
     detail::poll_set m_poll;
     detail::executor_owner m_owner;
     std::vector<default_timer *> m_timers;
     detail::datagram_dispatcher m_receiver;
+    // Last, so queued closures are destroyed first, while the timer and socket lists they deregister from still exist.
+    detail::post_queue<> m_post_queue;
 
     default_context(checked, std::error_code ec)
         : default_context(ec)

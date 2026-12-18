@@ -30,6 +30,18 @@ public:
     {
     }
 
+    post_queue(const post_queue &) = delete;
+    post_queue &operator=(const post_queue &) = delete;
+    post_queue(post_queue &&) = delete;
+    post_queue &operator=(post_queue &&) = delete;
+
+    // A discarded closure may own a peer whose destruction posts its completion, so clear until nothing is left.
+    ~post_queue()
+    {
+        while(pending())
+            clear();
+    }
+
     void post(move_only_function<void()> fn)
     {
         bool need_wake = false;

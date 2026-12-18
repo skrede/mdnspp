@@ -345,7 +345,11 @@ Unit tests cover:
   post_queue_seam_test, post_stress_test; post_queue_seam_test also pins that
   `restart()` keeps work posted before it; default_idle_poll_no_alloc_test
   counts the allocations of polls with nothing due and is not built under
-  ThreadSanitizer)
+  ThreadSanitizer; default_context_teardown_test destroys a context with queued
+  work that owns timers, sockets or peers of it, including work that is posted
+  while the queue is being destroyed; default_context_teardown_query_test does
+  the same with a running querier, sends one query on the real multicast group
+  and carries the ctest label `multicast_probe`)
 - Multi-NIC orchestration: group instance lifecycle, dynamic builder, and
   interface monitoring (tests/unit/nic_group/: nic_group_server_test (grouped servers probe
   without the unicast-response bit in each family),
@@ -411,6 +415,7 @@ Unit tests cover:
   (tests/unit/asio_receive/). Without such an interface the multicast cases
   skip, and fail under `MDNSPP_REQUIRE_NETWORK`. The label is set per ctest
   target: `default_conformance_receive_metadata_multicast_test`,
+  `default_context_teardown_query_test`,
   `encrypt_asio_adapters_test`, `lifetime_server_coroutine_test` and the whole
   of `asio_receive_metadata_test`, which also holds the asio loopback unicast
   and TTL cases, carry the ctest label `multicast_probe`. The macOS workflow
@@ -423,7 +428,10 @@ Unit tests cover:
   inproc_socket_error_code_test)
 - In-process executor threading: posts from several threads each run once and
   in posting order per thread, and `stop()` from another thread ends `run()`
-  (inproc_executor_post_test)
+  (inproc_executor_post_test); an executor destroyed with queued work that owns
+  timers, a running querier or a destroyed querier's completion destroys it
+  uninvoked, also work posted during that destruction
+  (inproc_executor_teardown_test)
 - In-process bus reentrancy: a receive handler that opens sockets, destroys
   another socket or closes its own during a multicast delivery
   (inproc_bus_reentrancy_test)

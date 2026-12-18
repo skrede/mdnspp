@@ -172,7 +172,8 @@ on another thread after the worker joins.
 A `default_timer` ended by `expires_after`, `cancel` or its destructor posts the
 `operation_canceled` completion to the context. It runs in a later `run()` or
 `poll_one()` (a stopped context keeps it queued until then) and is destroyed
-uninvoked with the context.
+uninvoked with the context. Queued work may own timers, sockets or peers of that
+context; they are destroyed with it while the context is still usable.
 
 `mdnspp::context ctx(ec)` reports a failure to create the context's wakeup
 descriptor (on Windows also a Winsock start-up failure) through `ec`, and clears
@@ -347,7 +348,9 @@ executor.run();   // blocks until executor.stop() — same as ctx.run()
 All components must share the same `executor` (and by extension the same `bus`).
 An `inproc_timer` ended by `expires_after`, `cancel` or its destructor posts the
 `operation_canceled` completion to the executor; it runs in the next `drain()`
-or `run()` and is destroyed uninvoked with the executor.
+or `run()` and is destroyed uninvoked with the executor. Queued work may own
+timers or peers of that executor; they are destroyed with it while the executor
+is still usable.
 
 See [In-Process Bus guide](inproc-bus.md) for architecture, bus topology, and full
 usage patterns.

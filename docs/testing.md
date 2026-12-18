@@ -408,9 +408,10 @@ Unit tests cover:
   asio_receive_metadata_test and asio_receive_v6_only_test
   (tests/unit/asio_receive/). Without such an interface the multicast cases
   skip, and fail under `MDNSPP_REQUIRE_NETWORK`. The label is set per ctest
-  target: `default_conformance_receive_metadata_multicast_test` and the whole
-  of `asio_receive_metadata_test`, which also holds the asio loopback unicast
-  and TTL cases, carry the ctest label `multicast_probe`. The macOS workflow
+  target: `default_conformance_receive_metadata_multicast_test`,
+  `encrypt_asio_adapters_test` and the whole of `asio_receive_metadata_test`,
+  which also holds the asio loopback unicast and TTL cases, carry the ctest
+  label `multicast_probe`. The macOS workflow
   runs the labeled targets in a separate step as root (Apple TN3179, local
   network privacy denies multicast to unprivileged processes) and every other
   target unprivileged

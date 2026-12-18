@@ -162,7 +162,10 @@ The service monitor keeps one schedule per tracked service instance and
 rebuilds it on every SRV record with a positive TTL that arrives for the
 instance, so a received SRV record resets the refresh clock. Each fire point
 sends one query for the instance's SRV and TXT records and the A and AAAA
-records of its SRV target.
+records of its SRV target. The PTR record of each instance of a watched service
+type has a schedule of its own, built the same way from the PTR's wire TTL; its
+fire point sends a PTR query for the service type, which renews the PTR records
+of every instance of the type that is due.
 
 Risk of changing: Fewer thresholds means fewer retries before expiry --
 acceptable on stable networks but risky on unreliable links. Earlier thresholds

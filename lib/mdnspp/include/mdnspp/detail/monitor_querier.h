@@ -4,11 +4,9 @@
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/query_backoff.h"
-#include "mdnspp/detail/dns_query_multi.h"
 #include "mdnspp/detail/monitor_queries.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_tc_chains.h"
-#include "mdnspp/detail/record_cache_access.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/dns_name.h"
@@ -65,9 +63,10 @@ public:
     monitor_tc_chains<P> &chains() noexcept { return m_chains; }
     const monitor_tc_chains<P> &chains() const noexcept { return m_chains; }
 
-    void watch(dns_name type)
+    void watch(const dns_name &type)
     {
-        m_schedule.add_watch(std::move(type), [this] { return initial_query_delay(m_rng, m_mdns_opts); });
+        if(m_schedule.add_watch(type, [this] { return initial_query_delay(m_rng, m_mdns_opts); }) && refreshing())
+            m_schedule.ptr_refresh().adopt(type, m_cache.find(type, dns_type::ptr), m_mdns_opts, m_rng);
     }
 
     void unwatch(const dns_name &type) { m_schedule.remove_watch(type); }
@@ -80,13 +79,20 @@ public:
     // Returns whether a schedule was built.
     bool rebuild_refresh(const dns_name &instance, uint32_t wire_ttl)
     {
-        if(!monitor_schedule<Clock>::refreshes(m_opts.mode) || m_mdns_opts.ttl_refresh_thresholds.empty())
+        if(!refreshing())
             return false;
         m_schedule.rebuild_refresh({instance, dns_type::srv}, wire_ttl, m_mdns_opts, m_rng);
         return true;
     }
 
     void forget_refresh(const dns_name &instance) { m_schedule.drop_refresh({instance, dns_type::srv}); }
+
+    bool rebuild_ptr_refresh(const dns_name &type, const dns_name &instance, uint32_t wire_ttl)
+    {
+        return refreshing() && m_schedule.rebuild_ptr_refresh(type, instance, wire_ttl, m_mdns_opts, m_rng);
+    }
+
+    void forget_ptr_refresh(const dns_name &instance) { m_schedule.ptr_refresh().drop(instance); }
 
     void arm()
     {
@@ -115,19 +121,15 @@ public:
     }
 
     // The send results are false when a failed send's on_error destroyed the monitor.
-    bool send_ptr_query(std::string_view svc_type)
+    bool send_ptr_query(std::string_view svc_type, const std::vector<dns_name> &refreshed = {})
     {
-        auto packets = build_ptr_query(svc_type, m_cache.find(dns_name(svc_type), dns_type::ptr), m_mdns_opts);
+        auto packets = ptr_query_packets(m_cache, svc_type, refreshed, m_mdns_opts);
         return packets.empty() || m_chains.send(std::move(packets));
     }
 
     bool send_instance_query(const dns_name &instance)
     {
-        auto find = [this](const dns_name &name, dns_type type) {
-            return record_cache_access<Clock>::lookup(m_cache, name, type);
-        };
-        auto packets = build_multi_query(instance_questions(instance, find, m_mdns_opts),
-                                         m_mdns_opts.max_query_payload);
+        auto packets = instance_query_packets(m_cache, instance, m_mdns_opts);
         return packets.empty() || m_chains.send(std::move(packets));
     }
 
@@ -146,6 +148,8 @@ private:
     move_only_function<void()> m_sweep_cb;
     due_callback m_due_cb;
 
+    bool refreshing() const { return m_schedule.refreshes(m_opts.mode) && !m_mdns_opts.ttl_refresh_thresholds.empty(); }
+
     // Expired records are swept on every tick, in every mode.
     void on_tick()
     {
@@ -158,18 +162,28 @@ private:
         m_sweep_cb();
         if(guard.expired())
             return;
-        auto now = Clock::now();
+        if(send_due_queries(Clock::now()))
+            arm();
+    }
+
+    bool send_due_queries(time_point now)
+    {
         for(const auto &type : m_schedule.take_due_watches(m_opts.mode, now, m_mdns_opts))
         {
             if(!send_ptr_query(type))
-                return;
+                return false;
+        }
+        for(const auto &due : m_schedule.take_due_ptr_refreshes(m_opts.mode, now))
+        {
+            if(!send_ptr_query(due.type.str(), due.instances))
+                return false;
         }
         for(const auto &instance : m_schedule.take_due_refreshes(m_opts.mode, now))
         {
             if(!send_instance_query(instance))
-                return;
+                return false;
         }
-        arm();
+        return true;
     }
 
     void send(const std::vector<std::byte> &packet, std::string_view context)

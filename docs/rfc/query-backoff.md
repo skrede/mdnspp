@@ -81,6 +81,8 @@ See also: [examples/service_monitor/](../../examples/service_monitor/)
 | Implemented | Per-watch scheduling | Each watched type carries its own deadline; one timer fires at the earliest deadline and only due watches are queried |
 | Implemented | Randomized first-query delay (20–120 ms) | Per RFC 6762 section 5.2, drawn from `[response_delay_min, response_delay_max]` |
 | Implemented | TTL refresh queries at 80/85/90/95% | The strategy section 5.2 recommends, with the recommended 2% random jitter per threshold |
+| Implemented | PTR refresh queries for known instances | `discover` and `ttl_refresh` mode: the same thresholds and jitter as the SRV refresh, for the PTR records of the instances of watched types; no refresh in `observe` mode or for a type nobody watches (section 5.2) |
+| Library choice | One PTR refresh query per type | Instances of a type that are due within a second share one query, none before half of its PTR's lifetime has passed; the refresh queries of a type stay a second apart unless a PTR TTL is below four seconds or the type is watched again in between |
 | Implemented | Configurable backoff parameters | `initial_interval`, `max_interval`, `backoff_multiplier` |
 | Implemented | Client-side known-answer continuation (TC bit on queries) | Scheduled PTR queries, instance queries (TTL refresh, follow-ups, `query_service_instance()`) carry cached known answers, split across TC continuations when needed; see [tc-handling.md](tc-handling.md) |
 | Implemented | Follow-up queries for missing records | `discover` and `ttl_refresh` mode: SRV and TXT of an instance a PTR names, A and AAAA of an SRV target without an address; first-query delay, then 1 s, 2 s and 4 s, at most four sends per question |
@@ -155,6 +157,43 @@ query serves `query_service_instance()`. If a fresh SRV record arrives before al
 thresholds fire, the remaining refresh schedule is replaced by a new one
 computed from the arrival time. A schedule whose fire points are all spent is
 dropped until the next SRV record arrives.
+
+#### PTR refresh
+
+The PTR record is what keeps an instance listed, so it has a schedule of its
+own, in the same modes. Every PTR record with a positive TTL that arrives for an
+instance of a watched service type rebuilds the schedule of that instance:
+`make_refresh_schedule` computes the fire points from the PTR's wire TTL with the
+same thresholds and jitter as above, and a PTR that arrives before the last
+point starts the process over from the new TTL, as section 5.2 describes. When
+`watch()` adds a type whose PTR records are already cached, each of them gets a
+schedule computed from the time it arrived; a fire point that has already passed
+is due at once, so a PTR close to its expiry is still asked for, and a PTR that
+received a goodbye gets none. The schedule ends when the instance's
+PTR goodbye arrives, when the PTR leaves the cache or when the type is unwatched. An
+instance that lost only its SRV record keeps it. A PTR whose fire points are all
+spent and unanswered expires at 100% of its lifetime, and the instance is lost
+(see [Loss follows the PTR](../api/monitor_options.md#loss-follows-the-ptr)).
+
+Section 5.2 allows this maintenance only for records with a local client that has
+an active interest in them. The monitor therefore builds a PTR schedule only for a
+type that is watched, and never in `observe` mode or with an empty threshold list.
+
+When a fire point is reached, the monitor sends one PTR query for the instance's
+service type. Because one answer renews every PTR of the type, the instances of
+a type that are due share the query: a type with a fire point due also takes the
+fire points of its instances within the next second, but a point that is not yet
+due is taken only once half of its record's lifetime has passed (the earliest
+point section 5.2 recommends for a refresh). The refresh queries of one
+type are therefore at least a second apart, the spacing section 5.2 requires
+between the first two queries of a name, unless a PTR has a TTL below four
+seconds or the type is unwatched and watched again in between. In `discover` mode the discovery query of the type keeps its own
+schedule and may be sent at the same time as a refresh query. Grouping by type
+and the one-second window are library choices. The PTR records of the due instances are left out of
+the known answers, since listing them would suppress the answer that renews them
+(section 7.1); the other PTR records of the type above `ka_suppression_fraction` of
+their TTL are listed as for any PTR query. The PTR schedules are bounded by the
+cache: one per cached PTR record of a watched type.
 
 ### Follow-up queries
 

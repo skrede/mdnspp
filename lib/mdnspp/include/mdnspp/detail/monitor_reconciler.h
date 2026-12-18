@@ -36,11 +36,13 @@ class monitor_reconciler
 public:
     using refresh_callback = typename monitor_instance_step<Clock>::refresh_callback;
     using forget_callback = typename monitor_instance_step<Clock>::forget_callback;
+    using ptr_refresh_callback = typename monitor_instance_step<Clock>::ptr_refresh_callback;
 
     monitor_reconciler(const record_cache<Clock> &cache, const monitor_schedule<Clock> &schedule,
                        monitor_options &opts, monitor_interest &interest, monitor_reconfirm<Clock> &reconfirm,
                        monitor_follow_ups<Clock> &follow_ups, const std::shared_ptr<bool> &alive,
-                       refresh_callback refresh_cb, forget_callback forget_cb)
+                       refresh_callback refresh_cb, forget_callback forget_cb, ptr_refresh_callback ptr_refresh_cb,
+                       forget_callback ptr_forget_cb)
         : m_opts(opts)
         , m_interest(interest)
         , m_reconfirm(reconfirm)
@@ -48,13 +50,15 @@ public:
         , m_alive(alive)
         , m_refresh_cb(std::move(refresh_cb))
         , m_forget_cb(std::move(forget_cb))
+        , m_ptr_refresh_cb(std::move(ptr_refresh_cb))
+        , m_ptr_forget_cb(std::move(ptr_forget_cb))
         , m_lookup(cache, schedule)
         , m_published()
         , m_view(m_lookup, m_published, interest)
         , m_holds()
         , m_snapshot()
         , m_step(m_interest, m_holds, m_published, m_lookup, m_reconfirm, m_follow_ups, m_view, m_refresh_cb,
-                 m_forget_cb)
+                 m_forget_cb, m_ptr_refresh_cb, m_ptr_forget_cb)
     {
     }
 
@@ -143,6 +147,8 @@ private:
     const std::shared_ptr<bool> &m_alive;
     refresh_callback m_refresh_cb;
     forget_callback m_forget_cb;
+    ptr_refresh_callback m_ptr_refresh_cb;
+    forget_callback m_ptr_forget_cb;
     monitor_lookup<Clock> m_lookup;
     monitor_published m_published;
     monitor_instance_view<Clock> m_view;

@@ -58,8 +58,8 @@ Controls the query scheduling strategy used by `service_monitor`.
 | Value | Description |
 |-------|-------------|
 | `observe` | Passive only. Nothing is transmitted: no discovery queries, no refresh queries, no reconfirm queries and no follow-up queries. Records are accumulated solely from overheard multicast traffic and expire naturally at TTL, so `on_lost` waits for the PTR record's expiry or goodbye. `query_service_type()` and `query_service_instance()` still send their queries in this mode. |
-| `ttl_refresh` | No discovery queries, but cached records are proactively refreshed at 80/85/90/95% of their wire TTL (configurable via `mdns_options::ttl_refresh_thresholds`). Keeps known services alive without issuing new PTR queries. Reconfirms an instance whose SRV record expired (see [Reconfirm](#reconfirm)) and asks for the SRV, TXT and address records an instance is missing (see [Follow-up queries](service_monitor.md#follow-up-queries)). Records expire if the remote stops responding. |
-| `discover` | Full RFC 6762 §5.2 continuous discovery (default). Per-type PTR queries with exponential backoff plus TTL refresh for known instances, and the same reconfirm and follow-up queries as `ttl_refresh`. Explicit query functions layer additional manual queries on top of automatic scheduling. |
+| `ttl_refresh` | No discovery queries, but the records of known instances are renewed before they expire, at 80/85/90/95% of their wire TTL (configurable via `mdns_options::ttl_refresh_thresholds`): a PTR query for the service type renews the PTR records of the watched type's instances, and an instance query renews the SRV, TXT and address records. A type that is not watched is never asked for; a new service that answers a renewal query is found like any other. Reconfirms an instance whose SRV record expired (see [Reconfirm](#reconfirm)) and asks for the SRV, TXT and address records an instance is missing (see [Follow-up queries](service_monitor.md#follow-up-queries)). Records expire if the remote stops responding. |
+| `discover` | Full RFC 6762 §5.2 continuous discovery (default). Per-type PTR queries with exponential backoff plus the same renewal of known instances as `ttl_refresh` (PTR, SRV, TXT and address records), and the same reconfirm and follow-up queries. Explicit query functions layer additional manual queries on top of automatic scheduling. |
 
 ### update_event
 
@@ -110,6 +110,8 @@ A host that follows the SHOULD announces the new SRV, TXT or address records wit
 > The cache-flush bit MUST NOT ever be set in any shared resource record.  To do so would cause all the other shared versions of this resource record with different rdata from different responders to be immediately deleted from all the caches on the network.
 
 The cache ignores the bit on a PTR record, so a cache-flush announcement can never end an instance. That guard is a library choice against a sender that breaks the rule above.
+
+A PTR record that nobody renewed would end every instance at its TTL, so in `discover` and `ttl_refresh` mode the monitor renews it: for each instance of a watched type it asks for the service type again at each of the `mdns_options::ttl_refresh_thresholds` points of the PTR's wire TTL (RFC 6762 §5.2), with the PTR of the instance left out of the known answers. A responder that answers keeps its instance listed with no event, whatever the TTLs of its PTR and SRV records. A PTR that arrives starts the schedule over, and a PTR that was cached before its type was watched is renewed on the schedule of its original arrival; a goodbye, the PTR leaving the cache and `unwatch()` end it, and an instance that lost only its SRV record keeps it. A responder that stays silent is lost when its PTR expires, or ten seconds after its SRV record expired, whichever comes first. `observe` mode sends no renewal query.
 
 ### An instance no PTR names
 

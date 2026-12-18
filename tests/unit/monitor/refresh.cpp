@@ -1,5 +1,6 @@
 #include "fixture.h"
 
+#include "support/query_packets.h"
 #include "support/response_packets.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -91,11 +92,12 @@ TEST_CASE("ttl_refresh: a refresh point less than a millisecond ahead arms a one
 
     f.socket().clear_sent();
     f.fire_after(f.timer().last_duration());
-    REQUIRE(f.socket().sent_packets().size() == 1);
-    CHECK(static_cast<uint8_t>(f.socket().sent_packets()[0].data[5]) == 0x04);
+    REQUIRE(f.socket().sent_packets().size() == 2);
+    CHECK(static_cast<uint8_t>(f.socket().sent_packets()[0].data[5]) == 0x01);
+    CHECK(static_cast<uint8_t>(f.socket().sent_packets()[1].data[5]) == 0x04);
 }
 
-TEST_CASE("per-watch scheduling: a TTL-refresh fire point does not trigger PTR queries",
+TEST_CASE("per-watch scheduling: a TTL-refresh fire point asks only for the type of its instance",
           "[monitor][scheduler][per-watch]")
 {
     monitor_fixture f{found_options(mdnspp::monitor_mode::discover), slow_backoff_refresh()};
@@ -108,8 +110,13 @@ TEST_CASE("per-watch scheduling: a TTL-refresh fire point does not trigger PTR q
     f.socket().clear_sent();
     f.fire_after(std::chrono::milliseconds{80001});
 
-    REQUIRE(f.socket().sent_packets().size() == 1);
-    const auto &data = f.socket().sent_packets()[0].data;
+    REQUIRE(f.socket().sent_packets().size() == 2);
+    auto ptr_query = mdnspp::test_support::decode_query(f.socket().sent_packets()[0].data);
+    REQUIRE(ptr_query.questions.size() == 1);
+    CHECK(mdnspp::test_support::asks(ptr_query, "_http._tcp.local", mdnspp::dns_type::ptr));
+    CHECK_FALSE(mdnspp::test_support::asks(ptr_query, "_ftp._tcp.local", mdnspp::dns_type::ptr));
+
+    const auto &data = f.socket().sent_packets()[1].data;
     REQUIRE(data.size() >= 12);
     // The multi-question instance refresh has qdcount == 4; a PTR query has 1.
     CHECK(static_cast<uint8_t>(data[5]) == 0x04);

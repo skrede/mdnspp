@@ -50,6 +50,8 @@ struct reconcile_rig
     std::vector<std::string> log;
     std::vector<std::string> refreshes;
     std::vector<std::string> forgets;
+    std::vector<std::string> ptr_refreshes;
+    std::vector<std::string> ptr_forgets;
     std::vector<mdnspp::resolved_service> payloads;
     std::vector<std::size_t> visible_at_event;
     mdnspp::monitor_options opts;
@@ -70,6 +72,8 @@ struct reconcile_rig
         , log()
         , refreshes()
         , forgets()
+        , ptr_refreshes()
+        , ptr_forgets()
         , payloads()
         , visible_at_event()
         , opts(make_options())
@@ -87,7 +91,12 @@ struct reconcile_rig
                      [](const mdnspp::dns_name &) {})
         , rec(cache, schedule, opts, interest, reconfirm, follow_ups, alive,
               [this](const mdnspp::dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },
-              [this](const mdnspp::dns_name &name) { forgets.push_back(name.str()); })
+              [this](const mdnspp::dns_name &name) { forgets.push_back(name.str()); },
+              [this](const mdnspp::dns_name &type, const mdnspp::dns_name &name, uint32_t ttl)
+              {
+                  ptr_refreshes.push_back(type.str() + " " + name.str() + " " + std::to_string(ttl));
+              },
+              [this](const mdnspp::dns_name &name) { ptr_forgets.push_back(name.str()); })
         , receiver(cache, rec, alive)
     {
     }

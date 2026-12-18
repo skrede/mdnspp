@@ -70,6 +70,17 @@ move_only_function<void(const dns_name &, uint32_t)> make_refresh_hook(Querier &
 }
 
 template <typename Querier, typename Loop>
+move_only_function<void(const dns_name &, const dns_name &, uint32_t)>
+make_ptr_refresh_hook(Querier &querier, const std::unique_ptr<Loop> &loop)
+{
+    return [&querier, &loop](const dns_name &type, const dns_name &instance, uint32_t wire_ttl)
+    {
+        if(querier.rebuild_ptr_refresh(type, instance, wire_ttl) && loop)
+            querier.arm();
+    };
+}
+
+template <typename Querier, typename Loop>
 move_only_function<void()> make_wake_hook(Querier &querier, const std::unique_ptr<Loop> &loop)
 {
     return [&querier, &loop]
@@ -83,6 +94,12 @@ template <typename Querier>
 move_only_function<void(const dns_name &)> make_forget_hook(Querier &querier)
 {
     return [&querier](const dns_name &instance) { querier.forget_refresh(instance); };
+}
+
+template <typename Querier>
+move_only_function<void(const dns_name &)> make_ptr_forget_hook(Querier &querier)
+{
+    return [&querier](const dns_name &instance) { querier.forget_ptr_refresh(instance); };
 }
 
 // The monitor handles a batch before the user's callback sees it; the user's callback lives in the cache, so it is not

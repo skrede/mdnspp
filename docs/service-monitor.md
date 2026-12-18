@@ -93,8 +93,8 @@ The `mode` field in `monitor_options` controls how the monitor issues queries.
 
 | Mode | Queries sent | Use case |
 |------|-------------|----------|
-| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries + reconfirm + follow-up queries | Continuous querying as in RFC 6762 section 5.2 |
-| `ttl_refresh` | TTL refresh queries + reconfirm + follow-up queries (no initial burst) | Keep known services alive; do not actively hunt for new ones |
+| `discover` (default) | Exponential backoff PTR queries + TTL refresh queries (PTR, SRV, TXT, address) + reconfirm + follow-up queries | Continuous querying as in RFC 6762 section 5.2 |
+| `ttl_refresh` | TTL refresh queries (PTR of watched types, SRV, TXT, address) + reconfirm + follow-up queries (no initial burst) | Keep known services alive; do not actively hunt for new ones |
 | `observe` | None | Passive listener; rely entirely on overheard multicast traffic |
 
 In `observe` mode nothing is sent automatically; `query_service_type()` and
@@ -289,9 +289,14 @@ record TTL is tracked. Refresh queries are sent at 80%, 85%, 90%, and 95% of
 the wire TTL to prevent expiry (the strategy RFC 6762 section 5.2 recommends); each one asks for the SRV and TXT of the
 instance and the A and AAAA of its SRV target, with the cached records above
 half their TTL as known answers. An instance tracked through
-`query_service_instance()` without a PTR is refreshed the same way. Thresholds
-and jitter are controlled by `mdns_options::ttl_refresh_thresholds` and
-`mdns_options::refresh_jitter_pct`.
+`query_service_instance()` without a PTR is refreshed the same way. The PTR
+record of each instance of a watched type has a schedule of its own, built from
+the PTR's wire TTL: the monitor asks for the service type at the same
+thresholds, one query for all instances that are due, with their PTR records
+left out of the known answers, so a service that answers is never reported lost
+because its PTR record ran out. A type that is not watched is never asked for,
+and `observe` mode sends nothing. Thresholds and jitter are controlled by
+`mdns_options::ttl_refresh_thresholds` and `mdns_options::refresh_jitter_pct`.
 
 See [mDNS Options](mdns-options.md) for tuning details.
 

@@ -6,11 +6,13 @@
 #include "mdnspp/detail/service_view.h"
 #include "mdnspp/detail/dns_query_multi.h"
 #include "mdnspp/detail/record_cache_slot.h"
+#include "mdnspp/detail/record_cache_access.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
 #include "mdnspp/mdns_options.h"
+#include "mdnspp/record_cache.h"
 
 #include <chrono>
 #include <vector>
@@ -70,6 +72,14 @@ inline std::vector<std::vector<std::byte>> build_ptr_query(std::string_view serv
     return build_dns_query_tc(service_type, dns_type::ptr, known_answers, opts.max_query_payload);
 }
 
+template <typename Clock>
+std::vector<std::vector<std::byte>> ptr_query_packets(const record_cache<Clock> &cache, std::string_view service_type,
+                                                      const std::vector<dns_name> &disputed,
+                                                      const mdns_options &opts)
+{
+    return build_ptr_query(service_type, cache.find(dns_name(service_type), dns_type::ptr), opts, disputed);
+}
+
 template <typename Find>
 std::vector<mdns_record_variant> known_answers_of(const dns_name &name, dns_type type, Find &find,
                                                   const mdns_options &opts)
@@ -104,6 +114,17 @@ std::vector<query_question> instance_questions(const dns_name &instance, Find &f
     add_question(questions, anchor.srv_name, dns_type::a, find, opts);
     add_question(questions, anchor.srv_name, dns_type::aaaa, find, opts);
     return questions;
+}
+
+template <typename Clock>
+std::vector<std::vector<std::byte>> instance_query_packets(const record_cache<Clock> &cache, const dns_name &instance,
+                                                           const mdns_options &opts)
+{
+    auto find = [&cache](const dns_name &name, dns_type type)
+    {
+        return record_cache_access<Clock>::lookup(cache, name, type);
+    };
+    return build_multi_query(instance_questions(instance, find, opts), opts.max_query_payload);
 }
 
 }

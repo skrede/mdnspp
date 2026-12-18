@@ -60,7 +60,8 @@ protected:
                        make_wake_hook(m_querier, this->m_loop), make_give_up_hook(m_interest, m_follow_ups))
         , m_interest()
         , m_reconciler(m_cache, m_querier.schedule(), m_opts, m_interest, m_reconfirm, m_follow_ups,
-                       this->m_alive, make_refresh_hook(m_querier, this->m_loop), make_forget_hook(m_querier))
+                       this->m_alive, make_refresh_hook(m_querier, this->m_loop), make_forget_hook(m_querier),
+                       make_ptr_refresh_hook(m_querier, this->m_loop), make_ptr_forget_hook(m_querier))
         , m_receiver(m_cache, m_reconciler, this->m_alive)
     {
         install_pinned();

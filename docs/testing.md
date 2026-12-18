@@ -210,6 +210,22 @@ Unit tests cover:
   the middle of a batch, a sweep tick, a cache callback or an error report
   (monitor_destroy_in_callback_test, monitor_destroy_in_sweep_test,
   monitor_destroy_in_cache_callback_test, monitor_destroy_in_error_test); the
+  renewal of PTR records (monitor_ptr_refresh_test: a host that answers every
+  query stays listed past the lifetimes of its PTR and SRV records in ttl_refresh
+  and discover mode, and a silent host is asked at each threshold and lost by
+  timeout at its PTR expiry; monitor_ptr_refresh_schedule_test: the fire points of
+  make_refresh_schedule with jitter, the grouping of instances due within a second,
+  the half-lifetime floor of an early point and the unwatched and observe cases of
+  the schedule; monitor_ptr_refresh_scope_test: no query in observe mode, without
+  thresholds or for an unwatched type, only the due type asked for, queries at
+  least a second apart for fifty unanswered PTRs, and unwatch and a goodbye ending
+  the refresh; monitor_ptr_refresh_renewal_test: an answered refresh resetting the
+  schedule, an instance that lost only its SRV keeping its refresh, the known
+  answers of a refresh query, and the refresh the reconciler starts and ends for a
+  PTR; monitor_ptr_refresh_cached_test: a type watched again, or first watched
+  after its PTR was heard, refreshed from the arrival of the cached PTR, one query
+  at once for a PTR past its last threshold, and none for a withdrawn PTR or in
+  observe mode); the
   detail-tier monitor_*_test targets under
   tests/unit/monitor_detail/ cover the instance derivation, the diff and the
   reconciler, among them monitor_snapshot_publish_test, which pins that a

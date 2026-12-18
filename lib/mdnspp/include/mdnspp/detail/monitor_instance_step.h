@@ -30,11 +30,13 @@ class monitor_instance_step
 public:
     using refresh_callback = move_only_function<void(const dns_name &, uint32_t)>;
     using forget_callback = move_only_function<void(const dns_name &)>;
+    using ptr_refresh_callback = move_only_function<void(const dns_name &, const dns_name &, uint32_t)>;
 
     monitor_instance_step(monitor_interest &interest, monitor_holds<Clock> &holds, monitor_published &published,
                           const monitor_lookup<Clock> &lookup, monitor_reconfirm<Clock> &reconfirm,
                           monitor_follow_ups<Clock> &follow_ups, const monitor_instance_view<Clock> &view,
-                          refresh_callback &refresh_cb, forget_callback &forget_cb)
+                          refresh_callback &refresh_cb, forget_callback &forget_cb,
+                          ptr_refresh_callback &ptr_refresh_cb, forget_callback &ptr_forget_cb)
         : m_interest(interest)
         , m_holds(holds)
         , m_published(published)
@@ -44,6 +46,8 @@ public:
         , m_view(view)
         , m_refresh_cb(refresh_cb)
         , m_forget_cb(forget_cb)
+        , m_ptr_refresh_cb(ptr_refresh_cb)
+        , m_ptr_forget_cb(ptr_forget_cb)
     {
     }
 
@@ -66,6 +70,8 @@ private:
     const monitor_instance_view<Clock> &m_view;
     refresh_callback &m_refresh_cb;
     forget_callback &m_forget_cb;
+    ptr_refresh_callback &m_ptr_refresh_cb;
+    forget_callback &m_ptr_forget_cb;
 
     std::optional<dns_name> gate(const instance_touch &touch)
     {
@@ -75,6 +81,7 @@ private:
         if(!type)
         {
             m_forget_cb(touch.instance);
+            m_ptr_forget_cb(touch.instance);
             m_follow_ups.forget(touch.instance);
         }
         return type;
@@ -85,6 +92,7 @@ private:
     {
         bool was_visible = m_view.visible(touch.instance);
         track_refresh(touch, derived);
+        track_ptr_refresh(touch, type, derived);
         if(derived.ptr_present)
             m_interest.note_ptr(touch.instance);
         m_reconfirm.after_reconcile(touch, type, derived, was_visible, m_view.interest_only(touch.instance));
@@ -104,6 +112,16 @@ private:
             m_forget_cb(touch.instance);
         else if(touch.srv_refresh_ttl)
             m_refresh_cb(touch.instance, *touch.srv_refresh_ttl);
+    }
+
+    // A PTR that is gone or withdrawn ends its refresh; an instance that lost only its SRV keeps it.
+    void track_ptr_refresh(const instance_touch &touch, const dns_name &type, const derived_instance &derived)
+    {
+        auto renewed = touch.ptr_ttls.find(type);
+        if(!derived.ptr_present || touch.ptr_withdrawn_by(type))
+            m_ptr_forget_cb(touch.instance);
+        else if(renewed != touch.ptr_ttls.end())
+            m_ptr_refresh_cb(type, touch.instance, renewed->second);
     }
 
     void lose(const instance_touch &touch, std::vector<monitor_event> &events)

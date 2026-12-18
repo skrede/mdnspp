@@ -15,6 +15,7 @@
 #include <utility>
 #include <variant>
 #include <optional>
+#include <algorithm>
 #include <type_traits>
 
 namespace mdnspp::detail {
@@ -32,6 +33,7 @@ struct instance_touch
         , ptr_goodbye(false)
         , ptr_goodbye_owners()
         , ptr_lost_owners()
+        , ptr_ttls()
     {
     }
 
@@ -45,6 +47,12 @@ struct instance_touch
     bool ptr_goodbye;
     std::vector<dns_name> ptr_goodbye_owners;
     std::vector<dns_name> ptr_lost_owners;
+    std::map<dns_name, uint32_t> ptr_ttls;
+
+    bool ptr_withdrawn_by(const dns_name &owner) const
+    {
+        return std::ranges::find(ptr_goodbye_owners, owner) != ptr_goodbye_owners.end();
+    }
 
     loss_reason loss() const { return ptr_loss.value_or(ptr_goodbye ? loss_reason::goodbye : loss_reason::timeout); }
 };
@@ -108,6 +116,8 @@ inline void touch_inserted_ptr(touched_instances &touched, const record_ptr &ptr
     touch.ptr_goodbye |= ptr.ttl == 0;
     if(ptr.ttl == 0)
         touch.ptr_goodbye_owners.push_back(ptr.name);
+    else
+        touch.ptr_ttls.insert_or_assign(ptr.name, ptr.ttl);
 }
 
 inline void touch_inserted(touched_instances &touched, const mdns_record_variant &rec)

@@ -43,6 +43,14 @@ private:
     asio::ip::udp::socket m_socket;
 };
 
+// Winsock answers a SO_REUSEADDR bind on a port held with SO_EXCLUSIVEADDRUSE with WSAEACCES:
+// https://learn.microsoft.com/en-us/windows/win32/winsock/using-so-reuseaddr-and-so-exclusiveaddruse
+#ifdef _WIN32
+constexpr std::errc held_port_error = std::errc::permission_denied;
+#else
+constexpr std::errc held_port_error = std::errc::address_in_use;
+#endif
+
 void require_open(const std::error_code &ec)
 {
     if(ec)
@@ -100,7 +108,7 @@ TEST_CASE("a send to an IPv6 destination from an IPv4 socket reports a system ca
     CHECK(ec.category() == std::system_category());
 }
 
-TEST_CASE("a construction on a busy port reports address_in_use in the system category", "[asio][socket][errors]")
+TEST_CASE("a construction on a busy port reports the bind error in the system category", "[asio][socket][errors]")
 {
     exclusive_holder holder;
     asio::io_context io;
@@ -110,7 +118,7 @@ TEST_CASE("a construction on a busy port reports address_in_use in the system ca
         SKIP("the platform allows a second bind on the held port");
     INFO("category " << ec.category().name() << ", value " << ec.value());
     CHECK(ec.category() == std::system_category());
-    CHECK(ec == std::errc::address_in_use);
+    CHECK(ec == held_port_error);
 }
 
 TEST_CASE("a throwing construction on a busy port throws a system category error", "[asio][socket][errors]")

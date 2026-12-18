@@ -114,17 +114,17 @@ std::size_t reads_of_new_address(std::size_t instances, std::size_t addresses)
 TEST_CASE("a repeated address of a host 100 listed instances target reads as few cached records as with 10",
           "[resolver_fan_out_cost]")
 {
-    fan_out_rig small{10, 8};
-    fan_out_rig large{100, 8};
+    fan_out_rig small_rig{10, 8};
+    fan_out_rig large_rig{100, 8};
     auto repeated = packet_records{a_record(shared, address_text(0), 4500, false)};
 
-    std::size_t small_reads = small.reads_of(repeated);
-    std::size_t large_reads = large.reads_of(repeated);
+    std::size_t small_reads = small_rig.reads_of(repeated);
+    std::size_t large_reads = large_rig.reads_of(repeated);
 
     CHECK(small_reads == large_reads);
     CHECK(large_reads <= 8 * bound_per_address);
-    CHECK(small.log.empty());
-    CHECK(large.log.empty());
+    CHECK(small_rig.log.empty());
+    CHECK(large_rig.log.empty());
 }
 
 TEST_CASE("a repeated address of a listed instance publishes no new snapshot", "[resolver_fan_out_cost]")

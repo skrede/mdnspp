@@ -114,11 +114,11 @@ TEST_CASE("an address of a host only another type's SRV targets is not collected
 TEST_CASE("a relevant packet reads as few records with 3000 records collected as with 1000",
           "[resolver_browse_admission]")
 {
-    auto small = reads_for_one_txt(334);
-    auto large = reads_for_one_txt(1000);
+    auto small_reads = reads_for_one_txt(334);
+    auto large_reads = reads_for_one_txt(1000);
 
-    CHECK(small == large);
-    CHECK(large <= 32);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= 32);
 }
 
 TEST_CASE("an address flood for a host many in-scope SRVs target reads the same per packet after the first",

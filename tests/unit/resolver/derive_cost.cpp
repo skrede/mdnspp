@@ -134,21 +134,21 @@ TEST_CASE("resolving an instance reads its TXT records once", "[resolver_derive_
 TEST_CASE("touching a listed instance reads as few cached records with 1000 PTRs of its type cached as with 100",
           "[resolver_derive_cost]")
 {
-    std::size_t small = reads_of_touch(100);
-    std::size_t large = reads_of_touch(1000);
+    std::size_t small_reads = reads_of_touch(100);
+    std::size_t large_reads = reads_of_touch(1000);
 
-    CHECK(small == large);
-    CHECK(large <= bound);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= bound);
 }
 
 TEST_CASE("watching a type reads as few cached records per instance with 200 instances cached as with 100",
           "[resolver_derive_cost]")
 {
-    std::size_t small = watch_rig{100}.reads_per_instance();
-    std::size_t large = watch_rig{200}.reads_per_instance();
+    std::size_t small_reads = watch_rig{100}.reads_per_instance();
+    std::size_t large_reads = watch_rig{200}.reads_per_instance();
 
-    CHECK(small == large);
-    CHECK(large <= bound);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= bound);
 }
 
 TEST_CASE("an unchanged reconcile does not publish a new snapshot", "[resolver_derive_cost]")

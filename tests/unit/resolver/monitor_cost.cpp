@@ -12,22 +12,22 @@ constexpr std::size_t bound = 4;
 
 void check_independent_of_cache(const packet_records &packet)
 {
-    std::size_t small = 0;
-    std::size_t large = 0;
+    std::size_t small_reads = 0;
+    std::size_t large_reads = 0;
     {
         cost_rig rig{100};
-        small = rig.reads_of(packet);
+        small_reads = rig.reads_of(packet);
         CHECK(rig.events == 0);
         CHECK(rig.f.mon.services().size() == 1);
     }
     {
         cost_rig rig{1000};
-        large = rig.reads_of(packet);
+        large_reads = rig.reads_of(packet);
         CHECK(rig.events == 0);
         CHECK(rig.f.mon.services().size() == 1);
     }
-    CHECK(small == large);
-    CHECK(large <= bound);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= bound);
 }
 
 }
@@ -53,16 +53,16 @@ TEST_CASE("an SRV record of an unrelated name reads as few cached records with 1
 TEST_CASE("an unrelated record's expiry reads as few cached records with 1000 instances cached as with 100",
           "[resolver_monitor_cost]")
 {
-    cost_rig small{100};
-    cost_rig large{1000};
+    cost_rig small_rig{100};
+    cost_rig large_rig{1000};
     auto record = txt_record("Other._ipp._tcp.local", {{"k", "v"}}, 10);
 
-    std::size_t small_reads = small.reads_of_expiry_of(record);
-    std::size_t large_reads = large.reads_of_expiry_of(record);
+    std::size_t small_reads = small_rig.reads_of_expiry_of(record);
+    std::size_t large_reads = large_rig.reads_of_expiry_of(record);
 
     CHECK(small_reads == large_reads);
     CHECK(large_reads <= bound);
-    CHECK(large.events == 0);
+    CHECK(large_rig.events == 0);
 }
 
 TEST_CASE("an address record still completes the instances whose SRV targets its host", "[resolver_monitor_cost]")

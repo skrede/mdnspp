@@ -87,41 +87,41 @@ TEST_CASE("an SRV of an instance no PTR names reads as few records with 1000 PTR
 {
     auto other = [](std::size_t) { return srv_record("Other._ipp._tcp.local", "other.local", 631, 4500); };
 
-    auto small = reads_after_ptrs(100, other);
-    auto large = reads_after_ptrs(1000, other);
+    auto small_reads = reads_after_ptrs(100, other);
+    auto large_reads = reads_after_ptrs(1000, other);
 
-    CHECK(small == large);
-    CHECK(large <= 8);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= 8);
 }
 
 TEST_CASE("a repeated PTR reads as few records with 1000 PTRs collected as with 100", "[resolver_browse_scan_cost]")
 {
     auto repeated = [](std::size_t count) { return ptr_record(http, numbered(count - 1), 4500); };
 
-    auto small = reads_after_ptrs(100, repeated);
-    auto large = reads_after_ptrs(1000, repeated);
+    auto small_reads = reads_after_ptrs(100, repeated);
+    auto large_reads = reads_after_ptrs(1000, repeated);
 
-    CHECK(small == large);
-    CHECK(large <= 8);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= 8);
 }
 
 TEST_CASE("a PTR goodbye reads as few records with 1000 PTRs collected as with 100", "[resolver_browse_scan_cost]")
 {
     auto goodbye = [](std::size_t count) { return ptr_record(http, numbered(count - 1), 0); };
 
-    auto small = reads_after_ptrs(100, goodbye);
-    auto large = reads_after_ptrs(1000, goodbye);
+    auto small_reads = reads_after_ptrs(100, goodbye);
+    auto large_reads = reads_after_ptrs(1000, goodbye);
 
-    CHECK(small == large);
-    CHECK(large <= 8);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= 8);
 }
 
 TEST_CASE("address presence changes past the limit read as few records with 500 instances bound to the host as with 100",
           "[resolver_browse_scan_cost]")
 {
-    auto small = reads_of_fifth_presence_change(100);
-    auto large = reads_of_fifth_presence_change(500);
+    auto small_reads = reads_of_fifth_presence_change(100);
+    auto large_reads = reads_of_fifth_presence_change(500);
 
-    CHECK(small == large);
-    CHECK(large <= 32);
+    CHECK(small_reads == large_reads);
+    CHECK(large_reads <= 32);
 }

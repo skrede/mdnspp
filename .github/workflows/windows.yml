@@ -15,6 +15,7 @@ on:
       - ".planning/**"
   workflow_dispatch:
 
+# No FetchContent cache: asio/include in the asio repository is a symlink, which the cache does not restore on Windows.
 jobs:
   build:
     runs-on: windows-2022
@@ -22,12 +23,6 @@ jobs:
       MDNSPP_REQUIRE_NETWORK: "1"
     steps:
       - uses: actions/checkout@v4
-
-      - name: Cache FetchContent sources
-        uses: actions/cache@v4
-        with:
-          path: build/_deps
-          key: fetchcontent-${{ runner.os }}-build-${{ hashFiles('lib/mdnspp-asio/CMakeLists.txt', 'lib/mdnspp-encrypt/CMakeLists.txt', 'tests/CMakeLists.txt') }}
 
       - name: Configure
         run: |
@@ -48,12 +43,6 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-
-      - name: Cache FetchContent sources
-        uses: actions/cache@v4
-        with:
-          path: build/_deps
-          key: fetchcontent-${{ runner.os }}-install-${{ hashFiles('lib/mdnspp-asio/CMakeLists.txt', 'lib/mdnspp-encrypt/CMakeLists.txt', 'tests/CMakeLists.txt') }}
 
       - name: Configure
         run: |

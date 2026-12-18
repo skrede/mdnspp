@@ -232,6 +232,14 @@ A custom `nic_monitor_options::enumerator` bypasses the native backends and forc
 polling path against the supplied interface list — see
 [nic_group_options](api/nic_group_options.md).
 
+Whatever the backend, `start()` enumerates the interfaces once more after it armed the backend and
+reports what changed since the previous enumeration (the constructor's before the first start, the last
+one before a restart). The change is delivered from the executor, never inside `start()`: an
+interface that appeared between construction and `start()`, or between `stop()` and a restart, is
+reported through `on_added` and one that vanished through `on_removed`, and nothing is reported when
+nothing changed. A group seeds from the refreshed list, so it builds the instances of such an interface
+once.
+
 When an interface changes state (same index, a different up/down state or a different first
 address of a family), `nic_group` treats it as a remove-then-add sequence: existing peer
 instances are stopped and new ones are created with updated socket options. The first address
@@ -457,8 +465,8 @@ construct -> watch() -> start() -> [running] -> stop() -> [stopped]
 2. Optionally call `watch()` before `start()` — the watch set is accumulated and applied
    to every monitor instance created when `start()` is called.
 3. Call `start()` to begin NIC monitoring. The initial per-NIC instances are built when the
-   executor runs the work `start()` queues, not inside `start()`; a group stopped or
-   destroyed before then builds none. `start()` on a running group is a no-op; `start()`
+   executor runs the work `start()` queues, not inside `start()`, from the interface list the
+   monitor read once more when it started; a group stopped or destroyed before then builds none. `start()` on a running group is a no-op; `start()`
    after `stop()` restarts the group.
    A per-NIC instance that fails to construct is reported through `on_error`, not thrown
    (see [Construction errors](#construction-errors)).

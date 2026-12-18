@@ -357,7 +357,10 @@ Unit tests cover:
   service options the group copies to its servers), nic_group_dynamic_test,
   nic_group_siblings_test; nic_monitor_test), the instances of a started group built only when
   the executor runs, never after a stop or destruction that came first (nic_group_start_contract_test),
-  a second monitor start opening no second backend or poll (nic_monitor_start_test), one instance set per address
+  a second monitor start opening no second backend or poll (nic_monitor_start_test), the interfaces that appeared
+  or vanished before the first start or between a stop and a restart reported once the executor runs and nothing
+  reported when nothing changed (nic_monitor_refresh_test), a group building the instances of such an interface once
+  (nic_group_late_interface_test), one instance set per address
   family per NIC and the two-argument socket options factory
   (nic_group_families_test), the multicast group and interface the default
   factory gives each family (nic_group_default_options_test), the IPv4 and IPv6 servers of dual-stack NICs going

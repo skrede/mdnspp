@@ -139,7 +139,7 @@ TEST_CASE("nic_monitor second start does not double the poll", "[nic_monitor][st
     f.advance(100ms);
     f.advance(100ms);
 
-    CHECK(*f.enumerations - at_construction == 3);
+    CHECK(*f.enumerations - at_construction == 4);
     mon.stop();
 }
 

@@ -7,7 +7,7 @@
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/nic_diff.h"
-#include "mdnspp/detail/locked_snapshot.h"
+#include "mdnspp/detail/nic_tracker.h"
 
 // The Linux netlink members need detail::native_socket_t and detail::invalid_socket.
 #ifdef __linux__
@@ -43,6 +43,7 @@ public:
         , m_timer(ex)
         , m_stopped(true)
         , m_opts(std::move(opts))
+        , m_tracker(m_opts.enumerator)
 #ifdef __linux__
         , m_nl_fd(detail::invalid_socket)
         , m_nl_timer(m_executor)
@@ -52,11 +53,6 @@ public:
         , m_change_handle(nullptr)
 #endif
     {
-        std::error_code ec;
-        auto initial = enumerate(ec);
-        if(ec)
-            initial.clear();
-        m_snapshot.publish(std::move(initial));
     }
 
     ~basic_nic_monitor()
@@ -91,6 +87,7 @@ public:
 
         if(m_opts.enumerator || !start_native_backend())
             schedule_poll();
+        post_refresh();
     }
 
     void stop()
@@ -107,7 +104,7 @@ public:
 
     std::vector<network_interface> current() const
     {
-        return m_snapshot.copy();
+        return m_tracker.current();
     }
 
 private:
@@ -118,7 +115,7 @@ private:
     nic_monitor_options m_opts;
     move_only_function<void(const network_interface &)> m_added_cb;
     move_only_function<void(const network_interface &)> m_removed_cb;
-    detail::locked_snapshot<network_interface> m_snapshot;
+    detail::nic_tracker m_tracker;
 #ifdef __linux__
     detail::native_socket_t m_nl_fd;
     timer_type m_nl_timer;
@@ -133,13 +130,25 @@ private:
 
     void apply_diff(std::vector<network_interface> new_list)
     {
+        post_changes(m_tracker.update(std::move(new_list)));
+    }
+
+    void post_changes(std::vector<detail::nic_change> changes)
+    {
         auto weak = std::weak_ptr<bool>(m_alive);
-        if(auto previous = m_snapshot.get())
+        for(auto &change : changes)
+            post_change(std::move(change), weak);
+    }
+
+    // Posted because on_added and on_removed install their callbacks by posting, and read after the backend is armed
+    // so that a change between the constructor's enumeration and the arming cannot be missed.
+    void post_refresh()
+    {
+        P::post(m_executor, [this, weak = std::weak_ptr<bool>(m_alive)]
         {
-            for(auto &change : detail::diff_nics(*previous, new_list))
-                post_change(std::move(change), weak);
-        }
-        m_snapshot.publish(std::move(new_list));
+            if(weak.expired()) return;
+            post_changes(m_tracker.refresh());
+        });
     }
 
     void post_change(detail::nic_change change, const std::weak_ptr<bool> &weak)
@@ -168,19 +177,9 @@ private:
         m_timer.async_wait([this, weak](std::error_code ec)
         {
             if(ec || weak.expired()) return;
-            std::error_code enum_ec;
-            auto interfaces = enumerate(enum_ec);
-            if(!enum_ec)
-                apply_diff(std::move(interfaces));
+            post_changes(m_tracker.refresh());
             schedule_poll();
         });
-    }
-
-    std::vector<network_interface> enumerate(std::error_code &ec)
-    {
-        if(m_opts.enumerator)
-            return m_opts.enumerator(ec);
-        return enumerate_interfaces(ec);
     }
 
     bool start_native_backend();

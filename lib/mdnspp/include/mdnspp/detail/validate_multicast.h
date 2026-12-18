@@ -1,13 +1,7 @@
 #ifndef HPP_GUARD_MDNSPP_DETAIL_VALIDATE_MULTICAST_H
 #define HPP_GUARD_MDNSPP_DETAIL_VALIDATE_MULTICAST_H
 
-#ifdef _WIN32
-#  include <winsock2.h>
-#  include <ws2tcpip.h>
-#else
-#  include <arpa/inet.h>
-#  include <netinet/in.h>
-#endif
+#include "mdnspp/detail/native_sockaddr.h"
 
 #include <string>
 #include <system_error>
@@ -38,7 +32,7 @@ inline void validate_multicast_address(const std::string &address, std::error_co
     }
 
     in_addr addr4{};
-    if(::inet_pton(AF_INET, address.c_str(), &addr4) == 1)
+    if(strict_inet_pton(AF_INET, address.c_str(), addr4))
     {
         if(!is_ipv4_multicast(addr4))
             ec = std::make_error_code(std::errc::invalid_argument);
@@ -46,7 +40,7 @@ inline void validate_multicast_address(const std::string &address, std::error_co
     }
 
     in6_addr addr6{};
-    if(::inet_pton(AF_INET6, address.c_str(), &addr6) != 1 || !is_ipv6_multicast(addr6))
+    if(!strict_inet_pton(AF_INET6, address.c_str(), addr6) || !is_ipv6_multicast(addr6))
         ec = std::make_error_code(std::errc::invalid_argument);
 }
 

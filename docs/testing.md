@@ -282,7 +282,14 @@ Unit tests cover:
 - The raw address type: multicast classification, equality, prefix matching
   and text round trips (ip_address_test); make_ip_address, its accepted and
   rejected texts, the rejected IPv6 zone and the codes of both overloads
-  (ip_address_parse_test)
+  (ip_address_parse_test); ip_address_lenient_platform_test, built on Linux
+  only, links an `inet_pton` of its own that accepts zero-padded octets as
+  macOS does, and shows that addresses, endpoint addresses, multicast groups
+  and encoded IPv6 records still reject them while the unpadded forms parse.
+  The replacement is not sound on Windows, where the function is imported from
+  a DLL, or on macOS, where system functions bind through two-level
+  namespaces; the real macOS function is covered by ip_address_parse_test in
+  the macOS job
 - Host address records from a list of addresses (tests/unit/server_detail/:
   server_address_records_test for one A or AAAA record per address in input
   order with the TTL of its family, own-address matching of received records and

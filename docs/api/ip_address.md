@@ -102,16 +102,20 @@ default `ip_address`. The other overload throws `std::system_error` carrying the
 | IPv6 with a zone, e.g. `fe80::1%eth0` or `fe80::1%3` | Rejected: `mdns_error::invalid_ipv6_address` |
 | Empty or malformed text containing a colon, e.g. `2001:db8::g` | Rejected: `mdns_error::invalid_ipv6_address` |
 | Empty or malformed text without a colon, e.g. `""`, `192.0.2.256`, `1.2.3` | Rejected: `mdns_error::invalid_ipv4_address` |
-| IPv4 with a leading zero in an octet, e.g. `192.168.001.010` | Rejected: `mdns_error::invalid_ipv4_address` |
+| IPv4, or the IPv4 part of IPv6 text, with a leading zero in an octet, e.g. `192.168.001.010` or `::ffff:192.0.02.1` | Rejected: `mdns_error::invalid_ipv4_address`, or `invalid_ipv6_address` when the text has a colon |
 
 A zone (RFC 4007 §11, the `%` suffix) names a local interface and is not part of the
 address; an A or AAAA record carries none, so text with a zone is rejected rather than
 silently stripped. The error code is chosen by the text alone: text with a colon reports
 `invalid_ipv6_address`, any other text `invalid_ipv4_address`.
 
-A leading zero in an IPv4 octet is rejected because readers disagree on it: `inet_aton` reads
-`010` as octal 8, the strict `inet_pton` form rejects it. Earlier versions of mdnspp read a
-configured IPv4 address text `192.168.001.010` as `192.168.1.10`; `make_ip_address` rejects it.
+A leading zero in an IPv4 octet, also in the IPv4 part of IPv6 text, is rejected because readers
+disagree on it: `inet_aton` reads `010` as octal 8, some `inet_pton` implementations (macOS) read
+it as decimal 10 and others reject it. mdnspp checks this itself on every platform before the
+platform parser sees the text, for `make_ip_address`, endpoint addresses, multicast group options
+and the address text of records. A single `0`, as in `0.0.0.0`, and the zero-padded groups of IPv6
+text, as in `2001:0db8::0001`, are accepted. Earlier versions of mdnspp read a configured IPv4
+address text `192.168.001.010` as `192.168.1.10` on macOS; `make_ip_address` rejects it.
 
 ```cpp
 std::error_code ec;

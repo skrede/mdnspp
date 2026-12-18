@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/compat.h"
 #include "mdnspp/detail/platform.h"
+#include "mdnspp/detail/native_sockaddr.h"
 
 #include "mdnspp/mdns_error.h"
 
@@ -57,7 +58,7 @@ inline detail::expected<std::vector<std::byte>, mdnspp::mdns_error>
 encode_ipv6(const std::string &addr)
 {
     uint8_t raw[16];
-    if(::inet_pton(AF_INET6, addr.c_str(), raw) != 1)
+    if(!strict_inet_pton(AF_INET6, addr.c_str(), raw))
         return detail::unexpected(mdnspp::mdns_error::invalid_ipv6_address);
     std::vector<std::byte> result;
     result.reserve(16);

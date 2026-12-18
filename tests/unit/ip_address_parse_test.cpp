@@ -74,14 +74,24 @@ TEST_CASE("make_ip_address accepts multicast and unspecified addresses", "[ip_ad
 
 TEST_CASE("make_ip_address reports text without a colon as an invalid IPv4 address", "[ip_address][parse]")
 {
-    for(const std::string_view text : {"", "192.0.2.256", "1.2.3", "192.168.001.010", "not an address", "192.0.2.1%1"})
+    for(const std::string_view text :
+        {"", "192.0.2.256", "1.2.3", "192.168.001.010", "00.0.0.0", "not an address", "192.0.2.1%1"})
         expect_rejected(text, mdns_error::invalid_ipv4_address);
 }
 
 TEST_CASE("make_ip_address reports text with a colon, and any zone, as an invalid IPv6 address", "[ip_address][parse]")
 {
-    for(const std::string_view text : {"fe80::1%1", "fe80::1%eth0", "fe80::1%", "2001:db8::g", "::1::2"})
+    for(const std::string_view text :
+        {"fe80::1%1", "fe80::1%eth0", "fe80::1%", "2001:db8::g", "::1::2", "::ffff:192.0.02.1", "::ffff:010.0.0.1"})
         expect_rejected(text, mdns_error::invalid_ipv6_address);
+}
+
+TEST_CASE("make_ip_address keeps zero octets and zero-padded IPv6 groups", "[ip_address][parse]")
+{
+    CHECK(expect_parsed("10.0.0.100").bytes == bytes_of({10, 0, 0, 100}));
+    CHECK(expect_parsed("2001:0db8::0001") == expect_parsed("2001:db8::1"));
+    CHECK(expect_parsed("64:ff9b::10.0.0.1").bytes
+          == bytes_of({0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 1}));
 }
 
 TEST_CASE("make_ip_address clears an error code left set by an earlier call", "[ip_address][parse]")

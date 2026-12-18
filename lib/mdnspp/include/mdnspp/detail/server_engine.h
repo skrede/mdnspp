@@ -104,11 +104,11 @@ protected:
 
     void shut_down(std::error_code ec)
     {
+        const std::weak_ptr<bool> guard = this->m_alive;
         m_multicast.send_goodbye();
         if(m_ctx.pa_state.state == server_state::probing || m_ctx.pa_state.state == server_state::announcing)
             m_lifecycle.complete_ready(ec ? ec : std::make_error_code(std::errc::operation_canceled));
-        teardown();
-        m_lifecycle.complete_done(ec);
+        teardown_and_complete(guard, ec);
     }
 
     void update(service_info info)
@@ -158,11 +158,20 @@ private:
     {
         if(this->m_stopped.exchange(true, std::memory_order_acq_rel))
             return;
+        const std::weak_ptr<bool> guard = this->m_alive;
         // Once on_ready has fired, only the stop the application can act on, an oversize probe, is reported.
         if(!m_lifecycle.complete_ready(reason) && reason == mdns_error::probe_too_large)
             m_ctx.report_error(reason, "probe send");
+        teardown_and_complete(guard, std::error_code{});
+    }
+
+    // on_ready may have destroyed the server, whose destructor completes on_done itself.
+    void teardown_and_complete(const std::weak_ptr<bool> &guard, std::error_code ec)
+    {
+        if(guard.expired())
+            return;
         teardown();
-        m_lifecycle.complete_done(std::error_code{});
+        m_lifecycle.complete_done(ec);
     }
 
     void teardown()

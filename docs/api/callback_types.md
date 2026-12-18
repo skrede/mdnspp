@@ -75,7 +75,13 @@ These rules apply to every callback and completion handler in the library:
   another thread while its executor runs is unsupported. A peer must NOT be
   destroyed from within one of its own callbacks: destroy it from outside the
   callback chain (e.g. after `run()` returns, or from the completion handler
-  of a different peer).
+  of a different peer). The one exception is the completion handlers of a
+  service server, `on_ready` and `on_done`, and so a coroutine or other
+  continuation awaiting `async_start` or `async_run`: they may destroy the
+  server, which then completes a still pending `on_done` with
+  `std::errc::operation_canceled` on the next drain. The server's other
+  callbacks (`on_query`, `on_conflict`, `on_error`, `on_tc_continuation`) may
+  not.
 - **Cancellation after destruction.** An asio cancellation emitted after its
   peer has been destroyed has no effect. One emitted from another thread while
   the peer's destructor runs either stops the peer before destruction

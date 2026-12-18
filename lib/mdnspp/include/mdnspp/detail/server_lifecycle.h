@@ -7,6 +7,7 @@
 
 #include <mutex>
 #include <atomic>
+#include <memory>
 #include <utility>
 #include <system_error>
 
@@ -19,6 +20,7 @@ public:
         : m_ready_cb()
         , m_completion_cb()
         , m_finished_cb()
+        , m_alive(std::make_shared<bool>(true))
         , m_mutex()
         , m_started(false)
         , m_finished(false)
@@ -64,11 +66,14 @@ public:
         return static_cast<bool>(h);
     }
 
+    // The handler may destroy the server, whose destructor has then already finished the lifecycle.
     void complete_done(std::error_code ec)
     {
+        const std::weak_ptr<bool> guard = m_alive;
         if(auto h = std::exchange(m_completion_cb, nullptr); h)
             h(ec);
-        finish();
+        if(!guard.expired())
+            finish();
     }
 
     // Finishes at once, so a retirement waiting on this lifecycle proceeds before the returned completions run.
@@ -103,6 +108,7 @@ private:
     server_completion_handler m_ready_cb;
     server_completion_handler m_completion_cb;
     move_only_function<void()> m_finished_cb;
+    std::shared_ptr<bool> m_alive;
     mutable std::mutex m_mutex;
     std::atomic<bool> m_started;
     bool m_finished;

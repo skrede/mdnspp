@@ -85,6 +85,11 @@ its `io_context`, so it runs on a later `run()` or `poll()`; destroying the
 `asio::use_future` future then throws `std::future_error` with
 `std::future_errc::broken_promise`.
 
+A peer may be a local of the coroutine that awaits it. A service server
+that is a local of a coroutine is destroyed when the coroutine returns after
+awaiting `async_start` or `async_run`, which runs inside the server's `on_ready`
+or `on_done` handler; that is supported for the service server.
+
 Consequently `async_start` and `async_run` are alternatives, not a
 sequence: both call the server's `async_start()` internally, and a server
 can be started only once.

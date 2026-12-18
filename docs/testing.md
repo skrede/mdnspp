@@ -409,9 +409,9 @@ Unit tests cover:
   (tests/unit/asio_receive/). Without such an interface the multicast cases
   skip, and fail under `MDNSPP_REQUIRE_NETWORK`. The label is set per ctest
   target: `default_conformance_receive_metadata_multicast_test`,
-  `encrypt_asio_adapters_test` and the whole of `asio_receive_metadata_test`,
-  which also holds the asio loopback unicast and TTL cases, carry the ctest
-  label `multicast_probe`. The macOS workflow
+  `encrypt_asio_adapters_test`, `lifetime_server_coroutine_test` and the whole
+  of `asio_receive_metadata_test`, which also holds the asio loopback unicast
+  and TTL cases, carry the ctest label `multicast_probe`. The macOS workflow
   runs the labeled targets in a separate step as root (Apple TN3179, local
   network privacy denies multicast to unprivileged processes) and every other
   target unprivileged
@@ -506,7 +506,12 @@ Unit tests cover:
   or announcing) and then `on_done` once with the error, never through
   `on_error`, in either order with `stop()`, not after an oversize-probe stop,
   and only stops a server started without handlers
-  (lifetime_server_fatal_test); a querier, observer, monitor or discovery
+  (lifetime_server_fatal_test); a server may be destroyed by its `on_ready`
+  or `on_done` handler on a stop, a fatal receive error, a probe conflict and
+  once live, and still completes `on_done` exactly once
+  (lifetime_server_destroy_in_handler_test), including as a local of the
+  coroutine that awaits `async_run` or `async_start`
+  (lifetime_server_coroutine_test); a querier, observer, monitor or discovery
   (browse and type enumeration) stopped after its operation ran, and an
   observer ended by a fatal receive error, reject a new start with
   `std::errc::invalid_argument`, while a querier whose query completed
@@ -528,8 +533,8 @@ recv_ancillary_bounds_test and recv_ancillary_destination_test are not built
 on Windows, and recv_ancillary_windows_test is built on Windows only; the
 `asio_*` targets, lifetime_asio_relay_test, lifetime_asio_relay_threads_test,
 lifetime_querier_asio_test, lifetime_observer_asio_test,
-lifetime_discovery_asio_test, lifetime_server_asio_test and
-receive_contract_asio_test require
+lifetime_discovery_asio_test, lifetime_server_asio_test,
+lifetime_server_coroutine_test and receive_contract_asio_test require
 `MDNSPP_ENABLE_ASIO_POLICY=ON`; the encrypt targets other than
 encrypt_policy_trait_test, and receive_contract_encrypted_test, require
 `MDNSPP_ENABLE_ENCRYPT=ON`.

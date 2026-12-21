@@ -128,7 +128,7 @@ completes its operation. Call `stop()`, or destroy the peer, to end it.
    `mdnspp::expected<T, mdns_error>` instead of completing a handler:
    `dns_name::parse()` returns `mdns_error::invalid_name` on malformed input,
    and `make_service_type()` sets it on `ec` (or throws a `std::system_error`). (`mdnspp::expected`
-   resolves to `std::expected` when the standard library provides it.)
+   is the library's own type in every language standard, with the C++23 `std::expected` interface.)
 
 ## Example
 

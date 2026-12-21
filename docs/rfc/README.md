@@ -36,6 +36,7 @@ are implemented and which remain pending.
 | 7.3 | Duplicate question suppression (empty-KA rule) | `[x]` | [traffic-reduction.md](traffic-reduction.md), [duplicate-suppression.md](duplicate-suppression.md) |
 | 7.4 | Duplicate answer suppression | `[x]` | [duplicate-suppression.md](duplicate-suppression.md) |
 | 8.1 | Probing (3 probes at 250 ms; instance name and hostname) | `[x]` | [probing.md](probing.md) |
+| 8.1 | QU probes: "the probes SHOULD be sent as "QU" questions with the unicast-response bit set" | `[~]` | Departure: a standalone server asks QU questions in the first probe of a round only and QM questions in the others, because a unicast defense reaches only one of the sockets sharing the port (§15.1), so a misdelivered defense is repeated by multicast. Servers in a `nic_group` probe with QM questions throughout: [probing.md](probing.md), [nic_group](../nic-group.md#unicast-replies) |
 | 8.1 | Parameterized probe count and intervals | `[x]` | [service_options](../api/service_options.md): probe_count, probe_interval, probe_initial_delay_max |
 | 8.1 | Probe rate limiting (15 conflicts/10 s → 5 s delay) | `[x]` | [probing.md](probing.md) |
 | 8.2.1 | Simultaneous probe tiebreaking | `[x]` | [probing.md](probing.md): per probed name, uncompressed record comparison; identical sets are not a conflict |

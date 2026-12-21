@@ -129,9 +129,11 @@ private:
         if(m_ctx.pa_state.state != server_state::probing) return;
         if(m_ctx.stopped()) return;
 
-        // RFC 6762 section 8.1 asks for QU probes, but the per-NIC servers of a group share the port and a unicast
-        // defense reaches only one of them, so group members ask for multicast defenses (section 15.1).
-        const response_mode mode = m_ctx.siblings.in_group() ? response_mode::multicast : response_mode::unicast;
+        // RFC 6762 section 8.1 asks for QU probes, but sockets sharing the port receive a unicast defense on only one
+        // of them, picked by the kernel. Group members, which always share it, ask for multicast defenses; a
+        // standalone server asks for unicast in the first probe of a round only, so later probes recover a misdelivery.
+        const bool unicast = !m_ctx.siblings.in_group() && m_ctx.pa_state.probe_count == 0;
+        const response_mode mode = unicast ? response_mode::unicast : response_mode::multicast;
         auto probe = build_probe_query(m_ctx.info, wire_ttl(m_ctx.opts.probe_authority_ttl), mode);
         if(const std::error_code ec = probe_error(probe, m_ctx.info, m_ctx.opts.max_probe_payload))
         {

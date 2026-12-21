@@ -407,8 +407,9 @@ send their probes without the unicast-response bit, so a defense arrives by mult
 reaches the instance of the link it arrived on. The cost is that a defender that multicast
 the name within the last second may answer later than it would by unicast, which is the
 reason RFC 6762 §8.1 gives for probing with the unicast-response bit (a SHOULD, so a
-group's probes without it are a library choice). A standalone server keeps the
-unicast-response bit in its probes.
+group's probes without it are a library choice). A standalone server sets the
+unicast-response bit in the first probe of a round only, so a defense that reached another
+socket sharing the port is repeated by multicast for its later probes.
 
 Between processes the limit remains: a unicast reply reaches one process on the host, and
 RFC 6762 §15.1 describes the same limit for several responders sharing the port.

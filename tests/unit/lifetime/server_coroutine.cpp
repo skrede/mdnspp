@@ -114,8 +114,8 @@ asio::awaitable<void> start_to_ready(std::unique_ptr<server> srv, outcome &out)
 TEST_CASE("a server local to the awaiting coroutine is destroyed when stop ends its run",
           "[asio][lifetime][server][coroutine]")
 {
-    asio::io_context io;
     outcome out;
+    asio::io_context io;
     std::unique_ptr<server> srv = make_server(io, make_info(), fast_probing());
     asio::steady_timer stopper{io, 100ms};
     stop_after(stopper, *srv);
@@ -130,8 +130,8 @@ TEST_CASE("a server local to the awaiting coroutine is destroyed when stop ends 
 TEST_CASE("a server local to the awaiting coroutine is destroyed when startup completes",
           "[asio][lifetime][server][coroutine]")
 {
-    asio::io_context io;
     outcome out;
+    asio::io_context io;
     asio::co_spawn(io, start_to_ready(make_server(io, make_info(), fast_probing()), out), asio::detached);
 
     run_until(io, [&out] { return out.completed; });
@@ -143,8 +143,8 @@ TEST_CASE("a server local to the awaiting coroutine is destroyed when startup co
 TEST_CASE("a server local to the awaiting coroutine is destroyed when stop interrupts probing",
           "[asio][lifetime][server][coroutine]")
 {
-    asio::io_context io;
     outcome out;
+    asio::io_context io;
     std::unique_ptr<server> srv = make_server(io, make_info(), slow_probing());
     asio::steady_timer stopper{io, 50ms};
     stop_after(stopper, *srv);
@@ -159,9 +159,9 @@ TEST_CASE("a server local to the awaiting coroutine is destroyed when stop inter
 TEST_CASE("a server local to the awaiting coroutine is destroyed when a probe conflicts",
           "[asio][lifetime][server][coroutine]")
 {
-    asio::io_context io;
     outcome rival_ready;
     outcome out;
+    asio::io_context io;
     std::unique_ptr<server> rival = make_server(io, make_rival_info(), fast_probing());
     mdnspp::async_start(*rival, [&rival_ready](std::error_code ec) { rival_ready.finish(ec); });
     run_until(io, [&rival_ready] { return rival_ready.completed; });

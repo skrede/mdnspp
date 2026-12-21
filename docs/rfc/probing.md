@@ -67,7 +67,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 
 | Status | Aspect | Notes |
 |--------|--------|-------|
-| Implemented | Three QU probes at 250 ms intervals | With 0–250 ms random initial delay; probe queries use message ID 0 (§18.1). Servers in a `nic_group` probe with QM questions instead (§15.1) |
+| Departure | Three probes at 250 ms intervals, the first with QU questions | With 0–250 ms random initial delay; probe queries use message ID 0 (§18.1). §8.1 says the probes SHOULD be QU questions; a standalone server asks QU in the first probe of a round only and QM in the others, because a unicast defense reaches only one of the sockets sharing the port (§15.1). Servers in a `nic_group` probe with QM questions throughout: [nic_group](../nic-group.md#unicast-replies) |
 | Implemented | All proposed unique names probed | Probe questions cover the service instance name AND the hostname, QTYPE=ANY (§8.1) |
 | Implemented | Authority section carries the full proposed record set | SRV + TXT + A/AAAA, for §8.2.1 tiebreaking. The probe must fit one packet of at most `service_options::max_probe_payload` bytes of DNS payload (8952 by default, up to 8972 on an IPv4 group): "the Authority Section must contain *all* the records and proposed rdata being probed for uniqueness" (§8.2), so a probe is never split, and a service whose probe would exceed the limit is rejected with `mdns_error::probe_too_large` at construction and at `update_service_info()`; a probe that grows past it later (resolved addresses, a rename) stops the server instead of being sent |
 | Implemented | Simultaneous probe tiebreaking (§8.2.1) | Decided per probed name: the records with that owner name in both probes are compared in uncompressed form ordered by class, then type, then rdata; a name the peer's probe has no record for is not contested; an identical record set is NOT a conflict |
@@ -91,9 +91,10 @@ When `async_start()` is called on a `service_server`, the server enters a
 probe-announce-live state machine:
 
 1. **Probing.** After a random delay of 0–250 ms, the server sends three
-   probe queries at 250 ms intervals. Each probe carries two QU questions
-   (QM questions for a server in a `nic_group`, see
-   [nic_group](../nic-group.md#unicast-replies)) with QTYPE=ANY — one for the proposed service instance name and one for
+   probe queries at 250 ms intervals. Each probe carries two questions
+   with QTYPE=ANY, QU in the first probe of a round and QM in the others (QM
+   throughout for a server in a `nic_group`, see
+   [nic_group](../nic-group.md#unicast-replies)) — one for the proposed service instance name and one for
    the proposed hostname — and the full proposed record set (SRV, TXT,
    A/AAAA) in the authority section for tiebreaking. Probe queries use
    message ID 0 per RFC 6762 section 18.1; loopback of the server's own

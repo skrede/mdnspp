@@ -54,3 +54,16 @@ TEST_CASE("a standalone server probes with the unicast-response bit", "[service_
     REQUIRE(f.sent().size() == 1);
     CHECK(probe_qclasses(f.sent()[0]) == std::vector<uint16_t>{0x8001, 0x8001});
 }
+
+TEST_CASE("a standalone server asks for multicast defenses after its first probe", "[service_server][probing]")
+{
+    server_fixture f;
+    f.start();
+    f.fire();
+    f.fire();
+    f.fire();
+
+    REQUIRE(f.sent().size() == 3);
+    CHECK(probe_qclasses(f.sent()[1]) == std::vector<uint16_t>{0x0001, 0x0001});
+    CHECK(probe_qclasses(f.sent()[2]) == std::vector<uint16_t>{0x0001, 0x0001});
+}

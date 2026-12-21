@@ -15,7 +15,7 @@ The peers that send QU questions record them as they send:
 
 - a querier started with `response_mode::unicast`;
 - a service discovery started with `response_mode::unicast`;
-- a service server while it probes: each probe asks two QU questions of type ANY (the instance name and the host name), so a defender's unicast reply to a probe is accepted and conflict handling runs.
+- a service server while it probes: the first probe of a round asks two QU questions of type ANY (the instance name and the host name), so a defender's unicast reply to it is accepted and conflict handling runs. The later probes, and every probe of a server in a `nic_group`, ask QM questions.
 
 An observer and a service monitor send no QU questions, so they ignore every unicast response. Responses sent to a multicast address are not affected.
 

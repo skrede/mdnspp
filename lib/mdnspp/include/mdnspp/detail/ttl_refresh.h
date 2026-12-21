@@ -77,6 +77,22 @@ inline bool has_pending(const ttl_refresh_schedule<Clock> &sched) noexcept
     return sched.next_idx < sched.fire_at.size();
 }
 
+// Of the fire points already passed only the last is kept, so a record cached long before is asked for once.
+template <typename Clock>
+inline void skip_passed(ttl_refresh_schedule<Clock> &sched, typename Clock::time_point now)
+{
+    while(sched.next_idx + 1 < sched.fire_at.size() && sched.fire_at[sched.next_idx + 1] <= now)
+        ++sched.next_idx;
+}
+
+template <typename Clock>
+inline typename Clock::time_point arrival_of(uint32_t wire_ttl, std::chrono::nanoseconds ttl_remaining,
+                                             typename Clock::time_point now)
+{
+    auto age = std::chrono::seconds{wire_ttl} - ttl_remaining;
+    return now - std::chrono::duration_cast<typename Clock::duration>(age);
+}
+
 }
 
 #endif

@@ -225,7 +225,9 @@ Unit tests cover:
   PTR; monitor_ptr_refresh_cached_test: a type watched again, or first watched
   after its PTR was heard, refreshed from the arrival of the cached PTR, one query
   at once for a PTR past its last threshold, and none for a withdrawn PTR or in
-  observe mode); the
+  observe mode; monitor_srv_refresh_cached_test: the same for the cached SRV of
+  an instance of a type watched again or first watched late, and an answered
+  refresh keeping such an instance listed with no update); the
   detail-tier monitor_*_test targets under
   tests/unit/monitor_detail/ cover the instance derivation, the diff and the
   reconciler, among them monitor_snapshot_publish_test, which pins that a

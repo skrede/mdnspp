@@ -156,7 +156,12 @@ whose known answers exceed `max_query_payload` continues in truncated packets
 query serves `query_service_instance()`. If a fresh SRV record arrives before all
 thresholds fire, the remaining refresh schedule is replaced by a new one
 computed from the arrival time. A schedule whose fire points are all spent is
-dropped until the next SRV record arrives.
+dropped until the next SRV record arrives. When `watch()` adds a type, every
+instance its cached PTR records name whose SRV record is cached and has no
+schedule gets one computed from the time that SRV arrived: of the fire points
+already passed only the last is kept, so an SRV close to its expiry is asked for
+once at once, and an SRV that received a goodbye gets none. A type watched again
+after `unwatch()` therefore keeps refreshing the SRV records of its instances.
 
 #### PTR refresh
 

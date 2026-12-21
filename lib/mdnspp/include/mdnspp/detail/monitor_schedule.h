@@ -4,7 +4,9 @@
 #include "mdnspp/detail/ttl_refresh.h"
 #include "mdnspp/detail/query_backoff.h"
 #include "mdnspp/detail/monitor_ptr_refresh.h"
+#include "mdnspp/detail/monitor_srv_refresh.h"
 
+#include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
 #include "mdnspp/mdns_options.h"
 #include "mdnspp/record_cache.h"
@@ -16,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <variant>
 #include <algorithm>
 #include <unordered_map>
 
@@ -43,7 +46,7 @@ class monitor_schedule
 public:
     monitor_schedule()
         : m_watches()
-        , m_refresh_schedules()
+        , m_srv_refresh()
         , m_ptr_refresh()
     {
     }
@@ -98,11 +101,8 @@ public:
         }
         if(refreshes(mode))
         {
-            for(const auto &[key, sched] : m_refresh_schedules)
-            {
-                if(sched.next_idx < sched.fire_at.size())
-                    keep_earliest(next, sched.fire_at[sched.next_idx]);
-            }
+            if(auto srv_due = m_srv_refresh.earliest())
+                keep_earliest(next, *srv_due);
             if(auto ptr_due = m_ptr_refresh.earliest())
                 keep_earliest(next, *ptr_due);
         }
@@ -125,26 +125,9 @@ public:
         return due;
     }
 
-    // One name per passed fire point; exhausted schedules are pruned until a fresh record rebuilds them.
     std::vector<dns_name> take_due_refreshes(monitor_mode mode, time_point now)
     {
-        std::vector<dns_name> due;
-        if(!refreshes(mode))
-            return due;
-        for(auto it = m_refresh_schedules.begin(); it != m_refresh_schedules.end();)
-        {
-            auto &[key, sched] = *it;
-            while(sched.next_idx < sched.fire_at.size() && sched.fire_at[sched.next_idx] <= now)
-            {
-                due.push_back(key.name);
-                ++sched.next_idx;
-            }
-            if(sched.next_idx >= sched.fire_at.size())
-                it = m_refresh_schedules.erase(it);
-            else
-                ++it;
-        }
-        return due;
+        return refreshes(mode) ? m_srv_refresh.take_due(now) : std::vector<dns_name>{};
     }
 
     std::vector<due_ptr_refresh> take_due_ptr_refreshes(monitor_mode mode, time_point now)
@@ -152,14 +135,7 @@ public:
         return refreshes(mode) ? m_ptr_refresh.take_due(now) : std::vector<due_ptr_refresh>{};
     }
 
-    void rebuild_refresh(const record_name_type &key, uint32_t wire_ttl, const mdns_options &opts,
-                         std::mt19937 &rng)
-    {
-        auto inserted_at = Clock::now();
-        m_refresh_schedules[key] = make_refresh_schedule<Clock>(wire_ttl, opts, inserted_at, rng);
-    }
-
-    void drop_refresh(const record_name_type &key) { m_refresh_schedules.erase(key); }
+    monitor_srv_refresh<Clock> &srv_refresh() noexcept { return m_srv_refresh; }
 
     // Only a watched type has a local client with an active interest (RFC 6762 section 5.2).
     bool rebuild_ptr_refresh(const dns_name &type, const dns_name &instance, uint32_t wire_ttl,
@@ -173,7 +149,20 @@ public:
 
     monitor_ptr_refresh<Clock> &ptr_refresh() noexcept { return m_ptr_refresh; }
 
-    std::size_t refresh_count() const noexcept { return m_refresh_schedules.size(); }
+    // The records of a type cached before its watch started (RFC 6762 section 5.2).
+    void adopt_cached(const dns_name &type, const record_cache<Clock> &cache, const mdns_options &opts,
+                      std::mt19937 &rng)
+    {
+        auto ptrs = cache.find(type, dns_type::ptr);
+        m_ptr_refresh.adopt(type, ptrs, opts, rng);
+        for(const auto &cached : ptrs)
+        {
+            if(const auto *ptr = std::get_if<record_ptr>(&cached.record); ptr && !cached.goodbye)
+                m_srv_refresh.adopt(ptr->ptr_name, cache.find(ptr->ptr_name, dns_type::srv), opts, rng);
+        }
+    }
+
+    std::size_t refresh_count() const noexcept { return m_srv_refresh.size(); }
 
     static bool refreshes(monitor_mode mode) noexcept
     {
@@ -182,7 +171,7 @@ public:
 
 private:
     std::unordered_map<dns_name, watched_type_state> m_watches;
-    std::unordered_map<record_name_type, ttl_refresh_schedule<Clock>, record_name_type_hash> m_refresh_schedules;
+    monitor_srv_refresh<Clock> m_srv_refresh;
     monitor_ptr_refresh<Clock> m_ptr_refresh;
 
     static void keep_earliest(time_point &next, time_point candidate)

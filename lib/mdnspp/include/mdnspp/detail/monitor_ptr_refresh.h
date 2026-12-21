@@ -74,9 +74,8 @@ public:
             const auto *ptr = std::get_if<record_ptr>(&cached.record);
             if(!ptr || cached.goodbye || scheduled(ptr->ptr_name))
                 continue;
-            auto age = std::chrono::seconds{cached.wire_ttl} - cached.ttl_remaining;
-            auto arrived = now - std::chrono::duration_cast<typename Clock::duration>(age);
-            add(type, ptr->ptr_name, cached.wire_ttl, arrived, opts, rng);
+            add(type, ptr->ptr_name, cached.wire_ttl, arrival_of<Clock>(cached.wire_ttl, cached.ttl_remaining, now),
+                opts, rng);
         }
     }
 

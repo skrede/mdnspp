@@ -66,7 +66,7 @@ public:
     void watch(const dns_name &type)
     {
         if(m_schedule.add_watch(type, [this] { return initial_query_delay(m_rng, m_mdns_opts); }) && refreshing())
-            m_schedule.ptr_refresh().adopt(type, m_cache.find(type, dns_type::ptr), m_mdns_opts, m_rng);
+            m_schedule.adopt_cached(type, m_cache, m_mdns_opts, m_rng);
     }
 
     void unwatch(const dns_name &type) { m_schedule.remove_watch(type); }
@@ -81,11 +81,11 @@ public:
     {
         if(!refreshing())
             return false;
-        m_schedule.rebuild_refresh({instance, dns_type::srv}, wire_ttl, m_mdns_opts, m_rng);
+        m_schedule.srv_refresh().rebuild(instance, wire_ttl, m_mdns_opts, m_rng);
         return true;
     }
 
-    void forget_refresh(const dns_name &instance) { m_schedule.drop_refresh({instance, dns_type::srv}); }
+    void forget_refresh(const dns_name &instance) { m_schedule.srv_refresh().drop(instance); }
 
     bool rebuild_ptr_refresh(const dns_name &type, const dns_name &instance, uint32_t wire_ttl)
     {

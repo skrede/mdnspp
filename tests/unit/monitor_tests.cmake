@@ -10,6 +10,7 @@ make_subdir_test(monitor_ptr_refresh_schedule_test monitor/ptr_refresh_schedule.
 make_subdir_test(monitor_ptr_refresh_scope_test monitor/ptr_refresh_scope.cpp)
 make_subdir_test(monitor_ptr_refresh_renewal_test monitor/ptr_refresh_renewal.cpp)
 make_subdir_test(monitor_ptr_refresh_cached_test monitor/ptr_refresh_cached.cpp)
+make_subdir_test(monitor_srv_refresh_cached_test monitor/srv_refresh_cached.cpp)
 make_subdir_test(monitor_queries_test monitor/queries.cpp)
 make_subdir_test(monitor_known_answer_cap_test monitor/known_answer_cap.cpp)
 make_subdir_test(monitor_snapshot_test monitor/snapshot.cpp)

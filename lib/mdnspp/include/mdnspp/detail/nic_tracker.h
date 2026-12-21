@@ -19,7 +19,7 @@ class nic_tracker
 {
 public:
     explicit nic_tracker(nic_enumerator &enumerator)
-        : m_enumerator(enumerator)
+        : m_enumerator_cb(enumerator)
         , m_snapshot()
     {
         std::error_code ec;
@@ -53,13 +53,13 @@ public:
     }
 
 private:
-    nic_enumerator &m_enumerator;
+    nic_enumerator &m_enumerator_cb;
     locked_snapshot<network_interface> m_snapshot;
 
     std::vector<network_interface> enumerate(std::error_code &ec)
     {
-        if(m_enumerator)
-            return m_enumerator(ec);
+        if(m_enumerator_cb)
+            return m_enumerator_cb(ec);
         return enumerate_interfaces(ec);
     }
 };

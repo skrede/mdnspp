@@ -9,7 +9,6 @@
 
 #include <vector>
 #include <utility>
-#include <functional>
 #include <system_error>
 
 namespace mdnspp::detail {
@@ -54,13 +53,13 @@ public:
     }
 
 private:
-    std::reference_wrapper<nic_enumerator> m_enumerator;
+    nic_enumerator &m_enumerator;
     locked_snapshot<network_interface> m_snapshot;
 
     std::vector<network_interface> enumerate(std::error_code &ec)
     {
-        if(m_enumerator.get())
-            return m_enumerator.get()(ec);
+        if(m_enumerator)
+            return m_enumerator(ec);
         return enumerate_interfaces(ec);
     }
 };

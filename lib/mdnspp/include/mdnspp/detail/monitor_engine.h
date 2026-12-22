@@ -55,7 +55,8 @@ protected:
         , m_querier(ex, this->m_socket, this->m_multicast_ep, m_cache, m_opts, this->m_mdns_opts, this->m_stopped,
                     this->m_alive, make_sweep_hook(m_reconciler, m_reconfirm, m_follow_ups, this->m_alive),
                     make_due_hook(m_follow_ups))
-        , m_reconfirm(m_cache, m_opts, this->m_mdns_opts, make_send_hook(m_querier), make_failed_hook(m_reconciler))
+        , m_reconfirm(m_cache, m_querier.ptr_floor(), m_opts, this->m_mdns_opts, make_send_hook(m_querier),
+                      make_failed_hook(m_reconciler))
         , m_follow_ups(m_cache, m_opts, this->m_mdns_opts, this->m_alive, make_send_hook(m_querier),
                        make_wake_hook(m_querier, this->m_loop), make_give_up_hook(m_interest, m_follow_ups))
         , m_interest()

@@ -1,4 +1,4 @@
-#include "ptr_refresh_helpers.h"
+#include "srv_refresh_helpers.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -75,5 +75,17 @@ TEST_CASE("ptr refresh floor: a discovery query waits a second after a refresh o
     auto times = ptr_query_times(f, http_type, 5s);
 
     CHECK(times.size() >= 2);
+    check_a_second_apart(times);
+}
+
+TEST_CASE("ptr refresh floor: a refresh waits a second after a reconfirm query of its type", "[monitor][ttl_refresh]")
+{
+    monitor_fixture f{mode_options(monitor_mode::ttl_refresh), exact_options()};
+    f.watch_and_start({http_type});
+    learn_service(f, 100, 80);
+
+    auto times = ptr_query_times(f, http_type, 83s);
+
+    CHECK(times.size() >= 3);
     check_a_second_apart(times);
 }

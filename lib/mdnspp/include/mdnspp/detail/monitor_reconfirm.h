@@ -9,6 +9,7 @@
 #include "mdnspp/detail/monitor_queries.h"
 #include "mdnspp/detail/monitor_touched.h"
 #include "mdnspp/detail/monitor_schedule.h"
+#include "mdnspp/detail/monitor_ptr_refresh.h"
 #include "mdnspp/detail/record_cache_access.h"
 #include "mdnspp/detail/monitor_reconfirm_table.h"
 
@@ -29,15 +30,18 @@ namespace mdnspp::detail {
 template <typename Clock>
 class monitor_reconfirm
 {
+    using time_point = typename Clock::time_point;
+
 public:
     using send_callback = move_only_function<void(std::vector<std::vector<std::byte>>)>;
     using failed_callback = move_only_function<void(const dns_name &)>;
 
-    monitor_reconfirm(record_cache<Clock> &cache, const monitor_options &opts, const mdns_options &mdns_opts,
-                      send_callback send_cb, failed_callback failed_cb)
+    monitor_reconfirm(record_cache<Clock> &cache, monitor_ptr_refresh<Clock> &ptr_floor, const monitor_options &opts,
+                      const mdns_options &mdns_opts, send_callback send_cb, failed_callback failed_cb)
         : m_cache(cache)
         , m_opts(opts)
         , m_mdns_opts(mdns_opts)
+        , m_ptr_floor(ptr_floor)
         , m_send_cb(std::move(send_cb))
         , m_failed_cb(std::move(failed_cb))
         , m_table()
@@ -65,9 +69,11 @@ public:
     void on_sweep(const std::weak_ptr<bool> &alive)
     {
         auto now = Clock::now();
-        for(const auto &question : m_table.take_due_queries(now))
+        auto ready = [this, now](const question_key &question)
+        { return question.type != dns_type::ptr || m_ptr_floor.floor_of(question.name) <= now; };
+        for(const auto &question : m_table.take_due_queries(now, ready))
         {
-            send_query(question);
+            send_query(question, now);
             if(alive.expired())
                 return;
         }
@@ -80,6 +86,7 @@ private:
     record_cache<Clock> &m_cache;
     const monitor_options &m_opts;
     const mdns_options &m_mdns_opts;
+    monitor_ptr_refresh<Clock> &m_ptr_floor;
     send_callback m_send_cb;
     failed_callback m_failed_cb;
     monitor_reconfirm_table<Clock> m_table;
@@ -113,11 +120,14 @@ private:
         return build_multi_query(questions, m_mdns_opts.max_query_payload);
     }
 
-    void send_query(const question_key &question)
+    void send_query(const question_key &question, time_point now)
     {
         auto packets = build_query(question);
-        if(!packets.empty())
-            m_send_cb(std::move(packets));
+        if(packets.empty())
+            return;
+        if(question.type == dns_type::ptr)
+            m_ptr_floor.note_query(question.name, now);
+        m_send_cb(std::move(packets));
     }
 
     // The cache is read again because the record may have come back while the reconfirm ran.

@@ -261,10 +261,11 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
   only shortens a cached record; a repeated record replaces the stored copy. Cache keys include the record class.
 - The monitor sweeps expired records at least once a second; `ttl_refresh` and `discover` mode query a watched type
   before the PTR records of its instances expire, grouping the instances due within a second into one query per type and
-  sending it no sooner than a second after the previous PTR query of the type, and refresh PTR and SRV records cached
-  before their type was watched, from the time they arrived. `ttl_refresh` mode therefore sends PTR queries for types
-  with known instances, and `discover` mode sends more of them when PTR TTLs are short. Instance queries ask for the SRV
-  and TXT of the instance and the A and AAAA of its SRV target, with known answers.
+  sending it, like a reconfirmation or discovery query, no sooner than a second after the previous PTR query of the
+  type; they refresh an instance's SRV at most once a second, and refresh PTR and SRV records cached before their type
+  was watched, from the time they arrived. `ttl_refresh` mode therefore sends PTR queries for types with known
+  instances, and `discover` mode sends more of them when PTR TTLs are short. Instance queries ask for the SRV and TXT of
+  the instance and the A and AAAA of its SRV target, with known answers.
 - The monitor uses the policy's clock by default, publishes `services()` before it fires callbacks, keeps
   `ttl_remaining` from the last change of an instance's listed state, and lists group addresses sorted.
 - Discovery, queries and type enumeration keep at most 1024 records (or types) from one sender and 4096 in total; a

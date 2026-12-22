@@ -77,7 +77,9 @@ public:
         return instances;
     }
 
-    std::vector<question_key> take_due_queries(time_point now)
+    // A question the caller is not ready to send stays due, without spending a query of its backoff.
+    template <typename Ready>
+    std::vector<question_key> take_due_queries(time_point now, Ready &&ready)
     {
         std::vector<question_key> questions;
         for(auto &[instance, item] : m_entries)
@@ -85,6 +87,8 @@ public:
             if(item.next_query > now || now >= item.deadline)
                 continue;
             question_key question{item.kind == dns_type::srv ? instance : item.type, item.kind};
+            if(!ready(question))
+                continue;
             if(std::ranges::find(questions, question) == questions.end())
                 questions.push_back(std::move(question));
             item.next_query = now + advance_backoff(item.backoff, m_spacing);

@@ -20,8 +20,8 @@
 
 namespace mdnspp::detail {
 
-// Cache maintenance of SRV records (RFC 6762 section 5.2): one schedule per instance; each passed fire point asks
-// for the instance once.
+// Cache maintenance of SRV records (RFC 6762 section 5.2): one schedule per instance; the fire points passed by a tick
+// go out as one query, and an instance is asked for at most once a second.
 template <typename Clock>
 class monitor_srv_refresh
 {
@@ -30,6 +30,7 @@ class monitor_srv_refresh
 public:
     monitor_srv_refresh()
         : m_schedules()
+        , m_last_query()
     {
     }
 
@@ -60,21 +61,29 @@ public:
         std::optional<time_point> first;
         for(const auto &[instance, schedule] : m_schedules)
         {
-            if(has_pending(schedule) && (!first || schedule.fire_at[schedule.next_idx] < *first))
-                first = schedule.fire_at[schedule.next_idx];
+            if(!has_pending(schedule))
+                continue;
+            auto due_at = std::max(schedule.fire_at[schedule.next_idx], floor_of(instance));
+            if(!first || due_at < *first)
+                first = due_at;
         }
         return first;
     }
 
-    // One name per passed fire point; exhausted schedules are pruned until a fresh record rebuilds them.
+    // The last query of an instance outlives its schedule, so a quick drop and rebuild cannot undercut the floor;
+    // exhausted schedules are pruned until a fresh record rebuilds them.
     std::vector<dns_name> take_due(time_point now)
     {
+        std::erase_if(m_last_query, [now](const auto &last) { return last.second + std::chrono::seconds{1} <= now; });
         std::vector<dns_name> due;
         for(auto it = m_schedules.begin(); it != m_schedules.end();)
         {
             auto &[instance, schedule] = *it;
-            for(; has_pending(schedule) && schedule.fire_at[schedule.next_idx] <= now; ++schedule.next_idx)
+            if(floor_of(instance) <= now && consume(schedule, now))
+            {
                 due.push_back(instance);
+                m_last_query[instance] = now;
+            }
             it = has_pending(schedule) ? std::next(it) : m_schedules.erase(it);
         }
         return due;
@@ -84,6 +93,21 @@ public:
 
 private:
     std::unordered_map<dns_name, ttl_refresh_schedule<Clock>> m_schedules;
+    std::unordered_map<dns_name, time_point> m_last_query;
+
+    time_point floor_of(const dns_name &instance) const
+    {
+        auto last = m_last_query.find(instance);
+        return last == m_last_query.end() ? time_point::min() : last->second + std::chrono::seconds{1};
+    }
+
+    static bool consume(ttl_refresh_schedule<Clock> &schedule, time_point now)
+    {
+        bool taken = false;
+        for(; has_pending(schedule) && schedule.fire_at[schedule.next_idx] <= now; ++schedule.next_idx)
+            taken = true;
+        return taken;
+    }
 };
 
 }

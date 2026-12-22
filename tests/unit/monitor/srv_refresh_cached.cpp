@@ -1,32 +1,15 @@
-#include "ptr_refresh_helpers.h"
-
-#include "support/response_packets.h"
+#include "srv_refresh_helpers.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <string>
-#include <vector>
-#include <cstddef>
-#include <cstdint>
 #include <utility>
 #include <string_view>
 
 using namespace mdnspp;
-using namespace mdnspp::test_support;
 using namespace std::chrono_literals;
 
 namespace {
-
-using query_times = std::vector<test_clock::time_point>;
-
-const std::string web = instance_of("web", http_type);
-
-void learn_srv(monitor_fixture &f, uint32_t srv_ttl)
-{
-    f.inject(response_packet({ptr_record(http_type, web, 4500), srv_record(web, "web.local", 80, srv_ttl),
-                              txt_record(web, {}, 4500), a_record("web.local", "10.0.0.7", 4500)}));
-}
 
 void watch(monitor_fixture &f, std::string_view type)
 {
@@ -38,32 +21,6 @@ void unwatch(monitor_fixture &f, std::string_view type)
 {
     f.mon.unwatch(type);
     f.ex.drain_posted();
-}
-
-std::size_t srv_queries(monitor_fixture &f)
-{
-    std::size_t count = 0;
-    for(const auto &packet : f.socket().sent_packets())
-    {
-        if(asks(decode_query(packet.data), web, dns_type::srv))
-            ++count;
-    }
-    return count;
-}
-
-query_times srv_query_times(monitor_fixture &f, std::chrono::seconds total)
-{
-    query_times times;
-    std::size_t before = srv_queries(f);
-    auto end = test_clock::now() + total;
-    for(std::size_t step = 0; step < 200000 && test_clock::now() < end && f.timer().has_pending(); ++step)
-    {
-        f.fire_after(f.timer().last_duration());
-        std::size_t seen = srv_queries(f);
-        times.insert(times.end(), seen - before, test_clock::now());
-        before = seen;
-    }
-    return times;
 }
 
 }

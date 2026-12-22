@@ -60,6 +60,7 @@ public:
 
     timer_type &timer() noexcept { return m_timer; }
     const monitor_schedule<Clock> &schedule() const noexcept { return m_schedule; }
+    monitor_ptr_refresh<Clock> &ptr_floor() noexcept { return m_schedule.ptr_refresh(); }
     monitor_tc_chains<P> &chains() noexcept { return m_chains; }
     const monitor_tc_chains<P> &chains() const noexcept { return m_chains; }
 
@@ -76,7 +77,6 @@ public:
         m_schedule.reseed_first_queries([this] { return initial_query_delay(m_rng, m_mdns_opts); });
     }
 
-    // Returns whether a schedule was built.
     bool rebuild_refresh(const dns_name &instance, uint32_t wire_ttl)
     {
         if(!refreshing())

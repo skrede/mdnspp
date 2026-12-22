@@ -242,7 +242,10 @@ instance expires by TTL while its PTR is still cached, PTR queries go out when
 the sweep notices the expiry and one, three and seven seconds later, and the instance is lost with
 `loss_reason::timeout` ten seconds after the start unless a PTR answer, a
 returning SRV record, the PTR leaving or `unwatch()` ends it. The disputed PTR
-is not listed as a known answer. An instance no PTR names, tracked through
+is not listed as a known answer. A reconfirm query is a PTR query of its type, so
+it keeps the one-second floor of the PTR refresh: it waits until a second has
+passed since the type's previous PTR query, and a refresh or discovery query
+waits a second after it (see [PTR refresh](rfc/query-backoff.md#ptr-refresh)). An instance no PTR names, tracked through
 `query_service_instance()`, is reconfirmed by SRV queries for its instance name
 the same way when its SRV record expires, and is lost with `timeout` after ten
 seconds without an SRV answer. `observe` mode sends no automatic queries, so it never

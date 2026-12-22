@@ -84,7 +84,7 @@ struct reconcile_rig
         , queries()
         , interest()
         , alive(std::make_shared<bool>(true))
-        , reconfirm(cache, opts, mdns_opts,
+        , reconfirm(cache, schedule.ptr_refresh(), opts, mdns_opts,
                     [this](std::vector<std::vector<std::byte>> packets) { queries.push_back(std::move(packets)); },
                     [this](const mdnspp::dns_name &instance) { rec.lose_unconfirmed(instance); })
         , follow_ups(cache, observing, mdns_opts, alive, [](std::vector<std::vector<std::byte>>) {}, [] {},

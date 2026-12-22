@@ -156,7 +156,11 @@ whose known answers exceed `max_query_payload` continues in truncated packets
 query serves `query_service_instance()`. If a fresh SRV record arrives before all
 thresholds fire, the remaining refresh schedule is replaced by a new one
 computed from the arrival time. A schedule whose fire points are all spent is
-dropped until the next SRV record arrives. When `watch()` adds a type, every
+dropped until the next SRV record arrives. The fire points one wakeup has passed
+go out as one query, and the refresh queries of an instance are at least a
+second apart: a due point waits until a second has passed since the previous
+refresh query of the instance, so an SRV TTL below about twenty seconds, whose
+fire points lie closer together, sends fewer refresh queries. When `watch()` adds a type, every
 instance its cached PTR records name whose SRV record is cached and has no
 schedule gets one computed from the time that SRV arrived: of the fire points
 already passed only the last is kept, so an SRV close to its expiry is asked for
@@ -191,12 +195,13 @@ fire points of its instances within the next second, but a point that is not yet
 due is taken only once half of its record's lifetime has passed (the earliest
 point section 5.2 recommends for a refresh). A refresh query is never sent
 within a second of the previous PTR query of its type, whether that was a
-refresh query or, in `discover` mode, the discovery query; a due refresh waits
+refresh query, a reconfirmation query or, in `discover` mode, the discovery
+query; a due refresh waits
 until the second has passed, also when the type was unwatched and watched again
 in between. The PTR queries of one type are therefore at least a second apart,
 the spacing section 5.2 requires between the first two queries of a name, for
-every TTL. A discovery query due within that second waits for it as well,
-without advancing its backoff. Grouping by type and the one-second window are library choices. The PTR records of the due instances are left out of
+every TTL. A discovery or reconfirmation query due within that second waits for
+it as well, without spending a query of its backoff. Grouping by type and the one-second window are library choices. The PTR records of the due instances are left out of
 the known answers, since listing them would suppress the answer that renews them
 (section 7.1); the other PTR records of the type above `ka_suppression_fraction` of
 their TTL are listed as for any PTR query. The PTR schedules are bounded by the

@@ -227,12 +227,17 @@ Unit tests cover:
   at once for a PTR past its last threshold, and none for a withdrawn PTR or in
   observe mode; monitor_ptr_refresh_floor_test: refresh queries a second apart
   for PTRs with two-second TTLs, after a quick rewatch and after a discovery
-  query of the type, and a discovery query a second after a refresh; monitor_srv_refresh_cached_test: the same for the cached SRV of
+  query of the type, a discovery query a second after a refresh, and a refresh
+  a second after a reconfirmation query; monitor_srv_refresh_floor_test: one
+  query a second at most for an SRV with a four-second TTL, and one query for
+  the fire points a late wakeup passed; monitor_srv_refresh_cached_test: the same for the cached SRV of
   an instance of a type watched again or first watched late, and an answered
   refresh keeping such an instance listed with no update); the
   detail-tier monitor_*_test targets under
   tests/unit/monitor_detail/ cover the instance derivation, the diff and the
-  reconciler, among them monitor_snapshot_publish_test, which pins that a
+  reconciler, among them monitor_reconfirm_floor_test, which pins that a PTR
+  reconfirmation query waits for and arms the PTR floor of its type, and
+  monitor_snapshot_publish_test, which pins that a
   re-announcement renewing only a lifetime publishes no new snapshot and that
   an instance that is not listed, announced again, publishes nothing;
   tests/unit/discovery/: discovery_*_test;

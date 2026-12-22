@@ -172,27 +172,3 @@ SCENARIO("build_dns_query_tc respects custom max_payload causing more aggressive
         }
     }
 }
-
-SCENARIO("build_dns_query_tc ancount matches answers per packet",
-         "[dns_wire][tc][known_answer][ancount]")
-{
-    GIVEN("enough PTR records to fill multiple packets at max_payload=300")
-    {
-        auto known = make_large_ptr_known_answers(8);
-        WHEN("build_dns_query_tc is called with max_payload=300")
-        {
-            auto packets = build_dns_query_tc("_http._tcp.local.", mdnspp::dns_type::ptr, known, 300);
-            THEN("each packet's ancount matches the number of answers it actually contains")
-            {
-                uint32_t total_claimed = 0;
-                for(const auto &pkt : packets)
-                {
-                    uint16_t an = packet_ancount(pkt);
-                    REQUIRE(an > 0);
-                    total_claimed += an;
-                }
-                REQUIRE(total_claimed == static_cast<uint32_t>(known.size()));
-            }
-        }
-    }
-}

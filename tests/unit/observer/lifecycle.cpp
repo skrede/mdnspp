@@ -107,7 +107,7 @@ SCENARIO("observer can be created, started, and stopped without any packet deliv
 
 SCENARIO("stop() called from within the record callback does not deadlock", "[observer][callback-safe-stop]")
 {
-    GIVEN("an observer with one packet enqueued")
+    GIVEN("an observer with two packets enqueued")
     {
         mock_executor ex;
         basic_observer<mock_policy> *obs_ptr = nullptr;
@@ -115,12 +115,14 @@ SCENARIO("stop() called from within the record callback does not deadlock", "[ob
         basic_observer<mock_policy> obs{ex, stop_from_record(obs_ptr, callback_count)};
         obs_ptr = &obs;
         obs.socket().enqueue(make_ptr_response("_http._tcp.local.", "Target._http._tcp.local."));
+        obs.socket().enqueue(make_ptr_response("_http._tcp.local.", "Second._http._tcp.local."));
 
         WHEN("async_observe() is called (callback will call stop() inside itself)")
         {
-            THEN("async_observe() returns without deadlocking and stop flag is set")
+            THEN("async_observe() returns without deadlocking and the second packet is not delivered")
             {
                 REQUIRE_NOTHROW(obs.async_observe());
+                ex.drain_posted();
                 REQUIRE(callback_count == 1);
             }
         }

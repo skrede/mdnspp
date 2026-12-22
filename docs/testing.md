@@ -7,7 +7,8 @@ run it.
 ## Unit tests
 
 **Location:** `tests/unit/`
-**Framework:** [Catch2](https://github.com/catchorg/Catch2)
+**Framework:** [Catch2](https://github.com/catchorg/Catch2) 3.3 or newer (a
+system install older than that is rejected at configure time)
 **Policy:** `mock_policy` (no real sockets or timers)
 
 Unit tests exercise individual components in isolation. `mock_policy` replaces
@@ -449,7 +450,8 @@ Unit tests cover:
   (default_conformance_v6_only_test); the asio twins are
   asio_receive_metadata_test and asio_receive_v6_only_test
   (tests/unit/asio_receive/). Without such an interface the multicast cases
-  skip, and fail under `MDNSPP_REQUIRE_NETWORK`. The label is set per ctest
+  skip, and fail under `MDNSPP_REQUIRE_NETWORK`; a labeled target whose cases
+  all skip is reported by ctest as skipped (`SKIP_RETURN_CODE` 4). The label is set per ctest
   target: `default_conformance_receive_metadata_multicast_test`,
   `default_context_teardown_query_test`,
   `encrypt_asio_adapters_test`, `lifetime_server_coroutine_test` and the whole

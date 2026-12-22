@@ -24,12 +24,23 @@
 
 struct raw_service
 {
-    std::optional<std::string> ipv4{};
-    std::optional<std::string> ipv6{};
-    std::chrono::seconds srv_ttl{120};
-    std::chrono::seconds ptr_ttl{4500};
-    uint16_t priority{0};
-    uint16_t weight{0};
+    explicit raw_service(std::optional<std::string> v4, std::optional<std::string> v6 = std::nullopt,
+                         uint16_t srv_priority = 0, uint16_t srv_weight = 0)
+        : weight(srv_weight)
+        , priority(srv_priority)
+        , srv_ttl(120)
+        , ptr_ttl(4500)
+        , ipv4(std::move(v4))
+        , ipv6(std::move(v6))
+    {
+    }
+
+    uint16_t weight;
+    uint16_t priority;
+    std::chrono::seconds srv_ttl;
+    std::chrono::seconds ptr_ttl;
+    std::optional<std::string> ipv4;
+    std::optional<std::string> ipv6;
 };
 
 inline std::vector<std::byte> response_for(const raw_service &svc, mdnspp::dns_type qtype)

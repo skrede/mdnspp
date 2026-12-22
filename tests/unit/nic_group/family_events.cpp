@@ -9,6 +9,7 @@
 #include <vector>
 #include <cstdint>
 #include <utility>
+#include <optional>
 
 using namespace mdnspp;
 using namespace std::chrono_literals;
@@ -45,7 +46,7 @@ group_options recording(group_fixture &f, event_log &log)
     return opts;
 }
 
-const raw_service both_addresses{.ipv4 = "192.0.2.10", .ipv6 = "2001:db8::10"};
+const raw_service both_addresses{"192.0.2.10", "2001:db8::10"};
 
 struct dual_stack_fixture : group_fixture
 {
@@ -133,10 +134,10 @@ TEST_CASE("nic_group does not forward an SRV removal of one family", "[nic_group
 
 TEST_CASE("nic_group fires on_updated with the united service when one family changes it", "[nic_group][family]")
 {
-    dual_stack_watch w{{.ipv6 = "2001:db8::10"}};
+    dual_stack_watch w{raw_service{std::nullopt, "2001:db8::10"}};
     w.log = event_log{};
 
-    w.senders.ipv6.send({.ipv6 = "2001:db8::11"}, dns_type::aaaa);
+    w.senders.ipv6.send(raw_service{std::nullopt, "2001:db8::11"}, dns_type::aaaa);
     w.f.executor.drain();
 
     REQUIRE(w.log.updated.size() == 1);
@@ -147,10 +148,10 @@ TEST_CASE("nic_group fires on_updated with the united service when one family ch
 
 TEST_CASE("nic_group stays silent when a family update leaves the united service equal", "[nic_group][family]")
 {
-    dual_stack_watch w{{.ipv6 = "2001:db8::10"}};
+    dual_stack_watch w{raw_service{std::nullopt, "2001:db8::10"}};
     w.log = event_log{};
 
-    w.senders.ipv6.send({.ipv4 = "192.0.2.10"}, dns_type::a);
+    w.senders.ipv6.send(raw_service{"192.0.2.10"}, dns_type::a);
     w.f.executor.drain();
 
     CHECK(w.log.found.empty());
@@ -159,11 +160,11 @@ TEST_CASE("nic_group stays silent when a family update leaves the united service
 
 TEST_CASE("nic_group forwards a replaced address of one family as removed then added", "[nic_group][family]")
 {
-    dual_stack_watch w{{.ipv6 = "2001:db8::10"}, {.ipv4 = "192.0.2.10"}};
+    dual_stack_watch w{raw_service{std::nullopt, "2001:db8::10"}, raw_service{"192.0.2.10"}};
     w.f.advance(2s);
     w.log = event_log{};
 
-    w.senders.ipv6.send({.ipv6 = "2001:db8::11"}, dns_type::aaaa);
+    w.senders.ipv6.send(raw_service{std::nullopt, "2001:db8::11"}, dns_type::aaaa);
     w.f.executor.drain();
 
     REQUIRE(w.log.updated.size() == 2);

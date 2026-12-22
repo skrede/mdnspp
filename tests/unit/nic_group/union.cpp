@@ -9,6 +9,7 @@
 #include <vector>
 #include <cstdint>
 #include <utility>
+#include <optional>
 #include <algorithm>
 
 using namespace mdnspp;
@@ -43,8 +44,8 @@ std::vector<resolved_service> discover_split_families(group_fixture &f, dedup_mo
     grp_opts.dedup = mode;
     return discover(f, std::move(grp_opts), [&]
     {
-        senders.ipv4.send({.ipv4 = "192.0.2.10"});
-        senders.ipv6.send({.ipv6 = "2001:db8::10"});
+        senders.ipv4.send(raw_service{"192.0.2.10"});
+        senders.ipv6.send(raw_service{std::nullopt, "2001:db8::10"});
     });
 }
 
@@ -93,8 +94,8 @@ TEST_CASE("nic_group merged services unite the addresses of every NIC", "[nic_gr
     group_sender nic2{f.executor, own_ipv4_group(2).address};
     const std::vector<resolved_service> services = discover(f, std::move(grp_opts), [&]
     {
-        nic1.send({.ipv4 = "192.0.2.10"});
-        nic2.send({.ipv4 = "192.0.2.20"});
+        nic1.send(raw_service{"192.0.2.10"});
+        nic2.send(raw_service{"192.0.2.20"});
     });
 
     REQUIRE(services.size() == 1);
@@ -110,7 +111,7 @@ TEST_CASE("nic_group lists and announces the priority and weight of the anchor S
     group_sender sender{f.executor, ipv4_group};
     const std::vector<resolved_service> services = discover(f, std::move(grp_opts), [&]
     {
-        sender.send({.ipv4 = "192.0.2.10", .priority = 2, .weight = 5});
+        sender.send(raw_service{"192.0.2.10", std::nullopt, 2, 5});
     });
 
     REQUIRE(services.size() == 1);

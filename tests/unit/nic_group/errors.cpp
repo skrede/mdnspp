@@ -143,7 +143,7 @@ TEST_CASE("nic_group stops the families already built when a later family throws
     CHECK_THROWS_AS(f.executor.drain(), std::runtime_error);
 
     group_sender sender{f.executor, ipv4_group};
-    sender.send({.ipv4 = "192.0.2.10"});
+    sender.send(raw_service{"192.0.2.10"});
     f.advance(200ms);
     CHECK(found.empty());
     CHECK(grp.services().empty());

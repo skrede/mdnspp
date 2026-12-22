@@ -129,7 +129,9 @@ called once per family the interface has; without it the options bind the interf
 index and join the family's mDNS group (see [nic_group_options](nic_group_options.md)).
 
 Throws `std::system_error` with `std::errc::invalid_argument` when a `monitor_options`
-or `observer_options` element carries callbacks (see the callback contract above).
+or `observer_options` element carries callbacks (see the callback contract above), and
+with `mdns_error::invalid_argument` when `grp_opts.mdns_opts` breaks a rule of
+[mdns_options](mdns_options.md).
 
 **Note:** `basic_nic_group` is non-copyable and non-movable (because the internal
 `basic_nic_monitor` stores references to lambda captures). Construct in place.
@@ -360,6 +362,9 @@ explicit basic_dynamic_nic_group(executor_type ex, basic_nic_group_options<P> op
 |-----------|-------------|
 | `ex` | Executor for all async operations. |
 | `opts` | Group-level options (dedup, filter, socket factory, mdns_opts, callbacks). |
+
+Throws `std::system_error` with `mdns_error::invalid_argument` when `opts.mdns_opts` breaks a
+rule of [mdns_options](mdns_options.md).
 
 ### Builder Methods (call before start())
 

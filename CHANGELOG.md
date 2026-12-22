@@ -46,7 +46,9 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
   one hour, `probe_count` of zero, non-positive record TTLs, `ttl_refresh_thresholds` that do not strictly increase,
   any interval, delay or wait above one hour, NaN or infinite factors, `query_options::silence_timeout` or
   `max_duration` outside (0, 365 days], zero cache capacities, and a service whose probe exceeds
-  `service_options::max_probe_payload` (`mdns_error::probe_too_large`). The API reference lists every rule.
+  `service_options::max_probe_payload` (`mdns_error::probe_too_large`). The API reference lists every rule. The
+  `basic_nic_group` and `basic_dynamic_nic_group` constructors check the group's `mdns_opts` the same way and throw,
+  rather than reporting every per-NIC instance's construction through `on_error` once the group starts.
   - Migration: bring the values into range; the `mdns_options`, `service_options` and `service_server` pages give
     the ranges.
 - `watch`, `unwatch`, `query_service_type` and `query_service_instance` of the monitor, and `watch` and `unwatch` of

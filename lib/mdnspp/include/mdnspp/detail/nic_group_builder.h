@@ -6,6 +6,8 @@
 #include "mdnspp/detail/nic_group_slots.h"
 #include "mdnspp/detail/nic_group_start.h"
 #include "mdnspp/detail/sibling_records.h"
+#include "mdnspp/detail/basic_mdns_peer_base.h"
+#include "mdnspp/detail/mdns_options_validation.h"
 #include "mdnspp/detail/nic_group_server_callbacks.h"
 
 #include "mdnspp/policy.h"
@@ -43,6 +45,7 @@ public:
         : m_factory(ex, grp_opts, std::move(siblings))
         , m_peer_opts(std::move(peer_opts)...)
     {
+        throw_on_error(validate_mdns_options(grp_opts.mdns_opts));
         prepare_peer_options(std::make_index_sequence<sizeof...(Peers)>{});
     }
 

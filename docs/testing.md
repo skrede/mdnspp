@@ -385,7 +385,8 @@ Unit tests cover:
 - Multi-NIC orchestration: group instance lifecycle, dynamic builder, and
   interface monitoring (tests/unit/nic_group/: nic_group_server_test (grouped servers probe
   without the unicast-response bit in each family),
-  nic_group_monitor_test, nic_group_options_test, nic_group_clone_options_test (the
+  nic_group_monitor_test, nic_group_options_test, nic_group_mdns_options_test (each group
+  constructor rejects invalid mdns_opts), nic_group_clone_options_test (the
   service options the group copies to its servers), nic_group_dynamic_test,
   nic_group_siblings_test; nic_monitor_test), the instances of a started group built only when
   the executor runs, never after a stop or destruction that came first (nic_group_start_contract_test),

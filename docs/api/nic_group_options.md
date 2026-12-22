@@ -84,6 +84,10 @@ was removed.
 or `observer_options` element has any callback field set. Register the group-level
 callbacks above instead.
 
+**Rejection of invalid `mdns_opts`:** both group constructors check `mdns_opts` with the
+rules of [mdns_options](mdns_options.md) and throw `std::system_error` with
+`mdns_error::invalid_argument` for a value out of range, before any interface is enumerated.
+
 ---
 
 ## nic_monitor_options

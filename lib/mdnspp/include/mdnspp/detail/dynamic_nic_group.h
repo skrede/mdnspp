@@ -4,6 +4,8 @@
 #include "mdnspp/detail/peer_traits.h"
 #include "mdnspp/detail/name_validation.h"
 #include "mdnspp/detail/nic_group_model.h"
+#include "mdnspp/detail/basic_mdns_peer_base.h"
+#include "mdnspp/detail/mdns_options_validation.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/basic_observer.h"
@@ -40,6 +42,7 @@ public:
         : m_executor(ex)
         , m_grp_opts(std::move(opts))
     {
+        detail::throw_on_error(detail::validate_mdns_options(m_grp_opts.mdns_opts));
     }
 
     void monitor(std::vector<monitor_options> opts)

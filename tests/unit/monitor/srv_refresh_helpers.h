@@ -19,9 +19,10 @@ inline const std::string web = instance_of("web", http_type);
 
 inline void learn_service(monitor_fixture &f, uint32_t ptr_ttl, uint32_t srv_ttl)
 {
-    using namespace mdnspp::test_support;
-    f.inject(response_packet({ptr_record(http_type, web, ptr_ttl), srv_record(web, "web.local", 80, srv_ttl),
-                              txt_record(web, {}, 4500), a_record("web.local", "10.0.0.7", 4500)}));
+    namespace ts = mdnspp::test_support;
+    f.inject(
+        ts::response_packet({ts::ptr_record(http_type, web, ptr_ttl), ts::srv_record(web, "web.local", 80, srv_ttl),
+                             ts::txt_record(web, {}, 4500), ts::a_record("web.local", "10.0.0.7", 4500)}));
 }
 
 inline void learn_srv(monitor_fixture &f, uint32_t srv_ttl)
@@ -31,11 +32,11 @@ inline void learn_srv(monitor_fixture &f, uint32_t srv_ttl)
 
 inline std::size_t srv_queries(monitor_fixture &f)
 {
-    using namespace mdnspp::test_support;
     std::size_t count = 0;
     for(const auto &packet : f.socket().sent_packets())
     {
-        if(asks(decode_query(packet.data), web, mdnspp::dns_type::srv))
+        auto query = mdnspp::test_support::decode_query(packet.data);
+        if(mdnspp::test_support::asks(query, web, mdnspp::dns_type::srv))
             ++count;
     }
     return count;

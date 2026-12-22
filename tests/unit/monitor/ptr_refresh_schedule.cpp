@@ -118,9 +118,11 @@ TEST_CASE("ptr refresh schedule: a point is taken early only after half of the l
     test_clock::advance(1450ms);
     std::vector<dns_name> early{instance_of("a", http), instance_of("c", http)};
     CHECK(names_of(table.take_due(test_clock::now())) == early);
-    CHECK(table.earliest() == test_clock::now() + 950ms);
+    CHECK(table.earliest() == test_clock::now() + 1s);
 
     test_clock::advance(950ms);
+    CHECK(table.take_due(test_clock::now()).empty());
+    test_clock::advance(50ms);
     CHECK(names_of(table.take_due(test_clock::now())) == std::vector<dns_name>{instance_of("b", http)});
 }
 

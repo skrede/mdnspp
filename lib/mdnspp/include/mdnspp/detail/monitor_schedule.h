@@ -120,6 +120,7 @@ public:
                 continue;
             auto interval = detail::advance_backoff(ws.backoff, opts);
             ws.next_query_at = now + interval;
+            m_ptr_refresh.note_query(svc_type, now);
             due.push_back(svc_type);
         }
         return due;

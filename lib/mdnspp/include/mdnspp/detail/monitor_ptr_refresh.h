@@ -54,6 +54,7 @@ class monitor_ptr_refresh
 public:
     monitor_ptr_refresh()
         : m_types()
+        , m_last_query()
     {
     }
 
@@ -86,32 +87,35 @@ public:
         std::erase_if(m_types, [](const auto &group) { return group.second.empty(); });
     }
 
+    // The last query of a type outlives its schedules, so a quick unwatch and rewatch cannot undercut the floor.
     void drop_type(const dns_name &type) { m_types.erase(type); }
+
+    void note_query(const dns_name &type, time_point now) { m_last_query[type] = now; }
 
     std::optional<time_point> earliest() const
     {
         std::optional<time_point> first;
-        for(const auto &group : m_types)
+        for(const auto &[type, instances] : m_types)
         {
-            for(const auto &item : group.second)
-            {
-                if(!first || item.second.next() < *first)
-                    first = item.second.next();
-            }
+            auto due_at = std::max(next_of(instances), floor_of(type));
+            if(!first || due_at < *first)
+                first = due_at;
         }
         return first;
     }
 
-    // Fire points within a second of a due one go out in the same query, which keeps the refreshes of a type a second
-    // apart unless a TTL is below four seconds; a point not yet due is taken early only once half of its record's
-    // lifetime has passed (RFC 6762 section 5.2).
+    // A type is asked for at most once a second (RFC 6762 section 5.2); fire points within a second of a due one go out
+    // in the same query, and a point not yet due is taken early only once half of its record's lifetime has passed.
     std::vector<due_ptr_refresh> take_due(time_point now)
     {
+        std::erase_if(m_last_query, [now](const auto &last) { return last.second + std::chrono::seconds{1} <= now; });
         std::vector<due_ptr_refresh> taken;
-        for(auto &group : m_types)
+        for(auto &[type, instances] : m_types)
         {
-            if(due(group.second, now))
-                taken.push_back({group.first, take_group(group.second, now)});
+            if(!due(instances, now) || floor_of(type) > now)
+                continue;
+            taken.push_back({type, take_group(instances, now)});
+            note_query(type, now);
         }
         std::erase_if(m_types, [](const auto &group) { return group.second.empty(); });
         return taken;
@@ -127,6 +131,7 @@ public:
 
 private:
     std::map<dns_name, instance_map> m_types;
+    std::map<dns_name, time_point> m_last_query;
 
     void add(const dns_name &type, const dns_name &instance, uint32_t wire_ttl, time_point arrived,
              const mdns_options &opts, std::mt19937 &rng)
@@ -141,6 +146,20 @@ private:
     bool scheduled(const dns_name &instance) const
     {
         return std::ranges::any_of(m_types, [&](const auto &group) { return group.second.contains(instance); });
+    }
+
+    time_point floor_of(const dns_name &type) const
+    {
+        auto last = m_last_query.find(type);
+        return last == m_last_query.end() ? time_point::min() : last->second + std::chrono::seconds{1};
+    }
+
+    static time_point next_of(const instance_map &instances)
+    {
+        auto soonest = time_point::max();
+        for(const auto &item : instances)
+            soonest = std::min(soonest, item.second.next());
+        return soonest;
     }
 
     static bool due(const instance_map &instances, time_point now)

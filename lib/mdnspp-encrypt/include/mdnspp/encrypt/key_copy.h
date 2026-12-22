@@ -27,6 +27,7 @@ struct key_copy
     key_copy(key_copy &&other) noexcept
         : bytes(other.bytes)
     {
+        secure_zero(other.bytes.data(), other.bytes.size());
     }
 
     key_copy &operator=(const key_copy &) = delete;

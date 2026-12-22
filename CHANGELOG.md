@@ -336,3 +336,14 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
   - Migration: call `make_service_type(text, ec)` or the throwing `make_service_type(text)`.
 - The separate-TTL test overloads of the mock and in-process sockets.
   - Migration: pass a `recv_metadata` with the TTL set.
+
+### Known issues
+
+- A live server that meets a conflict when it probes again and gets no new name (`on_conflict` unset or returning
+  `std::nullopt`) tears down without a goodbye. Other hosts keep its records cached for up to their TTLs (4500 s for the
+  PTR and TXT by default), naming a host or instance another host now owns. Its `on_done` fires with
+  `std::error_code{}`, as after `stop()`, so the application cannot tell the two apart.
+- Replay protection of the encrypted socket keeps `max_sessions_per_sender` sessions per sender (default 8) and evicts
+  the least recently used one. A sender that opens more sessions, for example one encrypted querier per lookup, lets
+  packets of an evicted session be replayed; an attacker with recordings of more sessions can replay them in rotation
+  until the key is rotated (see the encryption threat model).

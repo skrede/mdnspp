@@ -12,6 +12,7 @@ add_test(NAME package_consumer
     COMMAND ${CMAKE_COMMAND}
         -DSOURCE_DIR=${mdnspp_SOURCE_DIR}
         -DBUILD_DIR=${mdnspp_BINARY_DIR}
+        -DPACKAGE_VERSION=${mdnspp_VERSION}
         -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/package_consumer
         -DCONFIG=$<CONFIG>
         -DGENERATOR=${CMAKE_GENERATOR}

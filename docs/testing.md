@@ -719,8 +719,9 @@ The test installs the current build tree into a work directory under the
 build tree and configures the probe project once per scenario, checking the
 exit status and an output pattern for each:
 
-- version requests: `0.4` and `0.4.0` are accepted; `0.4.2`, `0.3` and `0.5`
-  are rejected by the installed version file;
+- version requests, derived from the project version (for 0.4.0: `0.4` and
+  `0.4.0` are accepted; `0.4.1`, `0.5` and `0.3` are rejected by the installed
+  version file);
 - `COMPONENTS asio` without a visible asio fails with a message that names
   `asio_ROOT`; `OPTIONAL_COMPONENTS asio` loads the package with
   `mdnspp_asio_FOUND` false; a request without the component loads it;

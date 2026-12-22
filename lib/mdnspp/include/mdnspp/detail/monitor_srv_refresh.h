@@ -63,7 +63,7 @@ public:
         {
             if(!has_pending(schedule))
                 continue;
-            auto due_at = std::max(schedule.fire_at[schedule.next_idx], floor_of(instance));
+            auto due_at = (std::max)(schedule.fire_at[schedule.next_idx], floor_of(instance));
             if(!first || due_at < *first)
                 first = due_at;
         }
@@ -98,7 +98,7 @@ private:
     time_point floor_of(const dns_name &instance) const
     {
         auto last = m_last_query.find(instance);
-        return last == m_last_query.end() ? time_point::min() : last->second + std::chrono::seconds{1};
+        return last == m_last_query.end() ? (time_point::min)() : last->second + std::chrono::seconds{1};
     }
 
     static bool consume(ttl_refresh_schedule<Clock> &schedule, time_point now)

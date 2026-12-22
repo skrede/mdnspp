@@ -111,7 +111,7 @@ read_authority_section(std::span<const std::byte> data, std::size_t &offset, uin
     // The smallest record is a root owner byte and ten fixed bytes, so a forged count cannot reserve past the packet.
     constexpr std::size_t min_record_size = 11;
     std::vector<authority_record> records;
-    records.reserve(std::min<std::size_t>(nscount, (data.size() - std::min(offset, data.size())) / min_record_size));
+    records.reserve(std::min<std::size_t>(nscount, (data.size() - (std::min)(offset, data.size())) / min_record_size));
     for(uint16_t i = 0; i < nscount; ++i)
     {
         auto record = read_authority_record(data, offset);

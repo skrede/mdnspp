@@ -95,7 +95,7 @@ public:
     time_point floor_of(const dns_name &type) const
     {
         auto last = m_last_query.find(type);
-        return last == m_last_query.end() ? time_point::min() : last->second + std::chrono::seconds{1};
+        return last == m_last_query.end() ? (time_point::min)() : last->second + std::chrono::seconds{1};
     }
 
     std::optional<time_point> earliest() const
@@ -103,7 +103,7 @@ public:
         std::optional<time_point> first;
         for(const auto &[type, instances] : m_types)
         {
-            auto due_at = std::max(next_of(instances), floor_of(type));
+            auto due_at = (std::max)(next_of(instances), floor_of(type));
             if(!first || due_at < *first)
                 first = due_at;
         }
@@ -156,9 +156,9 @@ private:
 
     static time_point next_of(const instance_map &instances)
     {
-        auto soonest = time_point::max();
+        auto soonest = (time_point::max)();
         for(const auto &item : instances)
-            soonest = std::min(soonest, item.second.next());
+            soonest = (std::min)(soonest, item.second.next());
         return soonest;
     }
 

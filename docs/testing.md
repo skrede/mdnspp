@@ -925,7 +925,7 @@ The Linux workflow runs the full test suite (including asio and encrypt) in
 two additional configurations on Clang:
 
 - **asan-ubsan** — `-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all`
-- **tsan** — `-fsanitize=thread`; this is the configuration under which
+- **tsan** — `-fsanitize=thread,float-cast-overflow -fno-sanitize-recover=float-cast-overflow`; this is the configuration under which
   `asio_tsan_server_test` and `asio_tsan_updates_test` exercise cross-thread
   `stop()` / `update_service_info` races meaningfully. The allocation-counting
   encrypt_no_alloc_test is not built in this configuration.

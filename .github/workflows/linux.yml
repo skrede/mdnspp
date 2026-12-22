@@ -138,7 +138,7 @@ jobs:
           - name: asan-ubsan
             flags: "-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -fno-omit-frame-pointer"
           - name: tsan
-            flags: "-fsanitize=thread -fno-omit-frame-pointer"
+            flags: "-fsanitize=thread,float-cast-overflow -fno-sanitize-recover=float-cast-overflow -fno-omit-frame-pointer"
 
     runs-on: ubuntu-24.04
     name: sanitize (${{ matrix.name }})

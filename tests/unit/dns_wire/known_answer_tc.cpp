@@ -8,22 +8,6 @@ static bool has_tc_bit(const std::vector<std::byte> &pkt)
     return (std::to_integer<uint8_t>(pkt[2]) & 0x02u) != 0;
 }
 
-static uint16_t packet_ancount(const std::vector<std::byte> &pkt)
-{
-    if(pkt.size() < 8) return 0;
-    return ::read_u16_be(pkt, 6);
-}
-
-static std::vector<mdnspp::mdns_record_variant> make_large_ptr_known_answers(std::size_t count)
-{
-    std::vector<mdnspp::mdns_record_variant> records;
-    records.reserve(count);
-    for(std::size_t i = 0; i < count; ++i)
-        records.push_back(make_ptr_record("_http._tcp.local.", "VeryLongServiceInstanceName" + std::to_string(i) +
-                                                               "ExtraLongSuffixForSizePadding._http._tcp.local."));
-    return records;
-}
-
 static void check_empty_known_answer_packet(const std::vector<std::vector<std::byte>> &packets)
 {
     THEN("exactly one packet is returned")

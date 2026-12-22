@@ -32,4 +32,22 @@ static_assert(
         mdnspp::detail::expected<std::string, mdnspp::mdns_error>>,
     "read_dns_name must return detail::expected<std::string, mdns_error>");
 
+inline uint16_t packet_ancount(const std::vector<std::byte> &pkt)
+{
+    if(pkt.size() < 8)
+        return 0;
+    return read_u16_be(pkt, 6);
+}
+
+inline std::vector<mdnspp::mdns_record_variant> make_large_ptr_known_answers(std::size_t count)
+{
+    std::vector<mdnspp::mdns_record_variant> records;
+    records.reserve(count);
+    for(std::size_t i = 0; i < count; ++i)
+        records.push_back(make_ptr_record("_http._tcp.local.",
+                                          "VeryLongServiceInstanceName" + std::to_string(i)
+                                              + "ExtraLongSuffixForSizePadding._http._tcp.local."));
+    return records;
+}
+
 #endif

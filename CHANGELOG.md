@@ -72,6 +72,9 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
 - `basic_observer`, `basic_querier`, `basic_service_discovery` and `basic_service_server` can no longer be moved, like
   the monitor and NIC types already could not.
   - Migration: hold a peer in `std::optional` or `std::unique_ptr` where it was moved.
+- `basic_observer`, `basic_querier` and `basic_service_discovery` no longer declare a nested `error_handler` alias. The
+  observer has no error hook; the querier and the service discovery take theirs from `query_options::on_error`.
+  - Migration: write `mdnspp::error_handler` from `<mdnspp/callback_types.h>`, or `query_options::error_handler`.
 - The `timer_like` contract is "posted, never inline": `expires_after`, `cancel` and destruction complete a pending wait
   once with `std::errc::operation_canceled` through the executor. `default_timer` and `mock_timer` used to drop a
   pending wait on `expires_after`; the asio timer completes with `operation_canceled` in the generic category instead

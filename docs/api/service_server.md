@@ -37,7 +37,6 @@ Callback types are defined in `<mdnspp/callback_types.h>` (included transitively
 
 ```cpp
 using completion_handler = mdnspp::server_completion_handler; // void(std::error_code)
-using error_handler      = mdnspp::error_handler;             // void(std::error_code, std::string_view)
 ```
 
 `query_callback` is retained as a type alias for the query notification signature. Set it via [`service_options::on_query`](service_options.md) rather than as a constructor parameter.

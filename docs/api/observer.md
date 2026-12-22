@@ -37,7 +37,6 @@ Callback types are defined in `<mdnspp/callback_types.h>` (included transitively
 ```cpp
 using record_callback    = mdnspp::record_callback;             // void(const endpoint&, const mdns_record_variant&)
 using completion_handler = mdnspp::observer_completion_handler; // void(std::error_code)
-using error_handler      = mdnspp::error_handler;               // void(std::error_code, std::string_view)
 ```
 
 ## Constructors

@@ -41,7 +41,6 @@ public:
     using completion_handler = mdnspp::discovery_completion_handler;
     using browse_handler = mdnspp::browse_completion_handler;
     using enumerate_handler = move_only_function<void(std::error_code, std::vector<service_type_info>)>;
-    using error_handler = mdnspp::error_handler;
 
     // Non-copyable and non-movable (recv_loop and timer handlers capture this)
     basic_service_discovery(const basic_service_discovery &) = delete;

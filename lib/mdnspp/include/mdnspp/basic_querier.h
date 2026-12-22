@@ -41,7 +41,6 @@ public:
 
     using record_callback = mdnspp::record_callback;
     using completion_handler = mdnspp::querier_completion_handler;
-    using error_handler = mdnspp::error_handler;
 
     // Non-copyable and non-movable (recv_loop and timer handlers capture this)
     basic_querier(const basic_querier &) = delete;

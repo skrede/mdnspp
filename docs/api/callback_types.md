@@ -175,4 +175,4 @@ o.async_observe([](std::error_code ec) {
 - [service_server](service_server.md) -- uses `server_completion_handler` and `error_handler`
 - [service_monitor](service_monitor.md) -- uses `monitor_completion_handler`
 - [query_options](query_options.md) -- options struct using `record_callback` and `error_handler`
-- [observer_options](observer_options.md) -- options struct using `record_callback` and `error_handler`
+- [observer_options](observer_options.md) -- options struct using `record_callback`

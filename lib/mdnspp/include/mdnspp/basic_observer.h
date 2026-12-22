@@ -33,7 +33,6 @@ public:
 
     using record_callback = mdnspp::record_callback;
     using completion_handler = mdnspp::observer_completion_handler;
-    using error_handler = mdnspp::error_handler;
 
     // Non-copyable and non-movable (recv_loop handlers capture this)
     basic_observer(const basic_observer &) = delete;

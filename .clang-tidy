@@ -16,6 +16,9 @@
 #       promotions of unsigned byte operands, which the wire code relies on
 #   performance-enum-size                 -- the project uses the default
 #       underlying type unless the wire format fixes one
+#
+# AllowCastToVoid: asio's error_code overloads also return the code they set
+# through ec, so static_cast<void> marks that discard instead of a NOLINT.
 Checks: >
   -*,
   clang-analyzer-*,
@@ -38,6 +41,7 @@ HeaderFilterRegex: 'lib/mdnspp[^/]*/include/mdnspp/'
 
 CheckOptions:
   cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true
+  bugprone-unused-return-value.AllowCastToVoid: true
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: lower_case
   readability-identifier-naming.StructCase: lower_case

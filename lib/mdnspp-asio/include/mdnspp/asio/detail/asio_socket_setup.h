@@ -63,21 +63,17 @@ inline void apply_reuse_port(asio::ip::udp::socket &socket)
 
 inline void open_socket(asio::ip::udp::socket &socket, bool v6, std::error_code &ec)
 {
-    // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-    socket.open(v6 ? asio::ip::udp::v6() : asio::ip::udp::v4(), ec);
+    static_cast<void>(socket.open(v6 ? asio::ip::udp::v6() : asio::ip::udp::v4(), ec));
     if(ec)
         return;
-    // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-    socket.non_blocking(true, ec);
+    static_cast<void>(socket.non_blocking(true, ec));
     if(ec)
         return;
     enable_receive_info(socket, v6);
     if(v6)
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.set_option(asio::ip::v6_only(true), ec);
+        static_cast<void>(socket.set_option(asio::ip::v6_only(true), ec));
     if(!ec)
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.set_option(asio::ip::udp::socket::reuse_address(true), ec);
+        static_cast<void>(socket.set_option(asio::ip::udp::socket::reuse_address(true), ec));
     if(!ec)
         apply_reuse_port(socket);
 }
@@ -86,8 +82,7 @@ inline void bind_any(asio::ip::udp::socket &socket, bool v6, uint16_t port, std:
 {
     const asio::ip::address any = v6 ? asio::ip::address{asio::ip::address_v6::any()}
                                      : asio::ip::address{asio::ip::address_v4::any()};
-    // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-    socket.bind(asio::ip::udp::endpoint(any, port), ec);
+    static_cast<void>(socket.bind(asio::ip::udp::endpoint(any, port), ec));
 }
 
 inline void join_v6(asio::ip::udp::socket &socket, const asio::ip::address &group, const resolved_interface &iface,
@@ -95,13 +90,11 @@ inline void join_v6(asio::ip::udp::socket &socket, const asio::ip::address &grou
 {
     if(iface.index != 0)
     {
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.set_option(asio::ip::multicast::outbound_interface(iface.index), ec);
+        static_cast<void>(socket.set_option(asio::ip::multicast::outbound_interface(iface.index), ec));
         if(ec)
             return;
     }
-    // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-    socket.set_option(asio::ip::multicast::join_group(group.to_v6(), iface.index), ec);
+    static_cast<void>(socket.set_option(asio::ip::multicast::join_group(group.to_v6(), iface.index), ec));
 }
 
 inline void join_v4(asio::ip::udp::socket &socket, const asio::ip::address &group, const resolved_interface &iface,
@@ -109,29 +102,24 @@ inline void join_v4(asio::ip::udp::socket &socket, const asio::ip::address &grou
 {
     if(!iface.ipv4.has_value())
     {
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.set_option(asio::ip::multicast::join_group(group), ec);
+        static_cast<void>(socket.set_option(asio::ip::multicast::join_group(group), ec));
         return;
     }
     const asio::ip::address_v4 address{ntohl(to_in_addr(*iface.ipv4).s_addr)};
-    // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-    socket.set_option(asio::ip::multicast::outbound_interface(address), ec);
+    static_cast<void>(socket.set_option(asio::ip::multicast::outbound_interface(address), ec));
     if(!ec)
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.set_option(asio::ip::multicast::join_group(group.to_v4(), address), ec);
+        static_cast<void>(socket.set_option(asio::ip::multicast::join_group(group.to_v4(), address), ec));
 }
 
 inline void set_send_options(asio::ip::udp::socket &socket, const socket_options &opts, std::error_code &ec)
 {
     const int32_t hops = opts.multicast_ttl.value_or(255);
-    // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-    socket.set_option(asio::ip::multicast::hops(hops), ec);
+    static_cast<void>(socket.set_option(asio::ip::multicast::hops(hops), ec));
     if(!ec)
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.set_option(asio::ip::unicast::hops(hops), ec);
+        static_cast<void>(socket.set_option(asio::ip::unicast::hops(hops), ec));
     if(!ec)
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.set_option(asio::ip::multicast::enable_loopback(opts.multicast_loopback == loopback_mode::enabled), ec);
+        static_cast<void>(socket.set_option(
+            asio::ip::multicast::enable_loopback(opts.multicast_loopback == loopback_mode::enabled), ec));
 }
 
 inline void open_and_join(asio::ip::udp::socket &socket, const socket_options &opts, const asio::ip::address &group,
@@ -150,8 +138,7 @@ inline void open_and_join(asio::ip::udp::socket &socket, const socket_options &o
     if(ec)
     {
         std::error_code ignored;
-        // NOLINTNEXTLINE(bugprone-unused-return-value): the code is also delivered through the ec out parameter
-        socket.close(ignored);
+        static_cast<void>(socket.close(ignored));
     }
 }
 

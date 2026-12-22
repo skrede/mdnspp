@@ -16,13 +16,17 @@ on:
   workflow_dispatch:
 
 # No FetchContent cache: asio/include in the asio repository is a symlink, which the cache does not restore on Windows.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-2022
+    timeout-minutes: 240
     env:
       MDNSPP_REQUIRE_NETWORK: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Configure
         run: |
@@ -41,8 +45,9 @@ jobs:
 
   install-test:
     runs-on: windows-2022
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Configure
         run: |

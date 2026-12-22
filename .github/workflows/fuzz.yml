@@ -7,15 +7,19 @@ on:
     branches: [master,develop,hardening,fuzz]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   fuzz:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     env:
       CC: clang-18
       CXX: clang++-18
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install Clang and LLVM
         run: |
@@ -23,7 +27,7 @@ jobs:
           sudo apt-get install -y clang-18 llvm-18
 
       - name: Cache FetchContent sources
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: build/_deps
           key: fetchcontent-${{ runner.os }}-fuzz-${{ hashFiles('lib/mdnspp-asio/CMakeLists.txt', 'lib/mdnspp-encrypt/CMakeLists.txt', 'tests/CMakeLists.txt') }}
@@ -31,7 +35,7 @@ jobs:
       # Corpora accumulate across runs: each run restores the most recent
       # cache, adds the inputs libFuzzer discovers, and saves a new entry.
       - name: Restore accumulated corpus
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: fuzz-corpus-accumulated
           key: fuzz-corpus-${{ github.run_id }}

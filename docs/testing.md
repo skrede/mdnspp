@@ -227,7 +227,7 @@ Unit tests cover:
   at once for a PTR past its last threshold, and none for a withdrawn PTR or in
   observe mode; monitor_ptr_refresh_floor_test: refresh queries a second apart
   for PTRs with two-second TTLs, after a quick rewatch and after a discovery
-  query of the type; monitor_srv_refresh_cached_test: the same for the cached SRV of
+  query of the type, and a discovery query a second after a refresh; monitor_srv_refresh_cached_test: the same for the cached SRV of
   an instance of a type watched again or first watched late, and an answered
   refresh keeping such an instance listed with no update); the
   detail-tier monitor_*_test targets under

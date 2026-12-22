@@ -118,6 +118,11 @@ public:
         {
             if(ws.next_query_at > now)
                 continue;
+            if(auto floor = m_ptr_refresh.floor_of(svc_type); floor > now)
+            {
+                ws.next_query_at = floor;
+                continue;
+            }
             auto interval = detail::advance_backoff(ws.backoff, opts);
             ws.next_query_at = now + interval;
             m_ptr_refresh.note_query(svc_type, now);

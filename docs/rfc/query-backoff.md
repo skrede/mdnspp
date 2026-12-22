@@ -195,8 +195,8 @@ refresh query or, in `discover` mode, the discovery query; a due refresh waits
 until the second has passed, also when the type was unwatched and watched again
 in between. The PTR queries of one type are therefore at least a second apart,
 the spacing section 5.2 requires between the first two queries of a name, for
-every TTL. The discovery query keeps its own schedule and is never delayed by a
-refresh. Grouping by type and the one-second window are library choices. The PTR records of the due instances are left out of
+every TTL. A discovery query due within that second waits for it as well,
+without advancing its backoff. Grouping by type and the one-second window are library choices. The PTR records of the due instances are left out of
 the known answers, since listing them would suppress the answer that renews them
 (section 7.1); the other PTR records of the type above `ka_suppression_fraction` of
 their TTL are listed as for any PTR query. The PTR schedules are bounded by the

@@ -92,6 +92,12 @@ public:
 
     void note_query(const dns_name &type, time_point now) { m_last_query[type] = now; }
 
+    time_point floor_of(const dns_name &type) const
+    {
+        auto last = m_last_query.find(type);
+        return last == m_last_query.end() ? time_point::min() : last->second + std::chrono::seconds{1};
+    }
+
     std::optional<time_point> earliest() const
     {
         std::optional<time_point> first;
@@ -146,12 +152,6 @@ private:
     bool scheduled(const dns_name &instance) const
     {
         return std::ranges::any_of(m_types, [&](const auto &group) { return group.second.contains(instance); });
-    }
-
-    time_point floor_of(const dns_name &type) const
-    {
-        auto last = m_last_query.find(type);
-        return last == m_last_query.end() ? time_point::min() : last->second + std::chrono::seconds{1};
     }
 
     static time_point next_of(const instance_map &instances)

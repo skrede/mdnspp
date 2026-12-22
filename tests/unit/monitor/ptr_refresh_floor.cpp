@@ -62,3 +62,18 @@ TEST_CASE("ptr refresh floor: a refresh waits a second after a discovery query o
     CHECK(times.size() >= 5);
     check_a_second_apart(times);
 }
+
+TEST_CASE("ptr refresh floor: a discovery query waits a second after a refresh of its type", "[monitor][discover]")
+{
+    monitor_fixture f{mode_options(monitor_mode::discover), exact_options()};
+    f.watch_and_start({ftp_type});
+    learn(f, "web", 10);
+    f.run_scheduler_for(8500ms);
+
+    f.mon.watch(http_type);
+    f.ex.drain_posted();
+    auto times = ptr_query_times(f, http_type, 5s);
+
+    CHECK(times.size() >= 2);
+    check_a_second_apart(times);
+}

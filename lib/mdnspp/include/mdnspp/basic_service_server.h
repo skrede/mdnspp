@@ -133,8 +133,8 @@ public:
         });
     }
 
-    const timer_type &timer() const noexcept { return this->m_ctx.response_timer; }
-    timer_type &timer() noexcept { return this->m_ctx.response_timer; }
+    const timer_type &timer() const noexcept { return this->m_ctx.response_timer.timer(); }
+    timer_type &timer() noexcept { return this->m_ctx.response_timer.timer(); }
     const timer_type &delay_timer() const noexcept { return this->m_ctx.delay_timer; }
     timer_type &delay_timer() noexcept { return this->m_ctx.delay_timer; }
     const timer_type &tc_timer() const noexcept { return this->m_ctx.tc_timer; }

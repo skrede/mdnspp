@@ -61,7 +61,7 @@ public:
         m_ctx.siblings.publish(m_ctx.info);
         m_multicast.reset();
         m_tc.clear();
-        m_ctx.wait(m_ctx.response_timer, first_probe_delay(), [this]
+        m_ctx.response_timer.arm(first_probe_delay(), [this]
         {
             if(m_ctx.pa_state.state != server_state::probing) return;
             if(m_ctx.stopped()) return;
@@ -149,7 +149,7 @@ private:
 
     void schedule_after_probe(bool more)
     {
-        m_ctx.wait(m_ctx.response_timer, m_ctx.opts.probe_interval, [this, more]
+        m_ctx.response_timer.arm(m_ctx.opts.probe_interval, [this, more]
         {
             if(m_ctx.pa_state.state != server_state::probing) return;
             if(m_ctx.stopped()) return;
@@ -184,7 +184,7 @@ private:
 
     void defer_and_reprobe()
     {
-        m_ctx.wait(m_ctx.response_timer, m_ctx.opts.probe_defer_delay, [this]
+        m_ctx.response_timer.arm(m_ctx.opts.probe_defer_delay, [this]
         {
             if(m_ctx.stopped()) return;
             start_probing();

@@ -13,6 +13,7 @@
 #include "mdnspp/detail/sibling_membership.h"
 #include "mdnspp/detail/advertised_addresses.h"
 #include "mdnspp/detail/server_probe_announce.h"
+#include "mdnspp/detail/server_response_timer.h"
 
 #include "mdnspp/policy.h"
 #include "mdnspp/records.h"
@@ -63,7 +64,7 @@ public:
                    const std::atomic<bool> &stopped_flag, const std::shared_ptr<bool> &alive,
                    qu_history<policy_clock_t<P>> &history, std::shared_ptr<sibling_records> registry,
                    std::size_t element)
-        : response_timer(ex)
+        : response_timer(ex, alive)
         , delay_timer(ex)
         , tc_timer(ex)
         , info(std::move(service))
@@ -152,7 +153,7 @@ public:
         resolve_advertised_addresses(binding, link, info);
     }
 
-    timer_type response_timer;
+    server_response_timer<P> response_timer;
     timer_type delay_timer;
     timer_type tc_timer;
     service_info info;

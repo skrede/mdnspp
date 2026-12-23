@@ -3,6 +3,7 @@ make_inproc_subdir_test(timer_contract_cancel_test               timer_contract/
 make_inproc_subdir_test(timer_contract_destruction_test          timer_contract/destruction.cpp)
 make_inproc_subdir_test(timer_contract_server_delay_destroy_test timer_contract/server_delay_destroy.cpp)
 make_subdir_test(timer_contract_server_late_timer_test timer_contract/server_late_timer.cpp)
+make_subdir_test(timer_contract_server_rearmed_timer_test timer_contract/server_rearmed_timer.cpp)
 
 if (TARGET mdnspp::asio)
     foreach (rig_test IN ITEMS timer_contract_reschedule_test timer_contract_cancel_test timer_contract_destruction_test)

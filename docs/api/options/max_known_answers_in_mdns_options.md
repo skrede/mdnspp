@@ -4,26 +4,29 @@
 |-----------|-------|
 | **Type** | `std::size_t` |
 | **Default** | `0` (unlimited) |
-| **One-liner** | Maximum number of known-answer records included in outgoing queries |
+| **One-liner** | Maximum number of known answers an outgoing query lists for one question |
 
 ## What
 
-`max_known_answers` limits how many records from the local cache are included in the known-answer section of outgoing multi-question queries (RFC 6762 §7.1). Known answers allow a querier to inform responders of records it already has, so responders can suppress redundant announcements.
+`max_known_answers` caps the Known-Answer list a querier sends with each question (RFC 6762 §7.1). The service monitor is the querier that sends known answers: its PTR queries for a watched type, its instance and follow-up questions, and the PTR queries of a reconfirmation. Service discovery and the querier send none.
 
-When non-zero, records are selected by highest remaining TTL first (the RFC-recommended criterion for prioritising which known answers to include). When the cap is reached, remaining known answers are omitted. A value of `0` means unlimited — all qualifying records are included, potentially triggering TC splitting across multiple packets if the payload exceeds `max_query_payload`.
+The list of one question is built in two steps:
+
+1. Every cached record that answers the question and whose remaining TTL exceeds `wire_ttl * ka_suppression_fraction` is selected (half the TTL by default, the RFC 6762 §7.1 rule: "a Multicast DNS querier SHOULD NOT include records in the Known-Answer list whose remaining TTL is less than half of their original TTL").
+2. When `max_known_answers` is not `0` and more records were selected, only the `max_known_answers` records with the most remaining TTL are kept. Records with equal remaining TTL keep their cache order.
+
+`0` keeps the whole list. A list that still does not fit one packet continues in further packets with the TC bit set on all but the last, at [`max_query_payload`](max_query_payload_in_mdns_options.md) bytes per packet (RFC 6762 §7.2).
+
+Responders are not affected. A server honors every known answer it receives in one packet, and up to 256 across a sequence of truncated packets (see [TC handling](../../rfc/tc-handling.md#bounds)), whatever its own `max_known_answers` holds: "A Multicast DNS responder MUST NOT answer a Multicast DNS query if the answer it would give is already included in the Answer Section with an RR TTL at least half the correct value."
+
+Every value is valid; validation rejects none.
 
 ## Why
 
-The default of `0` (unlimited) is correct for most deployments and ensures known-answer suppression works as broadly as possible.
+A querier with a large cache sends a long Known-Answer list with every query, which on a busy link means several packets per query, each of which every responder must receive and hold until the list is complete. A cap bounds that traffic.
 
-Reasons to set a non-zero cap:
-
-- **Packet budget constraints** — on a link with a tight MTU where TC packet generation must be avoided, capping the known-answer list to a small number (e.g., 10) ensures the query fits in a single packet.
-- **Testing** — setting a cap of `1` or `2` simplifies known-answer content in tests, making it easier to reason about expected responder behaviour.
-- **Performance profiling** — limiting known answers reduces per-query serialization cost in benchmarks that focus on timing the query dispatch path rather than the cache walk.
+The records with the most remaining TTL are kept because they are the ones a responder would otherwise answer least often: the answers left out of the list are the ones closest to expiry, which the querier wants refreshed anyway.
 
 ## Danger
 
-Setting a low cap may cause responders to re-announce records that the querier already holds. The responder cannot suppress an announcement unless it sees the querier's known answer for that record. If the querier's known-answer list is truncated, some records will be re-announced unnecessarily, increasing network traffic slightly. This does not violate correctness (the querier will still ignore duplicate announcements via its cache), but it adds avoidable overhead.
-
-The cap does not affect incoming known-answer processing during TC accumulation — only outgoing query construction.
+A record left out of the list is no longer suppressed: every responder holding it answers the query, so a low cap on a link with many instances of one type turns the saved query bytes into more response traffic. Set the cap well above the number of answers a typical query is expected to suppress, or leave it at `0`.

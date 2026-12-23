@@ -1,5 +1,5 @@
-#ifndef HPP_GUARD_MDNSPP_DNS_ENUMS_H
-#define HPP_GUARD_MDNSPP_DNS_ENUMS_H
+#ifndef HPP_GUARD_MDNSPP_DETAIL_DNS_ENUMS_H
+#define HPP_GUARD_MDNSPP_DETAIL_DNS_ENUMS_H
 
 #include <cstdint>
 #include <string_view>
@@ -22,6 +22,7 @@ enum class dns_class : uint16_t
 {
     none = 0u,
     in   = 1u,
+    any  = 255u,
 };
 
 enum class response_mode : uint8_t
@@ -35,6 +36,12 @@ enum class conflict_type : uint8_t
 {
     name_conflict,
     tiebreak_deferred,
+};
+
+enum class conflict_owner : uint8_t
+{
+    service_instance,
+    hostname,
 };
 
 constexpr std::string_view to_string(dns_type t) noexcept
@@ -59,6 +66,7 @@ constexpr std::string_view to_string(dns_class c) noexcept
     {
     case dns_class::none: return "none";
     case dns_class::in: return "IN";
+    case dns_class::any: return "ANY";
     }
     return "unknown";
 }
@@ -80,6 +88,16 @@ constexpr std::string_view to_string(conflict_type t) noexcept
     {
     case conflict_type::name_conflict:     return "name_conflict";
     case conflict_type::tiebreak_deferred: return "tiebreak_deferred";
+    }
+    return "unknown";
+}
+
+constexpr std::string_view to_string(conflict_owner o) noexcept
+{
+    switch(o)
+    {
+    case conflict_owner::service_instance: return "service_instance";
+    case conflict_owner::hostname:         return "hostname";
     }
     return "unknown";
 }

@@ -1,4 +1,4 @@
-// Multi-service lifecycle example using InProcPolicy and inproc_bus.
+// Multi-service lifecycle example using inproc_policy and inproc_bus.
 //
 // Demonstrates server, monitor, and querier working together through the
 // in-process bus -- no real network sockets. Useful for understanding
@@ -14,14 +14,13 @@
 
 #include <mdnspp/inproc/inproc_bus.h>
 #include <mdnspp/inproc/inproc_timer.h>
-#include <mdnspp/inproc/inproc_policy.h>
-#include <mdnspp/inproc/inproc_executor.h>
-
 #include <mdnspp/mdns_options.h>
 #include <mdnspp/service_info.h>
 #include <mdnspp/basic_querier.h>
+#include <mdnspp/inproc/inproc_policy.h>
 #include <mdnspp/query_options.h>
 #include <mdnspp/socket_options.h>
+#include <mdnspp/inproc/inproc_executor.h>
 #include <mdnspp/monitor_options.h>
 #include <mdnspp/service_options.h>
 #include <mdnspp/basic_service_server.h>
@@ -30,13 +29,15 @@
 #include <chrono>
 #include <string>
 #include <vector>
+#include <utility>
+#include <variant>
 #include <iostream>
 
 using namespace std::chrono_literals;
 
-// InProcPolicy uses steady_clock and real time. The executor drives its own
+// inproc_policy uses steady_clock and real time. The executor drives its own
 // event loop via run(), sleeping 1ms between drain iterations.
-using Policy = mdnspp::InProcPolicy;
+using Policy = mdnspp::inproc_policy;
 
 // Alias the concrete types for readability.
 using Bus      = mdnspp::inproc::inproc_bus<>;
@@ -46,159 +47,146 @@ using Server   = mdnspp::basic_service_server<Policy>;
 using Monitor  = mdnspp::basic_service_monitor<Policy>;
 using Querier  = mdnspp::basic_querier<Policy>;
 
-int main()
-{
-    // Step 1: create the shared in-process bus and executor.
-    // All components registered to the same executor share the bus, so every
-    // packet sent by one component is visible to all others.
-    Bus      bus;
-    Executor executor{bus};
+namespace {
 
-    // Step 2: build the service_info for the server to announce.
-    mdnspp::service_info info{
+mdnspp::service_info example_info()
+{
+    return mdnspp::service_info{
         .service_name = "ExampleApp._http._tcp.local.",
         .service_type = "_http._tcp.local.",
         .hostname     = "example-host.local.",
         .port         = 8080,
-        .address_ipv4 = "127.0.0.1",
+        .addresses    = {mdnspp::make_ip_address("127.0.0.1")},
         .txt_records  = {{"version", "1.0"}, {"path", "/api"}},
     };
+}
 
-    // Step 3: create the server. Using default service_options (probe + announce).
-    Server server{
-        executor,
-        info,
-        mdnspp::service_options{
-            .on_query = [](const mdnspp::endpoint &sender,
-                           mdnspp::dns_type        qtype,
-                           mdnspp::response_mode   mode)
-            {
-                std::cout << "[server] query from " << sender
-                          << " type=" << to_string(qtype)
-                          << " (" << to_string(mode) << ")\n";
-            },
-        }
-    };
+void print_found(const mdnspp::resolved_service &svc)
+{
+    std::cout << "[monitor] found: " << svc.instance_name.str() << " at " << svc.hostname.str() << ":" << svc.port
+              << std::endl;
+    if(!svc.ipv4_addresses.empty())
+        std::cout << "          ipv4: " << svc.ipv4_addresses.front() << std::endl;
+    for(const auto &txt : svc.txt_entries)
+        std::cout << "          txt: " << txt.key << "=" << txt.value.value_or("") << std::endl;
+}
 
-    // Step 4: create the monitor. It watches _http._tcp.local. and fires
-    // on_found/on_updated/on_lost callbacks as the service lifecycle progresses.
-    Monitor monitor{
-        executor,
-        mdnspp::monitor_options{
-            .on_found = [](const mdnspp::resolved_service &svc)
-            {
-                std::cout << "[monitor] found: " << svc.instance_name.str()
-                          << " at " << svc.hostname.str()
-                          << ":" << svc.port << "\n";
-                if(!svc.ipv4_addresses.empty())
-                    std::cout << "          ipv4: " << svc.ipv4_addresses.front() << "\n";
-                for(const auto &txt : svc.txt_entries)
-                    std::cout << "          txt: " << txt.key << "=" << txt.value.value_or("") << "\n";
-            },
-            .on_updated = [](const mdnspp::resolved_service &svc,
-                             mdnspp::update_event            ev,
-                             mdnspp::dns_type                changed_type)
-            {
-                const char *direction = (ev == mdnspp::update_event::added) ? "added" : "removed";
-                std::cout << "[monitor] updated: " << svc.instance_name.str()
-                          << " (" << direction << " " << to_string(changed_type) << ")\n";
-            },
-            .on_lost = [](const mdnspp::resolved_service &svc,
-                          mdnspp::loss_reason              reason)
-            {
-                const char *why = [reason]
-                {
-                    switch(reason)
-                    {
-                        case mdnspp::loss_reason::goodbye:   return "goodbye";
-                        case mdnspp::loss_reason::timeout:   return "timeout";
-                        case mdnspp::loss_reason::unwatched: return "unwatched";
-                    }
-                    return "unknown";
-                }();
-                std::cout << "[monitor] lost: " << svc.instance_name.str()
-                          << " (reason: " << why << ")\n";
-            },
-        }
-    };
-    monitor.watch("_http._tcp.local.");
+const char *loss_text(mdnspp::loss_reason reason)
+{
+    switch(reason)
+    {
+        case mdnspp::loss_reason::goodbye:   return "goodbye";
+        case mdnspp::loss_reason::timeout:   return "timeout";
+        case mdnspp::loss_reason::unwatched: return "unwatched";
+    }
+    return "unknown";
+}
 
-    // Step 5: create the querier for a one-shot PTR query.
-    // It reports each record as it arrives and completes after the silence timeout.
-    Querier querier{
-        executor,
-        mdnspp::query_options{
-            .on_record = [](const mdnspp::endpoint &, const mdnspp::mdns_record_variant &rec)
-            {
-                std::visit([](const auto &r)
-                {
-                    std::cout << "[querier] record: " << r.name.str() << "\n";
-                }, rec);
-            },
-            .silence_timeout = 3s,
-        }
-    };
-
-    // Step 6: start all three components.
-    // async_start() is non-blocking; the executor drives the event loop.
-    std::cout << "[main] starting server, monitor, and querier\n";
-    server.async_start(
-        [](std::error_code ec)
+// The monitor fires on_found/on_updated/on_lost as the service lifecycle progresses.
+mdnspp::monitor_options lifecycle_reporting()
+{
+    return mdnspp::monitor_options{
+        .on_found = print_found,
+        .on_updated = [](const mdnspp::resolved_service &svc, mdnspp::update_event ev, mdnspp::dns_type changed_type)
         {
-            if(!ec)
-                std::cout << "[server] live (probe+announce complete)\n";
-        });
+            const char *direction = (ev == mdnspp::update_event::added) ? "added" : "removed";
+            std::cout << "[monitor] updated: " << svc.instance_name.str() << " (" << direction << " "
+                      << to_string(changed_type) << ")" << std::endl;
+        },
+        .on_lost = [](const mdnspp::resolved_service &svc, mdnspp::loss_reason reason)
+        {
+            std::cout << "[monitor] lost: " << svc.instance_name.str() << " (reason: " << loss_text(reason) << ")"
+                      << std::endl;
+        },
+    };
+}
 
+mdnspp::service_options query_logging()
+{
+    return mdnspp::service_options{
+        .on_query = [](const mdnspp::endpoint &sender, mdnspp::dns_type qtype, mdnspp::response_mode mode)
+        {
+            std::cout << "[server] query from " << sender << " type=" << to_string(qtype) << " ("
+                      << to_string(mode) << ")" << std::endl;
+        },
+    };
+}
+
+// A one-shot PTR query reports each record as it arrives and completes after the silence timeout.
+mdnspp::query_options record_logging()
+{
+    return mdnspp::query_options{
+        .on_record = [](const mdnspp::endpoint &, const mdnspp::mdns_record_variant &rec)
+        {
+            std::visit([](const auto &r) { std::cout << "[querier] record: " << r.name.str() << std::endl; }, rec);
+        },
+        .silence_timeout = 3s,
+    };
+}
+
+// async_start() is non-blocking; the executor drives the event loop.
+void start_all(Server &server, Monitor &monitor, Querier &querier)
+{
+    std::cout << "[main] starting server, monitor, and querier" << std::endl;
+    server.async_start([](std::error_code ec)
+    {
+        if(!ec)
+            std::cout << "[server] live (probe+announce complete)" << std::endl;
+    });
     monitor.async_start();
-
     querier.async_query("_http._tcp.local.", mdnspp::dns_type::ptr,
         [](std::error_code ec, const std::vector<mdnspp::mdns_record_variant> &results)
         {
             std::cout << "[querier] done (" << results.size() << " records";
             if(ec) std::cout << ", ec=" << ec.message();
-            std::cout << ")\n";
+            std::cout << ")" << std::endl;
         });
+}
 
-    // Step 7: use an inproc_timer to schedule the update and shutdown sequence.
-    // These timers run on the same executor as the server/monitor/querier,
-    // so there is no cross-thread synchronisation required.
+void update_txt(Server &server, mdnspp::service_info updated)
+{
+    std::cout << "[main] updating service info (version 2.0)" << std::endl;
+    updated.txt_records = {{"version", "2.0"}, {"path", "/api/v2"}};
+    server.update_service_info(std::move(updated));
+}
 
-    // After 5 seconds, update the TXT records to demonstrate on_updated.
+// The timers run on the same executor as the server, monitor and querier, so no cross-thread synchronization is
+// required.
+template <typename Action>
+void after(Timer &timer, std::chrono::seconds delay, Action action)
+{
+    timer.expires_after(delay);
+    timer.async_wait([action = std::move(action)](std::error_code ec) mutable
+    {
+        if(!ec)
+            action();
+    });
+}
+
+}
+
+int main()
+{
+    // All components registered to the same executor share the bus, so every packet sent by one component is
+    // visible to all others.
+    Bus      bus;
+    Executor executor{bus};
+    const mdnspp::service_info info = example_info();
+    Server  server{executor, info, query_logging()};
+    Monitor monitor{executor, lifecycle_reporting()};
+    Querier querier{executor, record_logging()};
+    monitor.watch("_http._tcp.local.");
+    start_all(server, monitor, querier);
+
     Timer update_timer{executor};
-    update_timer.expires_after(5s);
-    update_timer.async_wait([&](std::error_code ec)
-    {
-        if(ec) return;
-        std::cout << "[main] updating service info (version 2.0)\n";
-        mdnspp::service_info updated = info;
-        updated.txt_records = {{"version", "2.0"}, {"path", "/api/v2"}};
-        server.update_service_info(std::move(updated));
-    });
-
-    // After 10 seconds, stop the server (sends goodbye) to trigger on_lost.
+    after(update_timer, 5s, [&] { update_txt(server, info); });
     Timer stop_timer{executor};
-    stop_timer.expires_after(10s);
-    stop_timer.async_wait([&](std::error_code ec)
-    {
-        if(ec) return;
-        std::cout << "[main] stopping server (sends goodbye)\n";
-        server.stop();
-    });
-
-    // After 12 seconds, stop the entire executor to end the program.
+    after(stop_timer, 10s, [&] { std::cout << "[main] stopping server (sends goodbye)" << std::endl; server.stop(); });
     Timer exit_timer{executor};
-    exit_timer.expires_after(12s);
-    exit_timer.async_wait([&](std::error_code ec)
-    {
-        if(ec) return;
-        std::cout << "[main] shutting down\n";
-        monitor.stop();
-        executor.stop();
-    });
+    after(exit_timer, 12s, [&] { std::cout << "[main] shutting down" << std::endl; monitor.stop(); executor.stop(); });
 
-    // Step 8: run the executor. Blocks until executor.stop() is called.
+    // Blocks until executor.stop() is called.
     executor.run();
-
-    std::cout << "[main] done\n";
+    std::cout << "[main] done" << std::endl;
     return 0;
 }

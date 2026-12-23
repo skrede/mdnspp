@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Type** | `unsigned` |
+| **Type** | `uint8_t` |
 | **Default** | `3` |
 | **RFC** | RFC 6762 §8.1 |
 | **One-liner** | Number of probe packets sent before a service is considered conflict-free and announcing begins. |
@@ -17,7 +17,7 @@ RFC 6762 §8.1 specifies three probe packets as the default. The default of `3` 
 
 Reduce `probe_count` when:
 
-- Startup latency must be minimised (e.g., embedded devices with constrained timing budgets).
+- Startup latency must be minimized (e.g., a host with a short startup budget).
 - The network segment is well-managed and name conflicts are essentially impossible.
 
 Increase `probe_count` when:
@@ -27,6 +27,6 @@ Increase `probe_count` when:
 
 ## Danger
 
-- **Reducing speeds up startup but increases the chance of a name conflict going undetected.** Values below 1 skip probing entirely, which is non-compliant with RFC 6762 §8.1 and means the service never checks for conflicts before announcing.
-- **Values below 1 are non-compliant** and may cause interoperability problems with implementations that perform proper conflict detection.
+- **Reducing speeds up startup but increases the chance of a name conflict going undetected.**
+- **`0` is rejected:** the server constructors fail with `mdns_error::invalid_argument`, so probing cannot be skipped.
 - On a congested network, reducing probe count means a conflicting probe may not arrive before probing concludes; the library will later invoke `on_conflict` if a conflict is detected post-announcement.

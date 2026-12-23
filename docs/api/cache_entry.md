@@ -17,6 +17,7 @@ struct cache_entry {
     bool                         cache_flush{false};
     uint32_t                     wire_ttl{0};
     std::chrono::nanoseconds     ttl_remaining{};
+    bool                         goodbye{false};
 };
 ```
 
@@ -24,9 +25,10 @@ struct cache_entry {
 |-------|------|-------------|
 | `record` | `mdns_record_variant` | The cached record. A `std::variant` over `record_a`, `record_aaaa`, `record_ptr`, `record_srv`, and `record_txt`. Use `std::visit` to inspect the concrete type. |
 | `origin` | `endpoint` | The sender's address and port from which this record was received. |
-| `cache_flush` | `bool` | Whether the cache-flush bit was set on this record (RFC 6762 §10.2). When true, this record asserts authority over the name/type: conflicting records from other origins will be flushed within one second. |
-| `wire_ttl` | `uint32_t` | Original TTL from the network, in seconds. Goodbye records (TTL=0 on the wire) are stored as `wire_ttl == 1` per the RFC 6762 §10.1 one-second grace period. |
-| `ttl_remaining` | `std::chrono::nanoseconds` | Time remaining until record expiry, computed from `wire_ttl` and the time elapsed since insertion. May be negative for records that have already expired but not yet been evicted by `erase_expired()`. |
+| `cache_flush` | `bool` | Whether the cache-flush bit was set on this record (RFC 6762 §10.2). When true, this record asserts authority over the name/type/class: older records of the same key, from any origin, received more than one second ago are scheduled to expire one second later. |
+| `wire_ttl` | `uint32_t` | Original TTL from the network, in seconds. The TTL of the stored record, also for an entry that a goodbye has shortened: a goodbye changes `ttl_remaining` and `goodbye`, not `wire_ttl`. |
+| `ttl_remaining` | `std::chrono::nanoseconds` | Time remaining until record expiry, computed from `wire_ttl` and the time elapsed since insertion, or from the earlier deadline set by a goodbye or a cache-flush. For a goodbye entry it is at most `cache_options::goodbye_grace`. May be negative for records that have already expired but not yet been evicted by `erase_expired()`. |
+| `goodbye` | `bool` | True when a record with TTL 0 shortened this entry (RFC 6762 §10.1) and no positive record of the same identity has refreshed it since. An entry returned by `erase_expired()` or passed to `on_expired` with `goodbye == true` was removed because the sender said goodbye, not because its TTL ran out. |
 
 **Note:** `cache_entry` is a pure value type with no internal synchronization. Values returned by `record_cache::find()`, `snapshot()`, and `erase_expired()` are snapshots computed at the moment the call returns.
 
@@ -43,7 +45,7 @@ std::visit([&entry](const auto &r)
               << " wire_ttl=" << entry.wire_ttl << "s"
               << " remaining="
               << std::chrono::duration_cast<std::chrono::seconds>(entry.ttl_remaining).count()
-              << "s\n";
+              << "s" << std::endl;
 }, entry.record);
 ```
 
@@ -79,7 +81,7 @@ void print_cache(const mdnspp::record_cache<> &cache)
                       << " remaining=" << remaining.count() << "s"
                       << " origin=" << e.origin
                       << (e.cache_flush ? " [flush]" : "")
-                      << "\n";
+                      << std::endl;
         }, e.record);
     }
 }
@@ -87,5 +89,5 @@ void print_cache(const mdnspp::record_cache<> &cache)
 
 ## See Also
 
-- [record_cache](record_cache.md) -- the cache that produces `cache_entry` values
-- [cache_options](cache_options.md) -- `on_expired` and `on_cache_flush` callbacks receive `cache_entry` values
+- [record_cache](record_cache.md) &mdash; the cache that produces `cache_entry` values
+- [cache_options](cache_options.md) &mdash; `on_expired` and `on_cache_flush` callbacks receive `cache_entry` values

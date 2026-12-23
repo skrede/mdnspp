@@ -4,8 +4,9 @@
 |---|---|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `250` (250 ms) |
+| **Range** | Zero to one hour (3 600 000 ms). Other values fail construction with `mdns_error::invalid_argument`. |
 | **RFC** | RFC 6762 §8.1 |
-| **One-liner** | Upper bound on the random initial delay before the first probe is sent; desynchronises simultaneous startups. |
+| **One-liner** | Upper bound on the random initial delay before the first probe is sent; desynchronizes simultaneous startups. |
 
 ## What
 

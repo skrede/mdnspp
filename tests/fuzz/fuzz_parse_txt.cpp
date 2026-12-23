@@ -2,9 +2,9 @@
 
 #include <fuzzer/FuzzedDataProvider.h>
 
+#include <span>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
@@ -13,8 +13,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     mdnspp::record_metadata meta;
     meta.ttl = fdp.ConsumeIntegral<uint32_t>();
     meta.name_offset = fdp.ConsumeIntegralInRange<size_t>(0, 16);
-    meta.record_offset = fdp.ConsumeIntegralInRange<size_t>(0, 64);
-    meta.record_length = fdp.ConsumeIntegralInRange<size_t>(0, 256);
+    meta.record_offset = fdp.ConsumeIntegral<size_t>();
+    meta.record_length = fdp.ConsumeIntegral<size_t>();
     meta.rtype = mdnspp::dns_type::txt;
     meta.rclass = mdnspp::dns_class::in;
 

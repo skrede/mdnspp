@@ -4,11 +4,12 @@
 |-----------|-------|
 | **Type** | `std::chrono::milliseconds` |
 | **Default** | `1000` ms (1 second) |
+| **Validation** | Must be at least 1 ms and at most `max_interval`; otherwise the constructor reports `mdns_error::invalid_argument` |
 | **One-liner** | Starting interval for the exponential query backoff |
 
 ## What
 
-`initial_interval` sets the delay between the first and second outgoing query in the exponential backoff sequence defined by RFC 6762 §5.2. The first query is issued immediately; the next fires after `initial_interval`, and subsequent queries double the delay each step (controlled by `backoff_multiplier`) until `max_interval` is reached.
+`initial_interval` sets the delay between the first and second outgoing query in the exponential backoff sequence defined by RFC 6762 §5.2. The backoff runs in the service monitor's `discover` mode, once per watched type. The first PTR query waits a random delay drawn from `[response_delay_min, response_delay_max]` (20 to 120 ms by default); the next fires after `initial_interval`, and subsequent queries double the delay each step (controlled by `backoff_multiplier`) until `max_interval` is reached.
 
 ## Why
 
@@ -19,7 +20,7 @@ The default of 1 second works well for most networks. Reasons to reduce it:
 
 Reasons to increase it:
 
-- **Congested or power-constrained links** — on battery-operated sensors or saturated Wi-Fi, delaying the second query reduces early burst traffic at startup.
+- **Links where traffic volume matters** — on a saturated Wi-Fi link, delaying the second query reduces early burst traffic at startup.
 
 ## Danger
 

@@ -1,33 +1,33 @@
-#ifndef HPP_GUARD_MDNSPP_QUERY_BACKOFF_H
-#define HPP_GUARD_MDNSPP_QUERY_BACKOFF_H
+#ifndef HPP_GUARD_MDNSPP_DETAIL_QUERY_BACKOFF_H
+#define HPP_GUARD_MDNSPP_DETAIL_QUERY_BACKOFF_H
 
 #include "mdnspp/mdns_options.h"
 
 #include <chrono>
+#include <random>
 
 namespace mdnspp::detail {
 
-/// Mutable state for the exponential backoff scheduler (RFC 6762 §5.2).
-///
-/// Construct one instance per queried name/type pair. Pass it by reference to
-/// @c advance_backoff at each scheduling point. Reset by reconstructing.
+// RFC 6762 §5.2 exponential query backoff.
 struct query_backoff_state
 {
-    std::chrono::milliseconds current_interval{};
-    bool first{true};
+    std::chrono::milliseconds current_interval;
+    bool first;
+
+    query_backoff_state()
+        : current_interval()
+        , first(true)
+    {
+    }
+
+    query_backoff_state(std::chrono::milliseconds interval, bool is_first)
+        : current_interval(interval)
+        , first(is_first)
+    {
+    }
 };
 
-/// Advance the backoff state and return the next wait interval.
-///
-/// On the first call @c s.first is cleared and @c opts.initial_interval is
-/// returned. On every subsequent call the stored interval is multiplied by
-/// @c opts.backoff_multiplier (using floating-point arithmetic to avoid
-/// premature integer truncation) and clamped to @c opts.max_interval.
-///
-/// @param s     Backoff state for this query instance — modified in place.
-/// @param opts  Protocol tunables; usually default-constructed.
-/// @returns The duration to wait before sending the next query.
-[[nodiscard]] inline std::chrono::milliseconds
+inline std::chrono::milliseconds
 advance_backoff(query_backoff_state &s, const mdns_options &opts) noexcept
 {
     if(s.first)
@@ -37,14 +37,32 @@ advance_backoff(query_backoff_state &s, const mdns_options &opts) noexcept
         return s.current_interval;
     }
 
-    // Compute next interval in floating-point to avoid integer truncation at
-    // small multipliers (e.g., 1.5× of 1000ms should give 1500ms, not 1000ms).
-    using namespace std::chrono;
+    // Floating point, so that a fractional multiplier is not truncated (1.5 x 1000 ms is 1500 ms, not 1000 ms).
     auto next_fp = static_cast<double>(s.current_interval.count()) * opts.backoff_multiplier;
-    auto next = duration_cast<milliseconds>(duration<double, std::milli>(next_fp));
-
-    s.current_interval = (next < opts.max_interval) ? next : opts.max_interval;
+    if(!(next_fp < static_cast<double>(opts.max_interval.count())))
+        s.current_interval = opts.max_interval;
+    else
+        s.current_interval = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::duration<double, std::milli>(next_fp));
     return s.current_interval;
+}
+
+// RFC 6762 section 5.2: the first query waits a random 20-120 ms by default.
+inline std::chrono::milliseconds initial_query_delay(std::mt19937 &rng, const mdns_options &opts)
+{
+    using std::chrono::milliseconds;
+    std::uniform_int_distribution<milliseconds::rep> dist(opts.response_delay_min.count(),
+                                                          opts.response_delay_max.count());
+    return milliseconds(dist(rng));
+}
+
+inline mdns_options fixed_query_spacing()
+{
+    mdns_options spacing;
+    spacing.initial_interval = std::chrono::seconds(1);
+    spacing.backoff_multiplier = 2.0;
+    spacing.max_interval = std::chrono::seconds(10);
+    return spacing;
 }
 
 }

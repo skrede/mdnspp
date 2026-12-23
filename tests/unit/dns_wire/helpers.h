@@ -1,5 +1,7 @@
-#ifndef HPP_GUARD_MDNSPP_HELPERS_H
-#define HPP_GUARD_MDNSPP_HELPERS_H
+#ifndef HPP_GUARD_MDNSPP_DNS_WIRE_HELPERS_H
+#define HPP_GUARD_MDNSPP_DNS_WIRE_HELPERS_H
+
+#include "packets.h"
 
 #include "mdnspp/detail/dns_wire.h"
 
@@ -7,6 +9,8 @@
 #include "mdnspp/endpoint.h"
 #include "mdnspp/mdns_error.h"
 #include "mdnspp/service_info.h"
+
+#include "support/wire_bytes.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,16 +21,8 @@
 #include <variant>
 #include <optional>
 
-namespace {
-
-inline uint16_t read_u16_be(const auto &buf, std::size_t offset)
-{
-    return static_cast<uint16_t>(
-        (static_cast<uint16_t>(static_cast<uint8_t>(buf[offset])) << 8) |
-        static_cast<uint16_t>(static_cast<uint8_t>(buf[offset + 1])));
-}
-
-}
+using mdnspp::test_support::bytes;
+using mdnspp::test_support::read_u16_be;
 
 static_assert(
     std::is_same_v<
@@ -36,13 +32,22 @@ static_assert(
         mdnspp::detail::expected<std::string, mdnspp::mdns_error>>,
     "read_dns_name must return detail::expected<std::string, mdns_error>");
 
-inline std::vector<std::byte> bytes(std::initializer_list<unsigned char> vals)
+inline uint16_t packet_ancount(const std::vector<std::byte> &pkt)
 {
-    std::vector<std::byte> v;
-    v.reserve(vals.size());
-    for(auto b : vals)
-        v.push_back(static_cast<std::byte>(b));
-    return v;
+    if(pkt.size() < 8)
+        return 0;
+    return read_u16_be(pkt, 6);
+}
+
+inline std::vector<mdnspp::mdns_record_variant> make_large_ptr_known_answers(std::size_t count)
+{
+    std::vector<mdnspp::mdns_record_variant> records;
+    records.reserve(count);
+    for(std::size_t i = 0; i < count; ++i)
+        records.push_back(make_ptr_record("_http._tcp.local.",
+                                          "VeryLongServiceInstanceName" + std::to_string(i)
+                                              + "ExtraLongSuffixForSizePadding._http._tcp.local."));
+    return records;
 }
 
 #endif

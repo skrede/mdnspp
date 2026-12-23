@@ -3,6 +3,7 @@
 
 #include "mdnspp/detail/nic_family_union.h"
 #include "mdnspp/detail/nic_group_family.h"
+#include "mdnspp/detail/nic_slot_retirement.h"
 #include "mdnspp/detail/nic_group_retirement.h"
 
 #include "mdnspp/policy.h"
@@ -28,6 +29,7 @@ class nic_group_slots
 {
 public:
     using instance_tuple = std::tuple<std::vector<std::unique_ptr<Peers<P>>>...>;
+    using executor_type = typename P::executor_type;
 
 private:
     struct nic_slot
@@ -39,7 +41,16 @@ private:
         std::array<instance_tuple, address_families.size()> families;
     };
 
+    using slot_map = std::unordered_map<uint32_t, nic_slot>;
+
 public:
+    explicit nic_group_slots(executor_type ex)
+        : m_retired()
+        , m_retired_slots(ex)
+        , m_slots()
+    {
+    }
+
     bool contains(uint32_t index) const
     {
         return m_slots.contains(index);
@@ -81,22 +92,14 @@ public:
     void remove(uint32_t index)
     {
         auto it = m_slots.find(index);
-        if(it == m_slots.end())
-            return;
-
-        stop_families(it->second);
-        m_slots.erase(it);
+        if(it != m_slots.end())
+            retire(m_slots.extract(it));
     }
 
-    void stop_all()
+    void retire_all()
     {
-        for(auto &[idx, slot] : m_slots)
-            stop_families(slot);
-    }
-
-    void clear()
-    {
-        m_slots.clear();
+        while(!m_slots.empty())
+            retire(m_slots.extract(m_slots.begin()));
     }
 
     template <typename Fn>
@@ -116,7 +119,8 @@ public:
 
 private:
     retired_servers<P> m_retired;
-    std::unordered_map<uint32_t, nic_slot> m_slots;
+    retired_slots<P, typename slot_map::node_type> m_retired_slots;
+    slot_map m_slots;
 
     template <template <typename...> class PeerTemplate,
               template <typename...> class Head,
@@ -154,16 +158,23 @@ private:
         }
     }
 
+    void retire(typename slot_map::node_type node)
+    {
+        nic_slot &slot = node.mapped();
+        slot.token.reset();
+        for(auto &events : slot.unions)
+        {
+            if(events)
+                events->close();
+        }
+        stop_families(slot);
+        m_retired_slots.retire(std::move(node));
+    }
+
     void stop_families(nic_slot &slot)
     {
         for(auto &instances : slot.families)
-            stop_instance_tuple(instances, std::make_index_sequence<sizeof...(Peers)>{});
-    }
-
-    template <std::size_t... Is>
-    void stop_instance_tuple(instance_tuple &instances, std::index_sequence<Is...>)
-    {
-        (stop_peer_instances(std::get<Is>(instances)), ...);
+            std::apply([this](auto &...peers) { (stop_peer_instances(peers), ...); }, instances);
     }
 
     template <typename PeerType>
@@ -178,7 +189,6 @@ private:
             else
                 inst->stop();
         }
-        vec.clear();
     }
 };
 

@@ -59,6 +59,12 @@ public:
         m_reader_cbs[family_slot(family)] = std::move(reader);
     }
 
+    // The peers of a stopped group outlive the callback that stopped it; their remaining events go nowhere.
+    void close()
+    {
+        *m_alive = false;
+    }
+
     void found(address_family family, const resolved_service &svc)
     {
         store(family, svc);
@@ -71,6 +77,8 @@ public:
 
     void lost(address_family family, const resolved_service &svc, loss_reason reason)
     {
+        if(!*m_alive)
+            return;
         auto it = m_services.find(svc.instance_name.comparison_key());
         if(it == m_services.end())
             return;
@@ -95,6 +103,8 @@ private:
     // A family whose monitor no longer lists the instance (its SRV is gone) keeps its last view and forwards nothing.
     void store(address_family family, const resolved_service &svc)
     {
+        if(!*m_alive)
+            return;
         std::optional<resolved_service> view = family_state(family, svc);
         if(!view)
             return;

@@ -51,6 +51,7 @@ public:
         , m_stopped(true)
         , m_siblings(std::make_shared<detail::sibling_records>())
         , m_builder(ex, m_grp_opts, m_siblings, std::move(peer_opts)...)
+        , m_slots(ex)
         , m_faults(m_mutex, m_executor, m_alive, m_slots, m_grp_opts)
         , m_seed(m_grp_opts, m_builder, m_slots, m_watches, m_faults)
     {
@@ -87,8 +88,7 @@ public:
 
         {
             std::lock_guard lock(m_mutex);
-            m_slots.stop_all();
-            m_slots.clear();
+            m_slots.retire_all();
         }
 
         m_alive.reset();

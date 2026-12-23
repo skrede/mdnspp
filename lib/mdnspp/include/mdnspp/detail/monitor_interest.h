@@ -44,6 +44,12 @@ public:
             it->second.ptr_named = true;
     }
 
+    void forget_ptr(const dns_name &instance)
+    {
+        if(auto it = m_entries.find(instance); it != m_entries.end())
+            it->second.ptr_named = false;
+    }
+
     void erase(const dns_name &instance) { m_entries.erase(instance); }
 
     std::vector<dns_name> erase_type(const dns_name &type)

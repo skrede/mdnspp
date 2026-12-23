@@ -110,8 +110,12 @@ private:
         bool was_visible = m_view.visible(touch.instance);
         track_refresh(touch, derived);
         track_ptr_refresh(touch, type, derived);
+        // Nobody asks for the PTR of an unwatched type, so its expiry says nothing about the host; the SRV is refreshed
+        // and anchors the instance again.
         if(derived.ptr_present)
             m_interest.note_ptr(touch.instance);
+        else if(touch.ptr_timed_out_under(type) && !m_lookup.watching(type))
+            m_interest.forget_ptr(touch.instance);
         m_reconfirm.after_reconcile(touch, type, derived, was_visible, m_view.interest_only(touch.instance));
         if(!m_view.anchored(touch.instance, derived) && !m_reconfirm.pending(touch.instance))
             lose(touch, events);

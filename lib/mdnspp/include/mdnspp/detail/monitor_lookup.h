@@ -75,6 +75,8 @@ public:
         return std::nullopt;
     }
 
+    bool watching(const dns_name &type) const { return m_schedule.watching(type); }
+
     std::vector<dns_name> instances_targeting(const dns_name &host) const
     {
         return owners_of(host, dns_type::srv);

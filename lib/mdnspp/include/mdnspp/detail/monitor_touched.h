@@ -54,6 +54,12 @@ struct instance_touch
         return std::ranges::find(ptr_goodbye_owners, owner) != ptr_goodbye_owners.end();
     }
 
+    bool ptr_timed_out_under(const dns_name &owner) const
+    {
+        return ptr_loss == loss_reason::timeout
+            && std::ranges::find(ptr_lost_owners, owner) != ptr_lost_owners.end();
+    }
+
     loss_reason loss() const { return ptr_loss.value_or(ptr_goodbye ? loss_reason::goodbye : loss_reason::timeout); }
 };
 

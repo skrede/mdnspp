@@ -155,6 +155,9 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
 - `service_options::announce_subtypes` defaults to `true`; 0.3.7 defaulted to `false`. A service with subtypes announces
   their PTR records and withdraws them with its goodbye.
   - Migration: set `announce_subtypes = false` to only answer queries for subtypes.
+- A querier or discovery ends after `query_options::max_duration`, 30 s by default, even while responses keep arriving;
+  0.3.7 ended only on silence.
+  - Migration: set a longer `max_duration`, up to 365 days, for an operation that must collect for longer.
 
 #### Service monitor and resolution
 
@@ -309,23 +312,29 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
   names only from inside their record data; legacy replies repeat the query ID and question and never set
   cache-flush; an empty TXT record is a single zero byte; simultaneous probes are tiebroken per probed name; a server
   no longer treats its own, identical or recently announced records as conflicts; a live conflict re-probes before
-  `on_conflict` is asked; an identity change and `stop()` withdraw what was announced; wire TTLs are clamped to
-  2^31 - 1.
+  `on_conflict` is asked; an identity change and `stop()` withdraw what was announced, except an instance name lost to
+  another host; a response before the first probe of a round is no conflict; a timer completion that a conflict or an
+  update overtook does nothing; wire TTLs are clamped to 2^31 - 1.
 - A probe conflict between two responders on one host that share the port is detected, since the later probes ask for
   multicast defenses.
 - Resolver: the monitor, `aggregate()` and browse resolve the same services for any record order within a packet; an
-  expiring PTR or SRV of a monitored service is refreshed, also for a type watched again or watched late.
+  expiring PTR or SRV of a monitored service is refreshed, also when it was cached before the service was tracked; a
+  service named by two watched types survives the loss of one; an instance asked for by name outlives the PTR of its
+  unwatched type; steady traffic no longer postpones the loss of an expired service.
 - NIC groups: the per-NIC servers of a group recognize each other's records; teardown races between a server and its
   group are closed; a slot's family unions outlive the families being built; a member whose socket fails removes its
-  interface; renames are forgotten once no interface holds them; IPv6-only Windows adapters get a usable index.
+  interface; a callback may stop or restart the group, and `on_error`, `interface_filter` and `socket_options_factory`
+  may call it, without a deadlock or a use after free; renames are forgotten once no interface holds them; IPv6-only
+  Windows adapters get a usable index.
 - Parsing: owner-name errors propagate; name and record reads stay inside the record and the buffer; malformed
   service types and subtypes are rejected; zero-padded IPv4 octets in address text are rejected on every platform,
   macOS included.
 - Build and platforms: the asio adapter's detail headers are installed; the `mdnspp/asio.h` header guard no longer
   collides with `mdnspp/dns.h`; the headers compile under the Windows `min` and `max` macros and include `ws2tcpip.h`
   before `iphlpapi.h`, as `netioapi.h` requires; two MSVC rejections in the asio adapter and the encrypted socket are
-  worked around; the NIC monitor compiles with the libc++ of Xcode 16; `mdnspp::testing` is installed whenever the
-  package is.
+  worked around; the fetched asio is found where git does not create symlinks, and either layout of a caller's
+  `asio_SOURCE_DIR` is accepted; the NIC monitor compiles with the libc++ of Xcode 16; `mdnspp::testing` is installed
+  whenever the package is.
 
 ### Removed
 
@@ -345,9 +354,10 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
 
 ### Known issues
 
-- A live server that meets a conflict when it probes again and gets no new name (`on_conflict` unset or returning
-  `std::nullopt`) tears down without a goodbye. Other hosts keep its records cached for up to their TTLs (4500 s for the
-  PTR and TXT by default), naming a host or instance another host now owns. Its `on_done` fires with
+- A live server that loses its instance name to another host sends no goodbye for it, whether it takes a new name or tears
+  down (`on_conflict` unset or returning `std::nullopt`): the winner's PTR is identical, so a goodbye would withdraw the
+  winner's service. Other hosts keep the old records cached for up to their TTLs (4500 s for the PTR and TXT by
+  default). After a teardown that includes the addresses of a lost hostname. Its `on_done` fires with
   `std::error_code{}`, as after `stop()`, so the application cannot tell the two apart.
 - Replay protection of the encrypted socket keeps `max_sessions_per_sender` sessions per sender (default 8) and evicts
   the least recently used one. A sender that opens more sessions, for example one encrypted querier per lookup, lets

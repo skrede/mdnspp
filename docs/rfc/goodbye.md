@@ -58,7 +58,7 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Status | Aspect | Notes |
 |--------|--------|-------|
 | Implemented | Goodbye packet (TTL=0) on shutdown | Sent when `send_goodbye = true` (default) |
-| Implemented | Goodbyes for the records an identity change removes | Sent by `update_service_info()` and an accepted conflict rename, whatever `send_goodbye` says |
+| Implemented | Goodbyes for the records an identity change removes | Sent by `update_service_info()` and by a rename after a hostname conflict, whatever `send_goodbye` says; an instance name lost to another host is left without a goodbye |
 | Implemented | Stop goodbye covers the last announcement | The type PTR, SRV, TXT, the owned A/AAAA and, with `announce_subtypes`, the subtype PTRs; nothing when nothing was announced. Also sent while re-probing after a live conflict or a renaming update |
 | Implemented | Best-effort send on the executor | Built and sent by the teardown that `stop()` posts; one multicast UDP packet, or several back to back when the records do not fit one |
 | Implemented | Cache-side goodbye handling | `record_cache` shortens a cached record to at most `goodbye_grace` (default 1 s), never lengthens it, creates nothing and never flushes |
@@ -105,7 +105,7 @@ off, was never announced and expires at its TTL.
 
 ### Identity changes
 
-`update_service_info()` and an accepted conflict rename send goodbyes for what they take off the wire, before the new identity is probed or announced. They are sent whatever `send_goodbye` says; that option governs only `stop()` and the removal of an interface.
+`update_service_info()` and a rename after a hostname conflict send goodbyes for what they take off the wire, before the new identity is probed or announced. They are sent whatever `send_goodbye` says; that option governs only `stop()` and the removal of an interface.
 
 RFC 6762 §8.4 requires the goodbye for shared records:
 
@@ -122,6 +122,11 @@ The server remembers the records of its last announcement and compares them with
 - A unique record whose data changes under the same name and type, such as a new port, new TXT entries or a new address, is not withdrawn; the cache-flush bit of its next announcement replaces it.
 - Only announced records are withdrawn. An update while the first probing still runs sends nothing, and an identity that was never announced is never withdrawn.
 - The `_services._dns-sd._udp` PTR is never withdrawn, as in `stop()`; neither is a subtype PTR that was only served in answers.
+
+A server that loses its instance name in a conflict sends no goodbye for it. The winner's PTR records are identical to
+the loser's, and its TXT record may be, so a goodbye would remove the winner's records from every cache. The loser's PTR
+may therefore stay cached for up to its TTL, 75 minutes by default, but it names the winner's instance. A server that
+stops while it probes again after a live conflict has not lost the name yet and withdraws what it announced.
 
 ### Cache-side TTL 0 handling
 

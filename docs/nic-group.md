@@ -65,6 +65,9 @@ Events are delivered with per-interface semantics:
 - Each group-level callback (`on_found`, `on_updated`, `on_lost`, `on_record`,
   `on_error`) fires per interface, with the originating `network_interface` as
   the leading parameter.
+- Any callback may stop the group, and `on_error`, `interface_filter` and
+  `socket_options_factory` may call `watch()`, `services()` and `stop()`: none of them
+  runs while the group holds its lock. A group stopped this way adds no further interface.
 - Address families are invisible to `on_found`, `on_updated` and `on_lost`: the
   IPv4 and IPv6 monitors of one interface report one service. `on_found` fires
   when the first family finds it, `on_lost` when the last family has lost it, and
@@ -155,8 +158,9 @@ the teardowns drops the goodbyes still queued, as for a standalone server destro
 A name conflict is resolved for the whole group. `on_conflict` is asked once for the contested
 instance name or hostname, and every per-NIC server holding that name announces the answer: an
 instance rename covers the servers of one service element, a hostname rename every server that
-uses the hostname. Servers that had announced the old name withdraw it before probing the new
-one. Interfaces added later start with the settled names while another interface holds them;
+uses the hostname. After a hostname conflict the servers withdraw their own addresses before
+probing the new name; a lost instance name gets no goodbye, because that would remove the winner's
+identical PTR from every cache. Interfaces added later start with the settled names while another interface holds them;
 a name that no interface holds is forgotten, and the next conflict asks `on_conflict` again.
 See [nic_group_options](api/nic_group_options.md) for the details.
 

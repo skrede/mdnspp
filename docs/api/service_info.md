@@ -223,7 +223,10 @@ announced (e.g. AAAA on an IPv6-less host) — this is not an error.
 Addresses are resolved only at those two points. An address the interface gains
 or loses while the server runs is advertised, or withdrawn, from the next
 `async_start` or `update_service_info()`; a [`nic_group`](../nic-group.md)
-restarts its peers only on the interface changes it describes. Temporary and
+restarts its peers only on the interface changes it describes. This departs from
+RFC 6762 section 8.4, which requires a changed address to be announced again:
+call `update_service_info()` when an address of the host changes, for example
+after a DHCP renewal, or the server keeps answering with the old one. Temporary and
 deprecated IPv6 addresses are advertised while the interface reports them,
 because interface enumeration does not tell them apart from other addresses.
 

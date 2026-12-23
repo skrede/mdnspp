@@ -155,16 +155,17 @@ whose known answers exceed `max_query_payload` continues in truncated packets
 (RFC 6762 section 7.2; see [tc-handling.md](tc-handling.md)), and the same
 query serves `query_service_instance()`. If a fresh SRV record arrives before all
 thresholds fire, the remaining refresh schedule is replaced by a new one
-computed from the arrival time. A schedule whose fire points are all spent is
-dropped until the next SRV record arrives. The fire points one wakeup has passed
+computed from the arrival time. A schedule whose fire points are all spent
+sends nothing more until the next SRV record arrives. The fire points one wakeup has passed
 go out as one query, and the refresh queries of an instance are at least a
 second apart: a due point waits until a second has passed since the previous
 refresh query of the instance, so an SRV TTL below about twenty seconds, whose
-fire points lie closer together, sends fewer refresh queries. When `watch()` adds a type, every
-instance its cached PTR records name whose SRV record is cached and has no
-schedule gets one computed from the time that SRV arrived: of the fire points
+fire points lie closer together, sends fewer refresh queries. When an
+instance becomes tracked while its SRV record is already cached, because `watch()`
+adds its type, its PTR arrives after the SRV or `query_service_instance()` names
+it, it gets a schedule computed from the time that SRV arrived: of the fire points
 already passed only the last is kept, so an SRV close to its expiry is asked for
-once at once, and an SRV that received a goodbye gets none. A type watched again
+once at once, and an SRV that received a goodbye or that a cache flush superseded gets none. A type watched again
 after `unwatch()` therefore keeps refreshing the SRV records of its instances.
 
 #### PTR refresh

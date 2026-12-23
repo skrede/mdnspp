@@ -77,8 +77,9 @@ See also: [examples/service_server/](../../examples/service_server/)
 | Implemented | Conflict callback with rename | `on_conflict` returns `std::optional<std::string>`; `std::nullopt` gives up |
 | Implemented | Announcement burst after probing | Configurable `announce_count` (2 to 8, other counts are rejected), `announce_interval` and `announce_growth_factor`; the wait after each announcement grows by the factor, doubling by default, starting at `announce_interval` (§8.3) |
 | Implemented | Post-probe conflict detection (§9) | A response observed while announcing or live that asserts different rdata for the server's unique names resets the server to probing under the same names; `on_conflict` is called only if that probing meets a conflict |
+| Departure | Address changes are not announced on their own (§8.4) | The server resolves its addresses at `async_start` and `update_service_info()` and does not watch the interface, so the application must call `update_service_info()` when an address changes |
 | Implemented | A zero-TTL record is no conflict while probing or live (§10.1) | A goodbye in a response, such as one a sibling server of a `nic_group` sends when its interface goes away or the previous instance of a restarted service sends, withdraws a record and claims nothing, so it neither renames a probing server nor resets a live one; a probe's authority records are compared whatever their TTL |
-| Implemented | Responses before the first re-probe probe are ignored (§8.1, library choice) | A response received between a live conflict and the first probe of the resulting re-probe is dropped; startup probing is unchanged |
+| Implemented | Responses before the first probe are ignored (§8.1) | Applies to every round of probing: at startup, after a rename, after a lost tiebreak and after a live conflict. A probe from another host is still compared |
 | Implemented | Stock rename (§9) | `mdnspp::rename_on_conflict` appends or increments ` (N)` on an instance name and `-N` on a hostname |
 | Implemented | Identical rdata is never a conflict (§9) | Records equal to the server's own or a group member's are ignored by the conflict screen, also while probing (library choice; §8.1 counts any answer); own records are compared in wire form |
 | Implemented | Recent own announcements are not a conflict | The identities announced in the last ten seconds (at most eight) are recognized as the server's own, so a looped-back or delayed announcement from before an `update_service_info` does not rename the server (library choice) |
@@ -202,6 +203,11 @@ probe-announce-live state machine:
    round of `announce_count` announcements, and `on_ready` follows the last
    announcement of that round.
 
+   The server does not watch the addresses of its interface, which departs from
+   the rule quoted above: when an address changes, the application must call
+   `update_service_info()`, which resolves the addresses again and announces
+   them.
+
 5. **Live.** After the announcement burst completes, the server is live and
    the `on_ready` handler fires with a success error code. The server
    keeps answering incoming queries and continues to watch incoming responses:
@@ -212,13 +218,11 @@ probe-announce-live state machine:
 
    The server therefore probes the same names again without calling
    `on_conflict`; only a conflict that this probing finds is resolved as
-   during startup. As a library choice, a response received between the live
-   conflict and the first probe of that re-probe is ignored, applying the
-   section 8.1 rule for stale responses to the re-probe:
+   during startup. In every round of probing, at startup, after a rename, after
+   a lost tiebreak and after a live conflict, a response received before the
+   first probe is ignored:
 
    > Apparently conflicting Multicast DNS responses received *before* the first probe packet is sent MUST be silently ignored (see discussion of stale probe packets in Section 8.2, "Simultaneous Probe Tiebreaking", below).
-
-   Startup probing keeps its existing behavior.
 
 ### Configuration
 

@@ -97,14 +97,12 @@ public:
     void arm()
     {
         auto now = Clock::now();
-        auto wakeup = m_schedule.next_wakeup(m_opts.mode, now);
+        auto wakeup = m_schedule.next_wakeup(m_opts.mode);
         if(auto due = m_due_cb(); due && *due < wakeup)
             wakeup = *due;
         auto delay = std::chrono::ceil<std::chrono::milliseconds>(wakeup - now);
-        if(delay.count() < 0)
-            delay = std::chrono::milliseconds{0};
 
-        m_timer.expires_after(delay);
+        m_timer.expires_after((std::max)(delay, std::chrono::milliseconds{0}));
         auto guard = std::weak_ptr<bool>(m_alive);
         m_timer.async_wait([this, guard](std::error_code ec)
         {
@@ -156,6 +154,7 @@ private:
         if(m_stopped.load(std::memory_order_acquire))
             return;
         const std::weak_ptr<bool> guard = m_alive;
+        m_schedule.note_sweep(Clock::now());
         m_cache.erase_expired();
         if(guard.expired())
             return;

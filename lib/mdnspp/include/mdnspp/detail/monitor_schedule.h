@@ -45,7 +45,8 @@ class monitor_schedule
 
 public:
     monitor_schedule()
-        : m_watches()
+        : m_next_sweep()
+        , m_watches()
         , m_srv_refresh()
         , m_ptr_refresh()
     {
@@ -83,6 +84,7 @@ public:
     void reseed_first_queries(Delay &&first_delay)
     {
         auto now = Clock::now();
+        note_sweep(now);
         for(auto &[svc_type, ws] : m_watches)
         {
             if(ws.backoff.first)
@@ -90,10 +92,13 @@ public:
         }
     }
 
-    // The monitor wakes at least once a second to sweep expired records, even when a query or refresh is due later.
-    time_point next_wakeup(monitor_mode mode, time_point now) const
+    void note_sweep(time_point now) { m_next_sweep = now + std::chrono::seconds{1}; }
+
+    // Expired records are swept at least once a second. The deadline is fixed when a sweep runs, so that records which
+    // re-arm the timer cannot postpone the next one.
+    time_point next_wakeup(monitor_mode mode) const
     {
-        time_point next = now + std::chrono::seconds{1};
+        time_point next = m_next_sweep;
         if(mode == monitor_mode::discover)
         {
             for(const auto &[svc_type, ws] : m_watches)
@@ -176,6 +181,7 @@ public:
     }
 
 private:
+    time_point m_next_sweep;
     std::unordered_map<dns_name, watched_type_state> m_watches;
     monitor_srv_refresh<Clock> m_srv_refresh;
     monitor_ptr_refresh<Clock> m_ptr_refresh;

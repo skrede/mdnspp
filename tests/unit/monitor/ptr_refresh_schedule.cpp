@@ -154,9 +154,11 @@ TEST_CASE("ptr refresh schedule: an unwatched type gets no schedule and loses th
     REQUIRE(schedule.rebuild_ptr_refresh(http, instance_of("a", http), 100, opts, rng));
 
     test_clock::advance(79500ms);
-    CHECK(schedule.next_wakeup(monitor_mode::ttl_refresh, test_clock::now()) == test_clock::now() + 500ms);
+    schedule.note_sweep(test_clock::now());
+    CHECK(schedule.next_wakeup(monitor_mode::ttl_refresh) == test_clock::now() + 500ms);
     schedule.remove_watch(http);
-    CHECK(schedule.next_wakeup(monitor_mode::ttl_refresh, test_clock::now()) == test_clock::now() + 1s);
+    schedule.note_sweep(test_clock::now());
+    CHECK(schedule.next_wakeup(monitor_mode::ttl_refresh) == test_clock::now() + 1s);
     test_clock::advance(1s);
     CHECK(schedule.take_due_ptr_refreshes(monitor_mode::ttl_refresh, test_clock::now()).empty());
 }
@@ -171,6 +173,7 @@ TEST_CASE("ptr refresh schedule: observe mode takes and wakes for no refresh", "
 
     test_clock::advance(80s);
     CHECK(schedule.take_due_ptr_refreshes(monitor_mode::observe, test_clock::now()).empty());
-    CHECK(schedule.next_wakeup(monitor_mode::observe, test_clock::now()) == test_clock::now() + 1s);
+    schedule.note_sweep(test_clock::now());
+    CHECK(schedule.next_wakeup(monitor_mode::observe) == test_clock::now() + 1s);
     CHECK(schedule.take_due_ptr_refreshes(monitor_mode::discover, test_clock::now()).size() == 1);
 }

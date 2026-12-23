@@ -38,6 +38,25 @@ std::vector<std::byte> short_lived_packet(uint32_t ttl)
     return make_ptr_packet("_http._tcp.local", "Sweep._http._tcp.local", "sweep.local", "7.8.9.0", ttl);
 }
 
+// Another host's PTR of the watched type every 500 ms, each of which rebuilds a refresh schedule.
+void run_with_steady_traffic(monitor_fixture &f, seconds total)
+{
+    const milliseconds period{500};
+    const auto packet = make_ptr_packet("_http._tcp.local", "Chatty._http._tcp.local", "chatty.local", "7.8.9.1", 4500);
+    for(auto end = test_clock::now() + total; test_clock::now() < end;)
+    {
+        f.inject(packet);
+        milliseconds left = period;
+        while(f.timer().last_duration() <= left)
+        {
+            const milliseconds due = f.timer().last_duration();
+            f.fire_after(due);
+            left -= due;
+        }
+        test_clock::advance(left);
+    }
+}
+
 void check_loss_within(const loss_times &log, test_clock::time_point injected, seconds ttl)
 {
     REQUIRE(log.at.size() == 1);
@@ -119,4 +138,20 @@ TEST_CASE("sweep: a packet from another sender, built record by record, is swept
     f.run_scheduler_for(seconds{10});
 
     check_loss_within(log, injected, seconds{2});
+}
+
+TEST_CASE("sweep: steady traffic from another host does not postpone a loss", "[monitor][sweep]")
+{
+    for(const auto mode : {mdnspp::monitor_mode::ttl_refresh, mdnspp::monitor_mode::discover})
+    {
+        loss_times log;
+        monitor_fixture f{timed_options(mode, log), mdnspp::mdns_options{}};
+        f.watch_and_start({"_http._tcp.local"});
+        const auto injected = test_clock::now();
+        f.inject(short_lived_packet(20));
+
+        run_with_steady_traffic(f, seconds{30});
+
+        check_loss_within(log, injected, seconds{20});
+    }
 }

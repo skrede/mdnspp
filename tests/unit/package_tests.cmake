@@ -1,6 +1,6 @@
 FetchContent_GetProperties(asio)
 if (asio_POPULATED)
-    set(package_asio_root -DASIO_ROOT=${asio_SOURCE_DIR}/asio)
+    set(package_asio_root -DASIO_ROOT=${asio_SOURCE_DIR})
 endif ()
 
 FetchContent_GetProperties(sodium)

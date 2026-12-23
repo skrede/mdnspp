@@ -6,13 +6,24 @@ if (MDNSPP_CMAKE_FETCH_DEPS)
     )
     FetchContent_MakeAvailable(asio)
     add_library(mdnspp_asio_dep INTERFACE)
+    # asio/include is a symlink to this directory, which git on Windows checks out as a text file.
     target_include_directories(mdnspp_asio_dep SYSTEM INTERFACE
-        $<BUILD_INTERFACE:${asio_SOURCE_DIR}/asio/include>
+        $<BUILD_INTERFACE:${asio_SOURCE_DIR}/include>
     )
 elseif (asio_SOURCE_DIR)
+    # asio 1.38.0 moved its headers from asio/include to include.
+    if (EXISTS "${asio_SOURCE_DIR}/include/asio.hpp")
+        set(mdnspp_asio_include "${asio_SOURCE_DIR}/include")
+    elseif (EXISTS "${asio_SOURCE_DIR}/asio/include/asio.hpp")
+        set(mdnspp_asio_include "${asio_SOURCE_DIR}/asio/include")
+    else ()
+        message(FATAL_ERROR
+            "asio.hpp not found under asio_SOURCE_DIR (${asio_SOURCE_DIR}): "
+            "neither include/ nor asio/include/ contains it.")
+    endif ()
     add_library(mdnspp_asio_dep INTERFACE)
     target_include_directories(mdnspp_asio_dep SYSTEM INTERFACE
-        $<BUILD_INTERFACE:${asio_SOURCE_DIR}/asio/include>
+        $<BUILD_INTERFACE:${mdnspp_asio_include}>
     )
 else ()
     find_package(asio CONFIG QUIET)

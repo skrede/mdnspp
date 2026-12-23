@@ -136,7 +136,7 @@ TEST_CASE("a second update before the first identity announced withdraws nothing
     CHECK(f.sent().empty());
 }
 
-TEST_CASE("an accepted rename after a re-probe conflict withdraws the old name first",
+TEST_CASE("a rename after a re-probe conflict leaves the old name to its winner",
           "[service_server][conflict][goodbye]")
 {
     conflict_log log;
@@ -149,11 +149,42 @@ TEST_CASE("an accepted rename after a re-probe conflict withdraws the old name f
     f.inject(endpoint{"192.168.1.99", 5353}, make_conflict_response(make_test_info()));
 
     REQUIRE(log.called);
-    REQUIRE(f.sent().size() == 1);
-    CHECK(is_withdrawal(f.sent().front()));
-    CHECK(has_rr_for(f.sent().front(), dns_type::ptr, "_http._tcp.local.", old_name));
+    CHECK(f.sent().empty());
     f.fire();
     CHECK(is_probe_for(f.sent().back(), "Renamed"));
+}
+
+TEST_CASE("a server stopped after losing its name withdraws only its host", "[service_server][conflict][goodbye]")
+{
+    conflict_log log;
+    server_fixture f{make_test_info(), on_conflict_into(log, "Renamed._http._tcp.local.")};
+    f.go_live();
+    f.inject(endpoint{"192.168.1.99", 5353}, make_conflict_response(make_test_info()));
+    f.hear_after_first_probe(make_conflict_response(make_test_info()));
+    REQUIRE(log.called);
+
+    f.stop();
+
+    REQUIRE(f.sent().size() == 1);
+    CHECK(is_withdrawal(f.sent().front()));
+    CHECK(has_rr(f.sent().front(), dns_type::a, "myhost.local."));
+    CHECK_FALSE(has_rr_for(f.sent().front(), dns_type::ptr, "_http._tcp.local.", old_name));
+}
+
+TEST_CASE("a rename after a hostname conflict withdraws the old host's own addresses",
+          "[service_server][conflict][goodbye]")
+{
+    conflict_log log;
+    server_fixture f{make_test_info(), on_conflict_into(log, "myhost-2.local.")};
+    f.go_live();
+    f.inject(endpoint{"192.168.1.99", 5353}, hostname_conflict_response());
+
+    f.hear_after_first_probe(hostname_conflict_response());
+
+    REQUIRE(log.called);
+    REQUIRE(f.sent().size() == 1);
+    CHECK(is_withdrawal(f.sent().front()));
+    CHECK(has_rr(f.sent().front(), dns_type::a, "myhost.local."));
 }
 
 TEST_CASE("a rename accepted during the first probing withdraws nothing", "[service_server][conflict][goodbye]")

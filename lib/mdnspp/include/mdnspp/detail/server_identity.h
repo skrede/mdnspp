@@ -85,16 +85,36 @@ inline bool identity_renamed(const service_info &current, const service_info &ne
 }
 
 template <policy_like P>
+void forget_announced(server_context<P> &ctx, const std::vector<server_record> &gone)
+{
+    for(const server_record &record : gone)
+        ctx.multicasts.erase(record);
+    std::erase_if(ctx.announced, [&](const server_record &record)
+    {
+        return std::ranges::find(gone, record) != gone.end();
+    });
+}
+
+template <policy_like P>
 void withdraw_vanished(server_context<P> &ctx, const service_info &next)
 {
     const auto gone = vanished_records(ctx.announced, identity_records(next, ctx.opts));
     if(gone.empty())
         return;
     send_withdrawal(ctx, gone, "identity goodbye");
-    std::erase_if(ctx.announced, [&](const server_record &record)
-    {
-        return std::ranges::find(gone, record) != gone.end();
-    });
+    forget_announced(ctx, gone);
+}
+
+// The winner of an instance name holds a PTR record identical to ours, and possibly the same TXT record, so a goodbye
+// (RFC 6762 section 10.1) would withdraw the winner's records from every cache. A lost hostname withdraws only our own
+// addresses.
+template <policy_like P>
+void leave_lost_name(server_context<P> &ctx, conflict_owner owner, const service_info &next)
+{
+    if(owner == conflict_owner::hostname)
+        withdraw_vanished(ctx, next);
+    else
+        forget_announced(ctx, vanished_records(ctx.announced, identity_records(next, ctx.opts)));
 }
 
 // A group rename reaches a server that may have moved on since it was posted; only a server that still holds the
@@ -106,7 +126,7 @@ bool adopt_group_rename(server_context<P> &ctx, conflict_owner owner, const dns_
         return false;
     service_info moved = ctx.info;
     owner_name(moved, owner) = next;
-    withdraw_vanished(ctx, moved);
+    leave_lost_name(ctx, owner, moved);
     ctx.info = std::move(moved);
     return true;
 }

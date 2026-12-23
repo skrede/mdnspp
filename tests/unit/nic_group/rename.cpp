@@ -37,7 +37,7 @@ TEST_CASE("nic_group conflict heard on every NIC asks once and renames every per
     grp.stop();
 }
 
-TEST_CASE("nic_group withdraws the old instance name of every NIC before probing the new one", "[nic_group][rename]")
+TEST_CASE("nic_group leaves a lost instance name to its winner on every NIC", "[nic_group][rename]")
 {
     group_fixture f;
     announced_names seen{f};
@@ -53,7 +53,7 @@ TEST_CASE("nic_group withdraws the old instance name of every NIC before probing
     run_until_renamed(f, seen, 2);
 
     CHECK(script.instance_calls == 1);
-    CHECK(announced_names::senders_with(seen.withdrawn, original) == 2);
+    CHECK(announced_names::senders_with(seen.withdrawn, original) == 0);
     CHECK(announced_names::senders_with(seen.instances, renamed) == 2);
     grp.stop();
 }

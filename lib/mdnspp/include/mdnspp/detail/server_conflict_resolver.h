@@ -69,7 +69,7 @@ rename_result ask_rename(server_context<P> &ctx, conflict_owner owner)
     {
         dns_name &name = owner_name(next, owner);
         name = ctx.siblings.settle_rename(owner, owner_name(ctx.info, owner), std::move(name));
-        withdraw_vanished(ctx, next);
+        leave_lost_name(ctx, owner, next);
         ctx.info = std::move(next);
         ++ctx.pa_state.conflict_attempt;
     }

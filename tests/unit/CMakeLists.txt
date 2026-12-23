@@ -183,6 +183,7 @@ make_inproc_subdir_test(inproc_bus_reentrancy_test         inproc_bus/reentrancy
 make_inproc_subdir_test(inproc_bus_qu_window_test          inproc_bus/qu_window.cpp)
 make_inproc_subdir_test(inproc_rfc_known_answer_test     inproc_rfc/known_answer.cpp)
 make_inproc_subdir_test(inproc_rfc_duplicate_answer_test inproc_rfc/duplicate_answer.cpp)
+make_inproc_subdir_test(inproc_rfc_lost_name_test        inproc_rfc/lost_name.cpp)
 make_inproc_subdir_test(inproc_legacy_unicast_capped_ttl_test inproc_legacy_unicast/capped_ttl.cpp)
 make_inproc_subdir_test(inproc_legacy_unicast_full_ttl_test   inproc_legacy_unicast/full_ttl.cpp)
 make_inproc_test(encrypt_policy_trait_test)

@@ -57,6 +57,7 @@ public:
     void start_probing()
     {
         m_screened_conflict = false;
+        m_await_first_probe = true;
         begin_probing(m_ctx.pa_state);
         m_ctx.siblings.publish(m_ctx.info);
         m_multicast.reset();
@@ -97,7 +98,6 @@ public:
             return false;
         m_ctx.response_timer.cancel();
         m_rate_limiter.record_conflict();
-        m_await_first_probe = true;
         start_probing();
         m_screened_conflict = true;
         return true;
@@ -165,6 +165,7 @@ private:
         m_ctx.response_timer.cancel();
         if(type == conflict_type::tiebreak_deferred)
         {
+            m_await_first_probe = true;
             notify_deferred(m_ctx, owner);
             if(!m_ctx.stopped())
                 defer_and_reprobe();

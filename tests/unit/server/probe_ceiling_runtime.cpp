@@ -44,8 +44,8 @@ service_info probe_of(std::size_t bytes)
 
 void conflict_while_probing(server_fixture &f, conflict_log &log)
 {
-    f.enqueue(make_conflict_response(make_test_info()));
     f.start_recording();
+    f.hear_after_first_probe(make_conflict_response(make_test_info()));
     REQUIRE(log.called);
 }
 

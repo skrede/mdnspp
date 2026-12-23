@@ -76,8 +76,8 @@ TEST_CASE("an external probing server ignores a peer's address records for its h
 {
     conflict_log log;
     server_fixture f{external_info(), on_conflict_into(log, "Renamed._http._tcp.local.")};
-    f.enqueue(peer_host_records());
     f.start(record_into(f.ready));
+    f.hear_after_first_probe(peer_host_records());
     advance_to_live(f.server);
 
     CHECK_FALSE(log.called);

@@ -131,6 +131,14 @@ struct server_fixture
         fire(4);
     }
 
+    // RFC 6762 section 8.1: a response counts as a conflict only once the first probe was sent.
+    void hear_after_first_probe(std::vector<std::byte> packet)
+    {
+        fire();
+        clear_sent();
+        inject(mdnspp::endpoint{"192.168.1.99", 5353}, std::move(packet));
+    }
+
     void enqueue(std::vector<std::byte> packet)
     {
         server.socket().enqueue(std::move(packet));

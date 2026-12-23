@@ -160,9 +160,8 @@ TEST_CASE("a rename accepted during the first probing withdraws nothing", "[serv
 {
     conflict_log log;
     server_fixture f{make_test_info(), on_conflict_into(log, "Renamed._http._tcp.local.")};
-    f.enqueue(make_conflict_response(make_test_info()));
-
     f.start();
+    f.hear_after_first_probe(make_conflict_response(make_test_info()));
     f.fire();
 
     REQUIRE(log.called);

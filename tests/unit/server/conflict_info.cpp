@@ -73,9 +73,8 @@ TEST_CASE("a probing conflict passes the instance name, owner, attempt and type"
 {
     seen_conflict seen;
     server_fixture f{make_test_info(), recording_into(seen, std::nullopt)};
-    f.enqueue(make_conflict_response(make_test_info()));
-
     f.start();
+    f.hear_after_first_probe(make_conflict_response(make_test_info()));
 
     REQUIRE(seen.calls == 1);
     CHECK(seen.name == "MyService._http._tcp.local.");

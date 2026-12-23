@@ -74,9 +74,8 @@ TEST_CASE("a hostname conflict asks for a hostname and renames the host", "[serv
 {
     owner_log log;
     server_fixture f{make_test_info(), renaming_by_owner(log, "myhost-2.local.", std::nullopt)};
-    f.enqueue(hostname_conflict_response());
-
     f.start();
+    f.hear_after_first_probe(hostname_conflict_response());
 
     REQUIRE(log.calls.size() == 1);
     CHECK(log.calls[0].owner == conflict_owner::hostname);
@@ -93,9 +92,8 @@ TEST_CASE("an instance conflict asks for an instance name", "[service_server][co
 {
     owner_log log;
     server_fixture f{make_test_info(), renaming_by_owner(log, std::nullopt, "Renamed._http._tcp.local.")};
-    f.enqueue(make_conflict_response(make_test_info()));
-
     f.start();
+    f.hear_after_first_probe(make_conflict_response(make_test_info()));
 
     REQUIRE(log.calls.size() == 1);
     CHECK(log.calls[0].owner == conflict_owner::service_instance);
@@ -114,9 +112,8 @@ TEST_CASE("an instance and hostname conflict in one packet reports the instance 
     service_info other = make_test_info();
     other.port = 9999;
     other.addresses = {make_ip_address("10.0.0.7")};
-    f.enqueue(build_dns_response(other, dns_type::any, service_options{}));
-
     f.start();
+    f.hear_after_first_probe(build_dns_response(other, dns_type::any, service_options{}));
 
     REQUIRE(log.calls.size() == 1);
     CHECK(log.calls[0].owner == conflict_owner::service_instance);

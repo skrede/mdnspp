@@ -72,9 +72,8 @@ TEST_CASE("an invalid returned name is refused and reported, for either owner",
                                      name_over_255_bytes(), "a..b.local.");
     refusal seen;
     server_fixture f{make_test_info(), answering(seen, bad)};
-    f.enqueue(conflict_response_on(owner));
-
     f.start(record_into(f.ready));
+    f.hear_after_first_probe(conflict_response_on(owner));
 
     check_refused_without_a_probe(f, seen);
 }
@@ -84,9 +83,8 @@ TEST_CASE("a callback returning nothing aborts without reporting an error", "[se
     const conflict_owner owner = GENERATE(conflict_owner::service_instance, conflict_owner::hostname);
     refusal seen;
     server_fixture f{make_test_info(), answering(seen, std::nullopt)};
-    f.enqueue(conflict_response_on(owner));
-
     f.start(record_into(f.ready));
+    f.hear_after_first_probe(conflict_response_on(owner));
 
     check_failed_with(f.ready, mdns_error::probe_conflict);
     CHECK(seen.calls == 1);
@@ -98,9 +96,8 @@ TEST_CASE("without an on_conflict callback either owner aborts with probe_confli
 {
     const conflict_owner owner = GENERATE(conflict_owner::service_instance, conflict_owner::hostname);
     server_fixture f;
-    f.enqueue(conflict_response_on(owner));
-
     f.start(record_into(f.ready));
+    f.hear_after_first_probe(conflict_response_on(owner));
 
     check_failed_with(f.ready, mdns_error::probe_conflict);
 }
@@ -120,9 +117,8 @@ TEST_CASE("a callback that stops the server neither aborts nor probes again", "[
     {
         f.server.stop();
     };
-    f.enqueue(make_conflict_response(make_test_info()));
-
     f.start(record_into(f.ready));
+    f.hear_after_first_probe(make_conflict_response(make_test_info()));
     f.ex.drain_posted();
     f.fire(5);
 

@@ -47,8 +47,8 @@ void check_own_announcement_ignored(service_info info)
 
 void enqueue_response_then_probe(server_fixture &f, const service_info &theirs)
 {
-    f.enqueue(build_dns_response(theirs, dns_type::any, {}));
     f.start(record_into(f.ready));
+    f.hear_after_first_probe(build_dns_response(theirs, dns_type::any, {}));
     advance_to_live(f.server);
 }
 

@@ -80,11 +80,11 @@ SCENARIO("conflict detected from incoming response during probing", "[service_se
     GIVEN("a service_server with on_ready but no on_conflict callback, and a conflict response enqueued")
     {
         server_fixture f;
-        f.enqueue(make_conflict_response(make_test_info()));
 
         WHEN("async_start is called")
         {
             f.start(record_into(f.ready));
+            f.hear_after_first_probe(make_conflict_response(make_test_info()));
 
             THEN("on_ready fires with probe_conflict error")
             {
@@ -100,11 +100,11 @@ SCENARIO("conflict callback can rename and retry probing", "[service_server][con
     {
         conflict_log log;
         server_fixture f{make_test_info(), on_conflict_into(log, "Renamed._http._tcp.local.")};
-        f.enqueue(make_conflict_response(make_test_info()));
 
         WHEN("async_start is called and conflict is detected")
         {
             f.start(record_into(f.ready));
+            f.hear_after_first_probe(make_conflict_response(make_test_info()));
             renamed_retry_sections(f, log);
         }
     }
@@ -120,11 +120,11 @@ SCENARIO("conflict callback returning nullopt tears the server down", "[service_
             return std::nullopt;
         };
         server_fixture f{make_test_info(), std::move(opts)};
-        f.enqueue(make_conflict_response(make_test_info()));
 
         WHEN("async_start is called and conflict fires")
         {
             f.start_recording();
+            f.hear_after_first_probe(make_conflict_response(make_test_info()));
             give_up_sections(f);
         }
     }

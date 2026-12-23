@@ -43,8 +43,8 @@ bool none_over_ceiling(server_fixture &f)
 
 void conflict_while_probing(server_fixture &f)
 {
-    f.enqueue(make_conflict_response(make_test_info()));
     f.start_recording();
+    f.hear_after_first_probe(make_conflict_response(make_test_info()));
 }
 
 void conflict_during_reprobe(server_fixture &f)

@@ -130,8 +130,8 @@ TEST_CASE("a fatal receive error after an oversize probe abort completes nothing
     service_options opts = on_conflict_into(log, std::string{"MyService0123456789._http._tcp.local."});
     opts.max_probe_payload = mtu_ceiling;
     fatal_rig rig{make_probe_sized_service(mtu_ceiling - 7), std::move(opts)};
-    rig.f.enqueue(make_conflict_response(make_test_info()));
     rig.start();
+    rig.f.hear_after_first_probe(make_conflict_response(make_test_info()));
     rig.f.fire();
     REQUIRE(rig.f.ready.ec == mdns_error::probe_too_large);
     rig.fail();

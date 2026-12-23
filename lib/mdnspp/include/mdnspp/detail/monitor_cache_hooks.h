@@ -59,10 +59,10 @@ move_only_function<void(std::vector<std::vector<std::byte>>)> make_send_hook(Que
 
 // A running monitor re-arms so that a long backoff deadline does not sleep past the new fire point.
 template <typename Querier, typename Loop>
-move_only_function<void(const dns_name &, uint32_t)> make_refresh_hook(Querier &querier,
-                                                                      const std::unique_ptr<Loop> &loop)
+move_only_function<void(const dns_name &, std::optional<uint32_t>)>
+make_refresh_hook(Querier &querier, const std::unique_ptr<Loop> &loop)
 {
-    return [&querier, &loop](const dns_name &instance, uint32_t wire_ttl)
+    return [&querier, &loop](const dns_name &instance, std::optional<uint32_t> wire_ttl)
     {
         if(querier.rebuild_refresh(instance, wire_ttl) && loop)
             querier.arm();
@@ -70,10 +70,10 @@ move_only_function<void(const dns_name &, uint32_t)> make_refresh_hook(Querier &
 }
 
 template <typename Querier, typename Loop>
-move_only_function<void(const dns_name &, const dns_name &, uint32_t)>
+move_only_function<void(const dns_name &, const dns_name &, std::optional<uint32_t>)>
 make_ptr_refresh_hook(Querier &querier, const std::unique_ptr<Loop> &loop)
 {
-    return [&querier, &loop](const dns_name &type, const dns_name &instance, uint32_t wire_ttl)
+    return [&querier, &loop](const dns_name &type, const dns_name &instance, std::optional<uint32_t> wire_ttl)
     {
         if(querier.rebuild_ptr_refresh(type, instance, wire_ttl) && loop)
             querier.arm();

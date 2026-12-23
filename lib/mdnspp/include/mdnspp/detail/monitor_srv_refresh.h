@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_SRV_REFRESH_H
 
 #include "mdnspp/detail/ttl_refresh.h"
+#include "mdnspp/detail/record_cache_slot.h"
 
 #include "mdnspp/dns_name.h"
 #include "mdnspp/cache_entry.h"
@@ -39,20 +40,26 @@ public:
         m_schedules[instance] = make_refresh_schedule<Clock>(wire_ttl, opts, Clock::now(), rng);
     }
 
-    // The SRV an instance has in the cache when its type's watch starts is refreshed from its arrival.
-    void adopt(const dns_name &instance, const std::vector<cache_entry> &srvs, const mdns_options &opts,
+    // The SRV an instance has in the cache when its tracking starts is refreshed from its arrival. One that a cache flush
+    // superseded is skipped (RFC 6762 section 10.2).
+    bool adopt(const dns_name &instance, const std::vector<cached_record> &srvs, const mdns_options &opts,
                std::mt19937 &rng)
     {
-        auto cached = std::ranges::find_if(srvs, [](const cache_entry &entry) { return !entry.goodbye; });
-        if(cached == srvs.end() || m_schedules.contains(instance))
-            return;
+        auto cached = std::ranges::find_if(srvs, [](const cached_record &srv)
+        {
+            return !srv.entry.goodbye && !srv.flush_pending;
+        });
+        if(cached == srvs.end() || scheduled(instance))
+            return false;
         auto now = Clock::now();
-        auto arrived = arrival_of<Clock>(cached->wire_ttl, cached->ttl_remaining, now);
-        auto schedule = make_refresh_schedule<Clock>(cached->wire_ttl, opts, arrived, rng);
+        auto arrived = arrival_of<Clock>(cached->entry.wire_ttl, cached->entry.ttl_remaining, now);
+        auto schedule = make_refresh_schedule<Clock>(cached->entry.wire_ttl, opts, arrived, rng);
         skip_passed(schedule, now);
-        if(has_pending(schedule))
-            m_schedules.emplace(instance, std::move(schedule));
+        m_schedules.emplace(instance, std::move(schedule));
+        return true;
     }
+
+    bool scheduled(const dns_name &instance) const { return m_schedules.contains(instance); }
 
     void drop(const dns_name &instance) { m_schedules.erase(instance); }
 
@@ -70,8 +77,7 @@ public:
         return first;
     }
 
-    // The last query of an instance outlives its schedule, so a quick drop and rebuild cannot undercut the floor;
-    // exhausted schedules are pruned until a fresh record rebuilds them.
+    // The last query of an instance outlives its schedule, so a quick drop and rebuild cannot undercut the floor.
     std::vector<dns_name> take_due(time_point now)
     {
         std::erase_if(m_last_query, [now](const auto &last) { return last.second + std::chrono::seconds{1} <= now; });
@@ -84,12 +90,16 @@ public:
                 due.push_back(instance);
                 m_last_query[instance] = now;
             }
-            it = has_pending(schedule) ? std::next(it) : m_schedules.erase(it);
+            it = retained(schedule, now) ? std::next(it) : m_schedules.erase(it);
         }
         return due;
     }
 
-    std::size_t size() const noexcept { return m_schedules.size(); }
+    std::size_t size() const noexcept
+    {
+        auto pending = [](const auto &item) { return has_pending(item.second); };
+        return static_cast<std::size_t>(std::ranges::count_if(m_schedules, pending));
+    }
 
 private:
     std::unordered_map<dns_name, ttl_refresh_schedule<Clock>> m_schedules;
@@ -99,14 +109,6 @@ private:
     {
         auto last = m_last_query.find(instance);
         return last == m_last_query.end() ? (time_point::min)() : last->second + std::chrono::seconds{1};
-    }
-
-    static bool consume(ttl_refresh_schedule<Clock> &schedule, time_point now)
-    {
-        bool taken = false;
-        for(; has_pending(schedule) && schedule.fire_at[schedule.next_idx] <= now; ++schedule.next_idx)
-            taken = true;
-        return taken;
     }
 };
 

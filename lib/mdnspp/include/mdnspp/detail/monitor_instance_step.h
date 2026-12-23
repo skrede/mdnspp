@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_INSTANCE_STEP_H
 
 #include "mdnspp/detail/compat.h"
+#include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/service_view.h"
 #include "mdnspp/detail/monitor_holds.h"
 #include "mdnspp/detail/host_addresses.h"
@@ -28,9 +29,9 @@ template <typename Clock>
 class monitor_instance_step
 {
 public:
-    using refresh_callback = move_only_function<void(const dns_name &, uint32_t)>;
+    using refresh_callback = move_only_function<void(const dns_name &, std::optional<uint32_t>)>;
     using forget_callback = move_only_function<void(const dns_name &)>;
-    using ptr_refresh_callback = move_only_function<void(const dns_name &, const dns_name &, uint32_t)>;
+    using ptr_refresh_callback = move_only_function<void(const dns_name &, const dns_name &, std::optional<uint32_t>)>;
 
     monitor_instance_step(monitor_interest &interest, monitor_holds<Clock> &holds, monitor_published &published,
                           const monitor_lookup<Clock> &lookup, monitor_reconfirm<Clock> &reconfirm,
@@ -60,6 +61,19 @@ public:
         settle(touch, *type, m_view.derive(*type, touch.instance, memo), events, now);
     }
 
+    // An instance is held under one type at a time. When that type no longer names it, another watched type that does
+    // takes it over without an event, but only with its SRV cached: a dead host must not stay listed until the PTR of
+    // the other type expires.
+    bool move_to_other_type(const dns_name &instance)
+    {
+        const auto *shown = m_published.find(instance);
+        auto other = m_lookup.type_of(instance);
+        if(!shown || !other || *other == shown->service_type || m_lookup.records(instance, dns_type::srv).empty())
+            return false;
+        m_published.retype(instance, *other);
+        return true;
+    }
+
 private:
     monitor_interest &m_interest;
     monitor_holds<Clock> &m_holds;
@@ -77,6 +91,9 @@ private:
     {
         if(m_holds.held(touch.instance) && !m_holds.lift(touch, m_lookup))
             return std::nullopt;
+        const auto *shown = m_published.find(touch.instance);
+        if(shown && !m_view.interest_only(touch.instance) && !m_lookup.names(shown->service_type, touch.instance))
+            move_to_other_type(touch.instance);
         auto type = m_view.type_for(touch.instance);
         if(!type)
         {
@@ -110,8 +127,8 @@ private:
     {
         if(!derived.service || !m_view.anchored(touch.instance, derived))
             m_forget_cb(touch.instance);
-        else if(touch.srv_refresh_ttl)
-            m_refresh_cb(touch.instance, *touch.srv_refresh_ttl);
+        else
+            m_refresh_cb(touch.instance, touch.srv_refresh_ttl);
     }
 
     // A PTR that is gone or withdrawn ends its refresh; an instance that lost only its SRV keeps it.
@@ -120,8 +137,9 @@ private:
         auto renewed = touch.ptr_ttls.find(type);
         if(!derived.ptr_present || touch.ptr_withdrawn_by(type))
             m_ptr_forget_cb(touch.instance);
-        else if(renewed != touch.ptr_ttls.end())
-            m_ptr_refresh_cb(type, touch.instance, renewed->second);
+        else
+            m_ptr_refresh_cb(type, touch.instance,
+                             renewed == touch.ptr_ttls.end() ? std::nullopt : std::optional{renewed->second});
     }
 
     void lose(const instance_touch &touch, std::vector<monitor_event> &events)

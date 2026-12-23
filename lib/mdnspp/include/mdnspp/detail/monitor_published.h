@@ -83,6 +83,12 @@ public:
         m_changed = m_changed || changed;
     }
 
+    void retype(const dns_name &instance, const dns_name &type)
+    {
+        if(auto it = m_instances.find(instance); it != m_instances.end())
+            it->second.service_type = type;
+    }
+
     // The listed state stays as the loss payload; only the pinned target follows the anchor SRV.
     void hide(const dns_name &instance, const dns_name &target)
     {

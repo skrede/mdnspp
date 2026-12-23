@@ -90,11 +90,12 @@ struct reconcile_rig
         , follow_ups(cache, observing, mdns_opts, alive, [](std::vector<std::vector<std::byte>>) {}, [] {},
                      [](const mdnspp::dns_name &) {})
         , rec(cache, schedule, opts, interest, reconfirm, follow_ups, alive,
-              [this](const mdnspp::dns_name &name, uint32_t ttl) { note_refresh(name, ttl); },
+              [this](const mdnspp::dns_name &name, std::optional<uint32_t> ttl) { note_refresh(name, ttl); },
               [this](const mdnspp::dns_name &name) { forgets.push_back(name.str()); },
-              [this](const mdnspp::dns_name &type, const mdnspp::dns_name &name, uint32_t ttl)
+              [this](const mdnspp::dns_name &type, const mdnspp::dns_name &name, std::optional<uint32_t> ttl)
               {
-                  ptr_refreshes.push_back(type.str() + " " + name.str() + " " + std::to_string(ttl));
+                  if(ttl)
+                      ptr_refreshes.push_back(type.str() + " " + name.str() + " " + std::to_string(*ttl));
               },
               [this](const mdnspp::dns_name &name) { ptr_forgets.push_back(name.str()); })
         , receiver(cache, rec, alive)
@@ -117,9 +118,10 @@ struct reconcile_rig
     }
 
 private:
-    void note_refresh(const mdnspp::dns_name &name, uint32_t ttl)
+    void note_refresh(const mdnspp::dns_name &name, std::optional<uint32_t> ttl)
     {
-        refreshes.push_back(name.str() + " " + std::to_string(ttl));
+        if(ttl)
+            refreshes.push_back(name.str() + " " + std::to_string(*ttl));
     }
 
     void record(std::string line, const mdnspp::resolved_service &service)

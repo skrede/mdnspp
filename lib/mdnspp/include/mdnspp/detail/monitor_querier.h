@@ -5,6 +5,7 @@
 #include "mdnspp/detail/dns_enums.h"
 #include "mdnspp/detail/query_backoff.h"
 #include "mdnspp/detail/monitor_queries.h"
+#include "mdnspp/detail/monitor_adoption.h"
 #include "mdnspp/detail/monitor_schedule.h"
 #include "mdnspp/detail/monitor_tc_chains.h"
 
@@ -67,7 +68,7 @@ public:
     void watch(const dns_name &type)
     {
         if(m_schedule.add_watch(type, [this] { return initial_query_delay(m_rng, m_mdns_opts); }) && refreshing())
-            m_schedule.adopt_cached(type, m_cache, m_mdns_opts, m_rng);
+            adopt_cached(m_schedule, type, m_cache, m_mdns_opts, m_rng);
     }
 
     void unwatch(const dns_name &type) { m_schedule.remove_watch(type); }
@@ -77,19 +78,16 @@ public:
         m_schedule.reseed_first_queries([this] { return initial_query_delay(m_rng, m_mdns_opts); });
     }
 
-    bool rebuild_refresh(const dns_name &instance, uint32_t wire_ttl)
+    bool rebuild_refresh(const dns_name &instance, std::optional<uint32_t> wire_ttl)
     {
-        if(!refreshing())
-            return false;
-        m_schedule.srv_refresh().rebuild(instance, wire_ttl, m_mdns_opts, m_rng);
-        return true;
+        return refreshing() && refresh_srv(m_schedule, instance, wire_ttl, m_cache, m_mdns_opts, m_rng);
     }
 
     void forget_refresh(const dns_name &instance) { m_schedule.srv_refresh().drop(instance); }
 
-    bool rebuild_ptr_refresh(const dns_name &type, const dns_name &instance, uint32_t wire_ttl)
+    bool rebuild_ptr_refresh(const dns_name &type, const dns_name &instance, std::optional<uint32_t> wire_ttl)
     {
-        return refreshing() && m_schedule.rebuild_ptr_refresh(type, instance, wire_ttl, m_mdns_opts, m_rng);
+        return refreshing() && refresh_ptr(m_schedule, type, instance, wire_ttl, m_cache, m_mdns_opts, m_rng);
     }
 
     void forget_ptr_refresh(const dns_name &instance) { m_schedule.ptr_refresh().drop(instance); }

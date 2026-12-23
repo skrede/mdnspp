@@ -160,19 +160,6 @@ public:
 
     monitor_ptr_refresh<Clock> &ptr_refresh() noexcept { return m_ptr_refresh; }
 
-    // The records of a type cached before its watch started (RFC 6762 section 5.2).
-    void adopt_cached(const dns_name &type, const record_cache<Clock> &cache, const mdns_options &opts,
-                      std::mt19937 &rng)
-    {
-        auto ptrs = cache.find(type, dns_type::ptr);
-        m_ptr_refresh.adopt(type, ptrs, opts, rng);
-        for(const auto &cached : ptrs)
-        {
-            if(const auto *ptr = std::get_if<record_ptr>(&cached.record); ptr && !cached.goodbye)
-                m_srv_refresh.adopt(ptr->ptr_name, cache.find(ptr->ptr_name, dns_type::srv), opts, rng);
-        }
-    }
-
     std::size_t refresh_count() const noexcept { return m_srv_refresh.size(); }
 
     static bool refreshes(monitor_mode mode) noexcept

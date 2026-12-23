@@ -2,6 +2,7 @@
 #define HPP_GUARD_MDNSPP_DETAIL_MONITOR_PTR_REFRESH_H
 
 #include "mdnspp/detail/ttl_refresh.h"
+#include "mdnspp/detail/record_cache_slot.h"
 
 #include "mdnspp/records.h"
 #include "mdnspp/dns_name.h"
@@ -46,7 +47,10 @@ class monitor_ptr_refresh
         {
         }
 
-        time_point next() const { return schedule.fire_at[schedule.next_idx]; }
+        time_point next() const
+        {
+            return has_pending(schedule) ? schedule.fire_at[schedule.next_idx] : (time_point::max)();
+        }
     };
 
     using instance_map = std::map<dns_name, entry>;
@@ -67,17 +71,24 @@ public:
 
     // The PTRs a type has in the cache when its watch starts. A fire point that passed before the watch is due at once,
     // so a PTR close to its expiry is still asked for.
-    void adopt(const dns_name &type, const std::vector<cache_entry> &ptrs, const mdns_options &opts, std::mt19937 &rng)
+    void adopt(const dns_name &type, const std::vector<cached_record> &ptrs, const mdns_options &opts, std::mt19937 &rng)
     {
         auto now = Clock::now();
-        for(const auto &cached : ptrs)
+        for(const auto &item : ptrs)
         {
+            const cache_entry &cached = item.entry;
             const auto *ptr = std::get_if<record_ptr>(&cached.record);
             if(!ptr || cached.goodbye || scheduled(ptr->ptr_name))
                 continue;
             add(type, ptr->ptr_name, cached.wire_ttl, arrival_of<Clock>(cached.wire_ttl, cached.ttl_remaining, now),
                 opts, rng);
         }
+    }
+
+    bool scheduled(const dns_name &type, const dns_name &instance) const
+    {
+        auto group = m_types.find(type);
+        return group != m_types.end() && group->second.contains(instance);
     }
 
     void drop(const dns_name &instance)
@@ -103,8 +114,9 @@ public:
         std::optional<time_point> first;
         for(const auto &[type, instances] : m_types)
         {
-            auto due_at = (std::max)(next_of(instances), floor_of(type));
-            if(!first || due_at < *first)
+            auto next = next_of(instances);
+            auto due_at = (std::max)(next, floor_of(type));
+            if(next != (time_point::max)() && (!first || due_at < *first))
                 first = due_at;
         }
         return first;
@@ -131,7 +143,8 @@ public:
     {
         std::size_t count = 0;
         for(const auto &group : m_types)
-            count += group.second.size();
+            for(const auto &item : group.second)
+                count += static_cast<std::size_t>(has_pending(item.second.schedule));
         return count;
     }
 
@@ -175,17 +188,9 @@ private:
             auto limit = now >= it->second.half_life ? now + std::chrono::seconds{1} : now;
             if(consume(it->second.schedule, limit))
                 names.push_back(it->first);
-            it = has_pending(it->second.schedule) ? std::next(it) : instances.erase(it);
+            it = retained(it->second.schedule, now) ? std::next(it) : instances.erase(it);
         }
         return names;
-    }
-
-    static bool consume(ttl_refresh_schedule<Clock> &schedule, time_point limit)
-    {
-        bool taken = false;
-        for(; has_pending(schedule) && schedule.fire_at[schedule.next_idx] <= limit; ++schedule.next_idx)
-            taken = true;
-        return taken;
     }
 };
 

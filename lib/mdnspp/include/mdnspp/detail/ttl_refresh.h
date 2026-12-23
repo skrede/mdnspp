@@ -17,10 +17,12 @@ struct ttl_refresh_schedule
 {
     std::vector<typename Clock::time_point> fire_at;
     std::size_t next_idx;
+    typename Clock::time_point expires_at;
 
     ttl_refresh_schedule()
         : fire_at()
         , next_idx(0)
+        , expires_at()
     {
     }
 };
@@ -46,6 +48,7 @@ make_refresh_schedule(uint32_t wire_ttl_seconds,
     sched.fire_at.reserve(opts.ttl_refresh_thresholds.size());
 
     const double wire_ms = static_cast<double>(wire_ttl_seconds) * 1000.0;
+    sched.expires_at = fire_point_after<Clock>(inserted_at, wire_ms);
     const double max_jitter_ms = wire_ms * opts.refresh_jitter_pct;
 
     std::uniform_real_distribution<double> jitter_dist{0.0, max_jitter_ms};
@@ -75,6 +78,23 @@ template <typename Clock>
 inline bool has_pending(const ttl_refresh_schedule<Clock> &sched) noexcept
 {
     return sched.next_idx < sched.fire_at.size();
+}
+
+template <typename Clock>
+inline bool consume(ttl_refresh_schedule<Clock> &sched, typename Clock::time_point limit)
+{
+    bool taken = false;
+    for(; has_pending(sched) && sched.fire_at[sched.next_idx] <= limit; ++sched.next_idx)
+        taken = true;
+    return taken;
+}
+
+// A schedule with no fire point left is kept until its record expires; adopting the cached record again would otherwise
+// repeat its last query.
+template <typename Clock>
+inline bool retained(const ttl_refresh_schedule<Clock> &sched, typename Clock::time_point now)
+{
+    return has_pending(sched) || now < sched.expires_at;
 }
 
 // Of the fire points already passed only the last is kept, so a record cached long before is asked for once.

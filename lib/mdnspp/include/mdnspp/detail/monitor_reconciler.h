@@ -65,10 +65,7 @@ public:
     void reconcile(const touched_instances &touched)
     {
         std::vector<monitor_event> events;
-        auto now = Clock::now();
-        host_address_memo memo{touched.hosts()};
-        for(const auto &entry : touched.items())
-            m_step.reconcile(entry.second, memo, events, now);
+        settle(touched, events);
         commit(std::move(events));
     }
 
@@ -112,22 +109,26 @@ public:
     void drop_type(const dns_name &type)
     {
         std::vector<monitor_event> events;
+        touched_instances kept;
         m_reconfirm.drop_type(type);
         m_follow_ups.drop_type(type);
         for(const auto &instance : m_interest.erase_type(type))
         {
-            m_forget_cb(instance);
+            release(instance, type, kept);
             m_follow_ups.forget(instance);
         }
         for(const auto &instance : m_lookup.instances_under(type))
-            m_forget_cb(instance);
+            release(instance, type, kept);
         for(const auto &instance : m_published.instances_of(type))
         {
             if(m_holds.drop(instance))
-                m_forget_cb(instance);
+                release(instance, type, kept);
+            if(m_step.move_to_other_type(instance))
+                continue;
             if(auto gone = m_published.erase(instance))
                 queue_lost(events, std::move(gone->last_known), loss_reason::unwatched);
         }
+        settle(kept, events);
         commit(std::move(events));
     }
 
@@ -155,6 +156,22 @@ private:
     monitor_holds<Clock> m_holds;
     locked_snapshot<resolved_service> m_snapshot;
     monitor_instance_step<Clock> m_step;
+
+    void settle(const touched_instances &touched, std::vector<monitor_event> &events)
+    {
+        auto now = Clock::now();
+        host_address_memo memo{touched.hosts()};
+        for(const auto &entry : touched.items())
+            m_step.reconcile(entry.second, memo, events, now);
+    }
+
+    // An instance that another watched type names is reconciled again, which rebuilds its schedules from the cache.
+    void release(const dns_name &instance, const dns_name &type, touched_instances &kept)
+    {
+        m_forget_cb(instance);
+        if(auto other = m_lookup.type_of(instance); other && *other != type)
+            kept.touch(instance);
+    }
 
     void commit(std::vector<monitor_event> events)
     {

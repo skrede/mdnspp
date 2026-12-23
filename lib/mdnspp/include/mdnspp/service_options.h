@@ -33,7 +33,7 @@ struct service_options
     bool send_goodbye{true};
     bool suppress_known_answers{true};
     bool respond_to_meta_queries{true};
-    bool announce_subtypes{false};
+    bool announce_subtypes{true};
     uint8_t probe_count{3};
     std::chrono::milliseconds probe_interval{250};
     std::chrono::milliseconds probe_initial_delay_max{250};

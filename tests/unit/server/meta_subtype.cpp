@@ -111,11 +111,11 @@ SCENARIO("server responds to subtype PTR query", "[subtype]")
     }
 }
 
-SCENARIO("announce_subtypes=true includes subtype PTR in announcements", "[subtype][announce]")
+SCENARIO("subtype PTRs are announced by default", "[subtype][announce]")
 {
-    GIVEN("a service server with subtypes and announce_subtypes=true")
+    GIVEN("a service server with subtypes and default options")
     {
-        server_fixture f{with_printer_subtype(), service_options{.announce_subtypes = true}};
+        server_fixture f{with_printer_subtype()};
         f.go_live();
 
         THEN("announcement packets include subtype PTR records")

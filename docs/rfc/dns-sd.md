@@ -95,7 +95,7 @@ See also: [examples/service_discovery/](../../examples/service_discovery/)
 | Implemented | Service type enumeration (section 9) | `async_enumerate_types()` via `_services._dns-sd._udp.local.` |
 | Implemented | Subtype queries (section 7.1) | `async_discover_subtype()` constructs `_sub._service._tcp.local.` queries |
 | Implemented | Server-side meta-query response | `respond_to_meta_queries` in `service_options` (default: `true`); the enumeration PTR is also announced together with the service records |
-| Implemented | Subtype PTR records in announcements | Opt-in via `announce_subtypes` in `service_options` |
+| Implemented | Subtype PTR records in announcements | On by default; `announce_subtypes` in `service_options` turns it off |
 | Implemented | Resolving an instance name (section 5) | One derivation shared by `service_monitor`, `aggregate()` and `async_browse`: SRV anchor by priority and weight, addresses of the anchor target, one TXT record; the same records give the same result in any order within one packet or one snapshot; across packets the monitor follows arrival time |
 | Implemented | Resolving a saved instance name (sections 4.2 and 5) | `query_service_instance()` asks for the SRV and TXT records of the name and needs no PTR |
 | Implemented | Clients work without additional records (section 12) | Follow-up queries in the monitor (`discover` and `ttl_refresh`) and in `async_browse` for the SRV, TXT and address records a responder left out |
@@ -147,8 +147,8 @@ case, as DNS names do (RFC 6762 §16).
 not required to begin with an underscore, though they often do."
 `make_service_type()` accepts this form and reports the label in
 `service_type_info::subtype`; `service_info::make()` rejects it, since subtypes
-are supplied through `subtypes`. On the server side, when `announce_subtypes` is
-enabled, the server includes subtype PTR records in its announcement burst.
+are supplied through `subtypes`. On the server side, unless `announce_subtypes` is
+turned off, the server includes subtype PTR records in its announcement burst.
 
 Servers always respond to subtype queries for their registered subtypes,
 regardless of the `announce_subtypes` setting. The `announce_subtypes` option
@@ -190,7 +190,7 @@ mdnspp::service_info info{
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `respond_to_meta_queries` | `bool` | `true` | Respond to `_services._dns-sd._udp.local.` queries. |
-| `announce_subtypes` | `bool` | `false` | Include subtype PTR records in announcement bursts. |
+| `announce_subtypes` | `bool` | `true` | Include subtype PTR records in announcement bursts. |
 
 These fields are part of `service_options`. See
 [service_options](../api/service_options.md) for the full struct reference.

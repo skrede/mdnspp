@@ -152,6 +152,9 @@ resolver closer to RFC 6762 and RFC 6763, and defines how every peer completes, 
   `socket_options`, `service_info`, `resolved_service`), and `mdns_options::max_known_answers` now follows
   `max_query_payload`. Positional aggregate initialization no longer compiles or fills other fields.
   - Migration: use designated initializers.
+- `service_options::announce_subtypes` defaults to `true`; 0.3.7 defaulted to `false`. A service with subtypes announces
+  their PTR records and withdraws them with its goodbye.
+  - Migration: set `announce_subtypes = false` to only answer queries for subtypes.
 
 #### Service monitor and resolution
 

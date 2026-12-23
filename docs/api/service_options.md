@@ -53,7 +53,7 @@ struct service_options
     bool send_goodbye{true};
     bool suppress_known_answers{true};
     bool respond_to_meta_queries{true};
-    bool announce_subtypes{false};
+    bool announce_subtypes{true};
     uint8_t probe_count{3};
     std::chrono::milliseconds probe_interval{250};
     std::chrono::milliseconds probe_initial_delay_max{250};
@@ -88,7 +88,7 @@ struct service_options
 | `send_goodbye` | `bool` | `true` | RFC 6762 §10.1 | Whether to send a goodbye packet (TTL=0) on `stop()`. |
 | `suppress_known_answers` | `bool` | `true` | RFC 6762 §7.1 | Whether to suppress responses when the querier includes matching known answers with TTL at least half of the default. |
 | `respond_to_meta_queries` | `bool` | `true` | RFC 6763 §9 | Whether to respond to DNS-SD service type enumeration queries (`_services._dns-sd._udp.local.`). |
-| `announce_subtypes` | `bool` | `false` | RFC 6763 §7.1 | Whether to include subtype PTR records in announcement bursts. |
+| `announce_subtypes` | `bool` | `true` | RFC 6763 §7.1 | Whether to include subtype PTR records in announcement bursts. |
 | `probe_count` | `uint8_t` | `3` | RFC 6762 §8.1 | Number of probe packets sent before a service is considered conflict-free and announcing begins. Must be at least 1: the server constructors reject `0` with `mdns_error::invalid_argument`. |
 | `probe_interval` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Interval between successive probe packets. Above zero and at most one hour; other values are rejected with `mdns_error::invalid_argument`. |
 | `probe_initial_delay_max` | `std::chrono::milliseconds` | `250ms` | RFC 6762 §8.1 | Upper bound on the random initial delay before the first probe is sent. The first probe is delayed by a uniform random value in `[0, probe_initial_delay_max]` to desynchronize simultaneous startups. Zero to one hour; other values are rejected with `mdns_error::invalid_argument`. |
@@ -286,13 +286,13 @@ TXT and address records as additionals. The server refuses to start or update
 with a subtype that is not one valid label (see
 [`service_info::make()`](service_info.md)).
 
-**Default:** `false`.
+**Default:** `true`. RFC 6762 section 8.3 asks for all newly registered records to be announced.
 
-**RFC reference:** RFC 6763 section 7.1.
+**RFC reference:** RFC 6763 section 7.1, RFC 6762 section 8.3.
 
 ```cpp
 mdnspp::service_options opts;
-opts.announce_subtypes = true; // announce subtypes during announcement burst
+opts.announce_subtypes = false; // subtypes are only answered, neither announced nor withdrawn
 ```
 
 ## conflict_callback

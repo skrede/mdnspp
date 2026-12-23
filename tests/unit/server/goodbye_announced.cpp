@@ -18,13 +18,6 @@ service_info printer_info()
     return info;
 }
 
-service_options announcing_subtypes()
-{
-    service_options opts;
-    opts.announce_subtypes = true;
-    return opts;
-}
-
 const sent_packet &only_goodbye(server_fixture &f)
 {
     REQUIRE(count_goodbye_packets(f.sent()) == 1);
@@ -36,7 +29,7 @@ const sent_packet &only_goodbye(server_fixture &f)
 
 TEST_CASE("the stop goodbye withdraws the announced subtype PTRs", "[service_server][goodbye]")
 {
-    server_fixture f{printer_info(), announcing_subtypes()};
+    server_fixture f{printer_info()};
     f.go_live();
     f.clear_sent();
 

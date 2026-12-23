@@ -143,7 +143,7 @@ TEST_CASE("an announced subtype PTR is answered by unicast shortly after", "[ser
 
 TEST_CASE("a subtype PTR never multicast is answered by multicast", "[server_qu_history]")
 {
-    server_fixture f{with_subtypes({"_printer"})};
+    server_fixture f{with_subtypes({"_printer"}), service_options{.announce_subtypes = false}};
     live(f);
     advance(10s);
 

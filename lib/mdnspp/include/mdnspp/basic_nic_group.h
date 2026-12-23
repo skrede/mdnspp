@@ -16,6 +16,7 @@
 #include "mdnspp/detail/nic_group_slots.h"
 #include "mdnspp/detail/nic_group_start.h"
 #include "mdnspp/detail/sibling_records.h"
+#include "mdnspp/detail/nic_group_errors.h"
 #include "mdnspp/detail/nic_group_builder.h"
 #include "mdnspp/detail/nic_group_collect.h"
 #include "mdnspp/detail/nic_group_watches.h"
@@ -73,9 +74,11 @@ public:
         P::post(m_executor, [this, weak]
         {
             if(weak.expired()) return;
-            std::lock_guard lock(m_mutex);
             for(const auto &nic : m_monitor.current())
-                m_seed.add(nic);
+            {
+                add_interface(nic, weak);
+                if(weak.expired()) return;
+            }
         });
     }
 
@@ -144,9 +147,8 @@ private:
     {
         m_monitor.on_added([this, weak](const network_interface &nic)
         {
-            if(weak.expired()) return;
-            std::lock_guard lock(m_mutex);
-            m_seed.add(nic);
+            if(!weak.expired())
+                add_interface(nic, weak);
         });
 
         m_monitor.on_removed([this, weak](const network_interface &nic)
@@ -155,6 +157,28 @@ private:
             std::lock_guard lock(m_mutex);
             m_slots.remove(nic.index);
         });
+    }
+
+    // The user's callbacks run without the lock, and each of them may stop the group.
+    void add_interface(const network_interface &nic, const std::weak_ptr<bool> &weak)
+    {
+        const auto planned = m_seed.plan(nic);
+        if(!planned || weak.expired())
+            return;
+        for(const auto &[ec, context] : build(*planned))
+        {
+            if(weak.expired())
+                return;
+            if(m_grp_opts.on_error)
+                m_grp_opts.on_error(nic, ec, context);
+        }
+    }
+
+    template <typename Plan>
+    detail::nic_group_errors build(const Plan &planned)
+    {
+        std::lock_guard lock(m_mutex);
+        return m_seed.build(planned);
     }
 };
 

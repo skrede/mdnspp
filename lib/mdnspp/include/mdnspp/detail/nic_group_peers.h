@@ -6,6 +6,7 @@
 #include "mdnspp/detail/nic_group_start.h"
 #include "mdnspp/detail/sibling_records.h"
 #include "mdnspp/detail/nic_family_union.h"
+#include "mdnspp/detail/nic_group_errors.h"
 #include "mdnspp/detail/interface_resolve.h"
 #include "mdnspp/detail/nic_family_routing.h"
 #include "mdnspp/detail/advertised_addresses.h"
@@ -54,6 +55,7 @@ struct family_target
     const SocketOptions &sock_opts;
     nic_family_unions &unions;
     const member_fault &fault;
+    nic_group_errors &errors;
 };
 
 // The forwarding lambdas capture the group options by reference and run only inside a live per-NIC instance, which the
@@ -85,7 +87,7 @@ public:
                                                                m_grp_opts.mdns_opts, cache_options{}, ec);
         if(!ec)
             attach_state_reader(*peer, element, target);
-        return checked(std::move(peer), ec, target.nic, "service_monitor construction");
+        return checked(std::move(peer), ec, target, "service_monitor construction");
     }
 
     std::unique_ptr<basic_service_server<P>> make(const server_peer_options &opts,
@@ -100,7 +102,7 @@ public:
         auto peer = std::make_unique<basic_service_server<P>>(m_executor, info_on(target.nic, opts.info),
                                                               std::move(cloned), target.sock_opts,
                                                               m_grp_opts.mdns_opts, m_siblings, element, ec);
-        return checked(std::move(peer), ec, target.nic, "service_server construction");
+        return checked(std::move(peer), ec, target, "service_server construction");
     }
 
     std::unique_ptr<basic_observer<P>> make(const observer_options &, std::size_t, const target_type &target)
@@ -115,7 +117,7 @@ public:
         std::error_code ec;
         auto peer = std::make_unique<basic_observer<P>>(m_executor, std::move(cloned), target.sock_opts,
                                                         m_grp_opts.mdns_opts, ec);
-        return checked(std::move(peer), ec, target.nic, "observer construction");
+        return checked(std::move(peer), ec, target, "observer construction");
     }
 
 private:
@@ -124,13 +126,12 @@ private:
     std::shared_ptr<sibling_records> m_siblings;
 
     template <typename Peer>
-    std::unique_ptr<Peer> checked(std::unique_ptr<Peer> peer, std::error_code ec, const network_interface &nic,
-                                  std::string_view context)
+    static std::unique_ptr<Peer> checked(std::unique_ptr<Peer> peer, std::error_code ec, const target_type &target,
+                                         std::string_view context)
     {
         if(!ec)
             return peer;
-        if(m_grp_opts.on_error)
-            m_grp_opts.on_error(nic, ec, context);
+        target.errors.push_back({ec, context});
         return nullptr;
     }
 

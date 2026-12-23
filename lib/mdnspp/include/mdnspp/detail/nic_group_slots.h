@@ -174,7 +174,7 @@ private:
     void stop_families(nic_slot &slot)
     {
         for(auto &instances : slot.families)
-            std::apply([this](auto &...peers) { (stop_peer_instances(peers), ...); }, instances);
+            std::apply([&](auto &...peers) { (stop_peer_instances(peers), ...); }, instances);
     }
 
     template <typename PeerType>
